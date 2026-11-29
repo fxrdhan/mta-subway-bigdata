@@ -90,10 +90,11 @@ uv run --no-project --with playwright --with pillow python shots/term_shots.py
 kubectl -n mta-pipeline delete pod elt-tools
 ```
 
-Dashboard (22, 23), dengan `kubectl -n mta-pipeline port-forward svc/mta-app 8501:8501` berjalan di terminal lain:
+Dashboard (22, 23) dengan sumber data "Tugas Minggu 11 · ELT", dengan
+`kubectl -n mta-pipeline port-forward svc/mta-app 8501:8501` berjalan di terminal lain:
 
 ```bash
-uv run --no-project --with playwright python shots/dashboard_shots.py
+uv run --no-project --with playwright --with pillow python shots/dashboard_shots.py
 ```
 
 Diagram implementasi, dengan angka dari hasil eksekusi:
