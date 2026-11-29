@@ -1,0 +1,75 @@
+# Streaming ELT for GTFS-RT: one Spark Structured Streaming application with two queries.
+#   Load       Kafka topic mta-gtfs-stream -> MinIO s3://mta/elt/bronze/gtfs-rt (raw messages as they are)
+#   Transform  MinIO bronze -> MinIO s3://mta/elt/silver/gtfs-rt and PostgreSQL schema elt (gold)
+# Extract is the existing Deployment mta-gtfs-producer (streaming/producer.py) that feeds the Kafka topic.
+# Code comes from the ConfigMap streaming-elt-code (spark_elt.py, gtfs_transform.py).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: spark-elt-checkpoint, namespace: mta-pipeline }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: nfs-prod
+  resources: { requests: { storage: 1Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: mta-spark-elt, namespace: mta-pipeline, labels: { app: mta-spark-elt } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }   # one pair of streaming queries per checkpoint
+  selector: { matchLabels: { app: mta-spark-elt } }
+  template:
+    metadata: { labels: { app: mta-spark-elt } }
+    spec:
+      nodeSelector: { workload: jupyter }
+      tolerations: [{ key: workload, operator: Equal, value: jupyter, effect: NoSchedule }]
+      securityContext: { fsGroup: 185 }
+      containers:
+      - name: spark
+        image: apache/spark:4.2.1-python3
+        command: ["bash", "-c"]
+        # hadoop-aws needs the AWS SDK v2; the individual modules (±40 MB) replace the ±600 MB bundle.
+        args:
+        - >-
+          python3 -m pip install --no-cache-dir --quiet --disable-pip-version-check --target /tmp/pylib
+          "nyct-gtfs>=2.0" "psycopg[binary]>=3.2" "requests>=2.34.2" "boto3>=1.40"
+          && export PYTHONPATH=/tmp/pylib:$PYTHONPATH
+          && SDK=2.35.4
+          && exec /opt/spark/bin/spark-submit --master "local[2]" --driver-memory 1200m
+          --conf spark.jars.ivy=/tmp/ivy
+          --packages org.apache.spark:spark-sql-kafka-0-10_2.13:4.2.1,org.apache.hadoop:hadoop-aws:3.5.0,software.amazon.awssdk:s3:$SDK,software.amazon.awssdk:s3-transfer-manager:$SDK,software.amazon.awssdk:sts:$SDK
+          --exclude-packages software.amazon.awssdk:bundle
+          /app/spark_elt.py
+        env:
+        - { name: PYTHONUNBUFFERED, value: "1" }
+        - { name: HOME, value: /tmp }
+        - { name: KAFKA_BOOTSTRAP, value: "mta-kafka.mta-pipeline.svc.cluster.local:9092" }
+        - { name: KAFKA_TOPIC, value: mta-gtfs-stream }
+        - { name: S3_ENDPOINT, value: "minio.s3.svc.cluster.local:9000" }
+        - name: AWS_ACCESS_KEY_ID
+          valueFrom: { secretKeyRef: { name: mta-minio, key: access-key } }
+        - name: AWS_SECRET_ACCESS_KEY
+          valueFrom: { secretKeyRef: { name: mta-minio, key: secret-key } }
+        - { name: LAKE_BUCKET, value: mta }
+        - { name: LAKE_PREFIX, value: elt }
+        - { name: CHECKPOINT, value: /checkpoint/gtfs-elt }
+        - { name: RAW_RETENTION_DAYS, value: "2" }
+        - { name: SILVER_RETENTION_DAYS, value: "14" }
+        - { name: PGHOST, value: "postgres.db.svc.cluster.local" }
+        - { name: PGPORT, value: "5432" }
+        - { name: PGDATABASE, value: mta }
+        - name: PGUSER
+          valueFrom: { secretKeyRef: { name: mta-postgres, key: username } }
+        - name: PGPASSWORD
+          valueFrom: { secretKeyRef: { name: mta-postgres, key: password } }
+        resources:
+          requests: { cpu: "1", memory: 2Gi, ephemeral-storage: 256Mi }
+          limits: { cpu: "2", memory: 2560Mi, ephemeral-storage: 1Gi }
+        volumeMounts:
+        - { name: code, mountPath: /app, readOnly: true }
+        - { name: checkpoint, mountPath: /checkpoint }
+      volumes:
+      - name: code
+        configMap: { name: streaming-elt-code }
+      - name: checkpoint
+        persistentVolumeClaim: { claimName: spark-elt-checkpoint }

@@ -11,7 +11,15 @@ Implements the batch path of the week 9 design: SODA API → MinIO (`bronze` →
 | Bookkeeping | `db.py` | `pipeline_run` (one row per run), `ingest_day`, `silver_month`, `quality_month`. |
 | Check | `verify.py` | Daily ridership in PostgreSQL must equal the server totals stored in `ingest_day`. |
 | Model | `train.py` | Weekly (CronJob `mta-train`): trains a HistGradientBoosting (Poisson) model of hourly ridership per station from the last 365 days of silver and stores it in MinIO (`models/ridership/`) and in `ml_model`. |
-| App | `app/streamlit_app.py` | Streamlit dashboard and prediction (Deployment `mta-app`), reading PostgreSQL with the read-only account in the Secret `mta-app-db`. |
+| App | `app/streamlit_app.py` | Streamlit dashboard and prediction (Deployment `mta-app`), reading PostgreSQL with the read-only account in the Secret `mta-app-db`. The viewer picks the data source: this daily pipeline (schema `public`), the week 10 ETL notebook (`etl`), or the week 11 ELT notebook (`elt`); `?sumber=etl` or `?sumber=elt` opens a source directly. |
+
+The read-only account also needs access to the notebook schemas, granted once by their owner (role `mta`):
+
+```sql
+GRANT USAGE ON SCHEMA etl, elt TO mta_grafana;
+GRANT SELECT ON ALL TABLES IN SCHEMA etl, elt TO mta_grafana;
+ALTER DEFAULT PRIVILEGES IN SCHEMA etl, elt GRANT SELECT ON TABLES TO mta_grafana;
+```
 
 ## Run
 

@@ -1,0 +1,6 @@
+dist/
+build/out/
+build/report/node_modules/
+build/report/render11/
+build/report/toc11_entries.json
+build/report/table11_checks.json

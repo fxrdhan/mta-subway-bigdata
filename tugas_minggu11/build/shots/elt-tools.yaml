@@ -1,0 +1,45 @@
+# Helper pod for term_shots.py: MinIO client (mc) and psql, with credentials from the Secrets mta-minio and mta-postgres.
+# kubectl apply -f build/shots/elt-tools.yaml  ...  kubectl -n mta-pipeline delete pod elt-tools
+apiVersion: v1
+kind: Pod
+metadata:
+  name: elt-tools
+  namespace: mta-pipeline
+  labels: { app: elt-tools }
+spec:
+  restartPolicy: Never
+  # minio/* images are no longer on Docker Hub; run next to the MinIO pod, whose node already has the image cached
+  affinity:
+    podAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector: { matchLabels: { app: minio } }
+        namespaces: [s3]
+        topologyKey: kubernetes.io/hostname
+  tolerations: [{ key: workload, operator: Equal, value: data, effect: NoSchedule }]
+  activeDeadlineSeconds: 7200
+  containers:
+  - name: mc
+    image: minio/minio:RELEASE.2025-07-23T15-54-02Z   # same image as the lab MinIO; it ships the mc client
+    command: ["sh", "-c", "mc alias set lake http://minio.s3.svc.cluster.local:9000 \"$AK\" \"$SK\" >/dev/null && sleep 7200"]
+    env:
+    - name: AK
+      valueFrom: { secretKeyRef: { name: mta-minio, key: access-key } }
+    - name: SK
+      valueFrom: { secretKeyRef: { name: mta-minio, key: secret-key } }
+    resources:
+      requests: { cpu: 50m, memory: 32Mi }
+      limits: { cpu: 500m, memory: 128Mi }
+  - name: psql
+    image: postgres:16-alpine
+    command: ["sleep", "7200"]
+    env:
+    - { name: PGHOST, value: "postgres.db.svc.cluster.local" }
+    - { name: PGPORT, value: "5432" }
+    - { name: PGDATABASE, value: mta }
+    - name: PGUSER
+      valueFrom: { secretKeyRef: { name: mta-postgres, key: username } }
+    - name: PGPASSWORD
+      valueFrom: { secretKeyRef: { name: mta-postgres, key: password } }
+    resources:
+      requests: { cpu: 50m, memory: 32Mi }
+      limits: { cpu: 500m, memory: 128Mi }
