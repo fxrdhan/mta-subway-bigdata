@@ -126,8 +126,22 @@ cp out/Dokumentasi_ELT.pdf ../../docs/TugasMinggu11_BIG-DATA_TK47G06_10103233009
 cp out/Dokumentasi_ELT.docx ../../docs/TugasMinggu11_BIG-DATA_TK47G06_101032330094-101032300131.docx
 ```
 
-Paket pengumpulan, dengan kedua CSV yang disalin dari Job (`kubectl cp <pod>:/work/output out/data`):
+Paket pengumpulan, dengan kedua CSV yang disalin dari Job (`kubectl cp <pod>:/work/output out/data`). Batas unggah
+10 MB, jadi paket memakai tangkapan layar setengah resolusi dengan palet 256 warna dan PDF yang disusun ulang dari
+tangkapan layar tersebut. CSV tetap utuh dan dikompresi dengan Zopfli. PDF di `docs/` tetap beresolusi penuh.
 
 ```bash
-sh package/package.sh out/data
+uv run --no-project --with pillow python package/compact.py ../screenshots out/compact/screenshots
+```
+
+```bash
+uv run --no-project --with pypdf python report/make11.py ../.. out/results11.json out/compact/screenshots out/compact
+```
+
+```bash
+uv run --no-project --with pypdf --with pillow python package/compact_pdf.py out/compact/Dokumentasi_ELT.pdf out/compact/Dokumentasi_ELT_small.pdf
+```
+
+```bash
+sh package/package.sh out/data out/compact/Dokumentasi_ELT_small.pdf out/compact/screenshots
 ```
