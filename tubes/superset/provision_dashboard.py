@@ -101,34 +101,44 @@ def charts(source):
         "y_axis_format": ".2s", "color_scheme": "supersetColors", "rich_tooltip": True,
     }
     for key, title, grain, date_format in (
-        ("daily", "Pergerakan penumpang harian", "P1D", "%d %b"),
-        ("monthly", "Volume penumpang per bulan", "P1M", "%b %Y"),
+        ("daily", "Rata-rata penumpang harian lebih tinggi di Februari", "P1D", "%d %b"),
+        ("monthly", "Total penumpang bulanan lebih tinggi di Januari", "P1M", "%b %Y"),
     ):
         definitions.append((key, title, "echarts_timeseries_line", common | {
             "x_axis": "service_day", "time_grain_sqla": grain, "x_axis_time_format": date_format,
             "markerEnabled": grain == "P1M",
         }))
     definitions.extend([
-        ("histogram", "Distribusi penumpang per observasi", "echarts_timeseries_bar", common | {
+        ("histogram", "84,7% observasi berisi 0–49 penumpang", "echarts_timeseries_bar", common | {
             "x_axis": "rides_bin", "metrics": ["fact_observations"], "row_limit": 50,
             "x_axis_sort": "rides_bin", "x_axis_sort_asc": True, "order_desc": False,
             "x_axis_number_format": ",d", "orientation": "vertical",
         }),
-        ("borough", "Perbandingan penumpang per borough", "echarts_timeseries_bar", common | {
+        ("borough", "Manhattan mencatat 55,6% penumpang", "echarts_timeseries_bar", common | {
             "x_axis": "borough", "row_limit": 10, "orientation": "horizontal", "show_value": True,
             "x_axis_sort": "total_rides", "x_axis_sort_asc": False,
         }),
     ])
 
+    previous_titles = {
+        "daily": "Pergerakan penumpang harian",
+        "monthly": "Volume penumpang per bulan",
+        "histogram": "Distribusi penumpang per observasi",
+        "borough": "Perbandingan penumpang per borough",
+    }
     result = {}
     for key, name, viz_type, extra in definitions:
-        chart = db.session.query(Slice).filter_by(datasource_id=source.id, slice_name=name).one_or_none()
+        chart = db.session.query(Slice).filter(
+            Slice.datasource_id == source.id,
+            Slice.slice_name.in_({name, previous_titles.get(key, name)}),
+        ).one_or_none()
         if chart is None:
             chart = Slice(slice_name=name, datasource_id=source.id, datasource_type="table",
                           datasource_name=TABLE)
             db.session.add(chart)
+        chart.slice_name = name
         if key == "histogram":
-            chart.description = "Frekuensi baris asal menurut jumlah penumpang. Interval terakhir memuat nilai ≥1.000."
+            chart.description = "Sumbu X menunjukkan batas bawah interval 50 penumpang. Sumbu Y menghitung baris fakta. Interval terakhir memuat nilai ≥1.000."
         chart.viz_type = viz_type
         chart.params = json.dumps({
             "datasource": f"{source.id}__table", "viz_type": viz_type,
@@ -166,6 +176,12 @@ def position(chart):
     daily = add("TAB-daily", "TAB", tabs, text="Ringkasan · Harian")
     monthly = add("TAB-monthly", "TAB", tabs, text="Tren bulanan")
     row("kpis", daily, [("rides", 3), ("transfers", 3), ("omny", 3), ("monthly_delta", 3)], 23)
+    for key, tab in (("daily", daily), ("monthly", monthly)):
+        caption = add(f"ROW-context-{key}", "ROW", tab, background="BACKGROUND_TRANSPARENT")
+        markdown = "Judul temuan merujuk ke seluruh snapshot. Angka dan grafik mengikuti filter aktif."
+        if key == "daily":
+            markdown += " Histogram memakai interval 50 penumpang dan menggabungkan nilai ≥1.000."
+        add(f"MARKDOWN-context-{key}", "MARKDOWN", caption, code=markdown, width=12, height=6)
     row("daily", daily, [("daily", 12)], 39)
     row("details", daily, [("histogram", 7), ("borough", 5)], 40)
     row("monthly", monthly, [("monthly", 12)], 48)
