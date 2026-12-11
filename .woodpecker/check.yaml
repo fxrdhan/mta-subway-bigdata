@@ -1,0 +1,21 @@
+when:
+  - event: [push, pull_request]
+    branch: main
+  - event: manual
+  - event: deployment
+    branch: main
+
+steps:
+  - name: check-source
+    image: python:3.13-slim
+    commands:
+      - python -m compileall -q src pipeline/src pipeline/app tubes/superset
+      - bash -n tubes/superset/k8s/deploy.sh
+      - bash -n tubes/superset/k8s/load_mart.sh
+      - sh -n tubes/superset/k8s/serve.sh
+      - sh -n tubes/superset/k8s/postgres.sh
+
+  - name: test-elt
+    image: postgres:16.14
+    commands:
+      - bash ci/test-mart.sh
