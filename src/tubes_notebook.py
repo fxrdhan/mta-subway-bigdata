@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import gzip
 import hashlib
+import time
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -78,23 +79,33 @@ def weather_for_etl(path: Path) -> pa.Table:
     return pa.Table.from_pylist(records, schema=pa.schema(list(OUTPUT_SCHEMA)[len(soda.COLUMNS):]))
 
 
-def run_etl_snapshot(snapshot: Snapshot, output: Path) -> dict:
-    """Join masing-masing halaman di Python sebelum menyimpan Parquet."""
+def write_etl_parquet(snapshot: Snapshot, path: Path) -> tuple[float, float]:
+    """Join halaman sumber di Python dan ukur waktu baca serta transformasi."""
+    started = time.perf_counter()
     weather = weather_for_etl(snapshot.weather_path)
+    extract_seconds = 0.0
+    with pq.ParquetWriter(path, OUTPUT_SCHEMA, compression="zstd") as writer:
+        for source in snapshot.ridership_paths:
+            reading = time.perf_counter()
+            with gzip.open(source, "rb") as raw:
+                page = soda.csv_to_table(raw.read())
+            extract_seconds += time.perf_counter() - reading
+            hour = pc.assume_timezone(page["transit_timestamp"], snapshot.timezone)
+            page = page.append_column(UTC_HOUR, hour.cast(OUTPUT_SCHEMA.field(UTC_HOUR).type))
+            enriched = page.join(weather, keys=UTC_HOUR, join_type="left outer")
+            if enriched.num_rows != page.num_rows or any(enriched[c].null_count for c in WEATHER_COLUMNS):
+                raise ValueError(f"Join ERA5 mengubah jumlah baris atau menghasilkan cuaca kosong: {source.name}")
+            writer.write_table(enriched.select(OUTPUT_SCHEMA.names))
+    return extract_seconds, time.perf_counter() - started - extract_seconds
+
+
+def run_etl_snapshot(snapshot: Snapshot, output: Path) -> dict:
+    """Verifikasi hasil join Python sebelum memublikasikan berkas Parquet."""
     output = output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as temp_dir:
         staging = Path(temp_dir) / output.name
-        with pq.ParquetWriter(staging, OUTPUT_SCHEMA, compression="zstd") as writer:
-            for path in snapshot.ridership_paths:
-                with gzip.open(path, "rb") as raw:
-                    page = soda.csv_to_table(raw.read())
-                hour = pc.assume_timezone(page["transit_timestamp"], snapshot.timezone)
-                page = page.append_column(UTC_HOUR, hour.cast(OUTPUT_SCHEMA.field(UTC_HOUR).type))
-                enriched = page.join(weather, keys=UTC_HOUR, join_type="left outer")
-                if enriched.num_rows != page.num_rows or any(enriched[c].null_count for c in WEATHER_COLUMNS):
-                    raise ValueError(f"Join ERA5 mengubah jumlah baris atau menghasilkan cuaca kosong: {path.name}")
-                writer.write_table(enriched.select(OUTPUT_SCHEMA.names))
+        write_etl_parquet(snapshot, staging)
         summary = check_output(snapshot, staging)
         staging.replace(output)
     return summary
