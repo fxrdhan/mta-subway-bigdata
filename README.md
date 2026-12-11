@@ -12,6 +12,8 @@
 - Sumber Data *Batch*: https://data.ny.gov/d/5wq4-mkjj  
 - Sumber Data *Streaming*: https://api.mta.info/ (*MTA Real-Time GTFS Feed*)  
 
+Input eksperimen Tubes ETL dan ELT menggunakan [snapshot bersama ridership MTA dan cuaca ERA5](tubes/README.md).
+
 ---
 
 ## I. Latar Belakang
