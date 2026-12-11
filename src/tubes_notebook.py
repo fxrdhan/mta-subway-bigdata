@@ -8,12 +8,11 @@ import hashlib
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from tempfile import TemporaryDirectory, TemporaryFile
+from tempfile import TemporaryDirectory
 
 import duckdb
 import pyarrow as pa
 import pyarrow.compute as pc
-import pyarrow.csv as pacsv
 import pyarrow.parquet as pq
 
 import soda
@@ -96,51 +95,6 @@ def run_etl_snapshot(snapshot: Snapshot, output: Path) -> dict:
                 if enriched.num_rows != page.num_rows or any(enriched[c].null_count for c in WEATHER_COLUMNS):
                     raise ValueError(f"Join ERA5 mengubah jumlah baris atau menghasilkan cuaca kosong: {path.name}")
                 writer.write_table(enriched.select(OUTPUT_SCHEMA.names))
-        summary = check_output(snapshot, staging)
-        staging.replace(output)
-    return summary
-
-
-def run_elt_snapshot(snapshot: Snapshot, dsn: str, output: Path) -> dict:
-    """Muat respons mentah ke tabel temporer PostgreSQL, lalu transformasi lewat SQL."""
-    import psycopg
-
-    output = output.resolve()
-    output.parent.mkdir(parents=True, exist_ok=True)
-    column_ddl = ", ".join(f"{column} text" for column in soda.COLUMNS)
-    sql = (ROOT / "tubes" / "sql" / "snapshot_weather.sql").read_text()
-    with TemporaryDirectory(dir=output.parent) as temp_dir:
-        staging = Path(temp_dir) / output.name
-        with psycopg.connect(dsn, application_name="mta-tubes-snapshot") as connection, connection.cursor() as cur:
-            cur.execute("SET LOCAL TIME ZONE 'UTC'")
-            cur.execute("SET LOCAL DateStyle TO 'ISO, YMD'")
-            cur.execute(f"CREATE TEMP TABLE tubes_raw_ridership ({column_ddl}) ON COMMIT DROP")
-            cur.execute("CREATE TEMP TABLE tubes_raw_weather (payload text NOT NULL) ON COMMIT DROP")
-            for path in snapshot.ridership_paths:
-                with gzip.open(path, "rb") as source, cur.copy(
-                    "COPY tubes_raw_ridership FROM STDIN WITH (FORMAT csv, HEADER true)"
-                ) as copy:
-                    for chunk in iter(lambda: source.read(1 << 20), b""):
-                        copy.write(chunk)
-            cur.execute("INSERT INTO tubes_raw_weather VALUES (%s)", (snapshot.weather_path.read_text(),))
-            cur.execute("SELECT count(*) FROM tubes_raw_ridership")
-            if cur.fetchone()[0] != snapshot.rows:
-                raise ValueError("Jumlah baris yang dimuat ke raw PostgreSQL berbeda dari manifest.")
-            cur.execute("SELECT set_config('tubes.snapshot_timezone', %s, true)", (snapshot.timezone,))
-            with TemporaryFile() as export:
-                with cur.copy(f"COPY ({sql}) TO STDOUT WITH (FORMAT csv, HEADER true)") as copy:
-                    for chunk in copy:
-                        export.write(chunk)
-                export.seek(0)
-                reader = pacsv.open_csv(
-                    export,
-                    convert_options=pacsv.ConvertOptions(
-                        column_types=OUTPUT_SCHEMA, include_columns=OUTPUT_SCHEMA.names, strings_can_be_null=True
-                    ),
-                )
-                with pq.ParquetWriter(staging, OUTPUT_SCHEMA, compression="zstd") as writer:
-                    for batch in reader:
-                        writer.write_batch(batch)
         summary = check_output(snapshot, staging)
         staging.replace(output)
     return summary

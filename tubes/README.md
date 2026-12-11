@@ -13,7 +13,7 @@ Cuaca memberi konteks yang berubah tiap jam untuk analisis variasi penumpang. Sa
 
 Konversikan timestamp ridership lokal ke UTC memakai zona `America/New_York`. Untuk baris ridership dengan awal jam **H**, ambil suhu dan kode cuaca di **H**, lalu presipitasi, hujan, dan salju berlabel **H + 1 jam** karena nilai akumulasi Open-Meteo merujuk jam sebelumnya. Contoh: ridership berlabel 10.00 New York pada Januari berpadanan dengan suhu pukul 15.00 UTC dan hujan pukul 16.00 UTC untuk interval 15.00–16.00 UTC.
 
-ETL meratakan JSON dan melakukan `LEFT JOIN` banyak-ke-satu di Python sebelum menyimpan Parquet. ELT memuat CSV ke kolom teks dan respons JSON utuh ke tabel temporer PostgreSQL, lalu menyiapkan satu baris cuaca per awal jam dan melakukan join lewat SQL. Keduanya mengekspor skema yang sama dengan kolom tambahan `transit_hour_utc`, `temperature_2m_c`, `weather_code`, `precipitation_mm`, `rain_mm`, dan `snowfall_cm`.
+ETL meratakan JSON dan melakukan `LEFT JOIN` banyak-ke-satu di Python sebelum menyimpan Parquet dan memuat fakta. ELT menyalin CSV dan JSON ke raw PostgreSQL, lalu SQL membentuk staging, menyelaraskan cuaca, dan menulis mart. Fakta kedua jalur mempunyai kolom `transit_hour_utc`, `temperature_2m_c`, `weather_code`, `precipitation_mm`, `rain_mm`, dan `snowfall_cm` dari join.
 
 Unduhan cuaca mencakup 1 Januari hingga 1 Maret UTC secara inklusif agar jam awal dan akhir yang dibutuhkan tersedia. Periode ridership yang dipilih tidak melintasi pergantian DST.
 
@@ -50,11 +50,12 @@ Untuk mengambil salinan baru dari API, jalankan `uv run --locked python src/tube
 
 ## Menjalankan notebook snapshot
 
-Jalankan dari root repo. Gunakan koneksi PostgreSQL uji pada variabel `TUBES_PG_DSN` untuk ELT. Tabel temporer otomatis dibersihkan saat sesi ELT selesai.
+Jalankan dari root repo. Notebook ELT memakai PostgreSQL lokal Tubes melalui `TUBES_PG_CONTAINER`. Untuk koneksi `psql` langsung, gunakan variabel koneksi PostgreSQL standar dan set `TUBES_PG_DATABASE` jika nama database berbeda.
 
 ```bash
 export TUBES_SNAPSHOT_DIR="$PWD/data/raw/tubes/mta-weather-2026-01_02"
 export TUBES_OUTPUT_DIR="$PWD/data/raw/tubes/notebook-output"
+export TUBES_PG_CONTAINER=mta-tubes-postgres
 
 uv run --locked --with nbconvert --with ipykernel jupyter nbconvert \
   --to notebook --execute --ExecutePreprocessor.skip_cells_with_tag=mta-live \
@@ -62,20 +63,28 @@ uv run --locked --with nbconvert --with ipykernel jupyter nbconvert \
   --ExecutePreprocessor.timeout=300 --output-dir "$TUBES_OUTPUT_DIR" \
   --output ETL_Tubes_executed tugas_minggu10/ETL_Pipeline.ipynb
 
-uv run --locked --with nbconvert --with ipykernel --with 'psycopg[binary]' jupyter nbconvert \
+uv run --locked --with nbconvert --with ipykernel jupyter nbconvert \
   --to notebook --execute --ExecutePreprocessor.skip_cells_with_tag=mta-live \
   --TagRemovePreprocessor.enabled=True --TagRemovePreprocessor.remove_cell_tags=mta-live \
   --ExecutePreprocessor.timeout=300 --output-dir "$TUBES_OUTPUT_DIR" \
   --output ELT_Tubes_executed tugas_minggu11/ELT_Pipeline.ipynb
 ```
 
-Hasilnya `etl.parquet`, `elt.parquet`, serta dua notebook yang memuat output pemeriksaan input dan join. Di Jupyter, jalankan dua sel kode di bagian awal **Snapshot Tubes** dengan variabel lingkungan tersebut tersedia di kernel. Eksekusi lewat konfigurasi klaster reguler mengaktifkan bagian batch historis dan streaming saat `TUBES_SNAPSHOT_DIR` kosong.
+Notebook ETL menyimpan `etl.parquet`. Notebook ELT memublikasikan mart PostgreSQL dan menampilkan hasil verifikasi lapisan. Di Jupyter, jalankan dua sel kode di bagian awal **Snapshot Tubes** dengan variabel lingkungan tersebut tersedia di kernel. Eksekusi lewat konfigurasi klaster reguler mengaktifkan bagian batch historis dan streaming saat `TUBES_SNAPSHOT_DIR` kosong.
 
-Kedua notebook sudah diuji melalui nbconvert dengan snapshot penuh dan PostgreSQL 16 lokal. Masing-masing menghasilkan **3.517.710 baris × 18 kolom**, dengan **0 baris tanpa cuaca**. Total penumpang **198.535.658** dan transfer **10.560.069** cocok dengan sumber. Perbandingan `EXCEPT ALL` atas seluruh kolom Parquet menghasilkan **0 baris berbeda di kedua arah**. Nilai cuaca di awal dan akhir periode juga dicocokkan kembali dengan respons ERA5.
+## Lapisan ELT di PostgreSQL
+
+| Lapisan | Isi | Bukti pemuatan snapshot |
+| --- | --- | --- |
+| [Raw](sql/elt_raw.sql) · `tubes_elt_raw` | `ridership` berisi kolom sumber bertipe teks dan `weather_response` berisi JSON ERA5 utuh. `snapshot_run` mencatat checksum manifest dan waktu tiap tahap. | 3.517.710 baris ridership dan satu respons JSON berisi 1.440 jam UTC. Payload JSON sama byte demi byte dengan arsip. |
+| [Staging](sql/elt_staging.sql) · `tubes_elt_staging` | `ridership` bertipe PostgreSQL, `weather_hourly` berkunci jam UTC, dan view `ridership_weather` menggabungkan keduanya | 3.517.710 baris ridership dan 1.416 jam cuaca dalam periode snapshot. |
+| [Mart](sql/detail_schema.sql) · `tubes_elt_mart` | Fakta detail dan dimensi tanggal, stasiun, dan tarif | 3.517.710 baris × 19 kolom, 1 PK, 3 FK, 0 baris yatim. |
+
+Transaksi ELT mencakup ketiga lapisan. Jika manifest sudah dimuat, pemanggilan berikutnya memeriksa data yang tersimpan. Jalur ini menerima langsung arsip CSV dan JSON serta menulis mart lewat SQL.
 
 ## Tabel fakta detail PostgreSQL
 
-`tubes_etl.fact_ridership_detail` dan `tubes_elt.fact_ridership_detail` masing-masing memuat hasil Parquet dari notebook yang sesuai. Grain keduanya adalah satu jam UTC × kompleks stasiun × metode pembayaran × kelas tarif. Delapan belas kolom dari hasil join dipertahankan dan PostgreSQL menghasilkan kolom ke-19, `service_date`, dari tanggal lokal New York. Ukuran penumpang dan transfer disimpan sebagai `bigint`. Nilai cuaca merujuk jam yang sama untuk seluruh kompleks dan kategori.
+`tubes_etl.fact_ridership_detail` memuat hasil join Python. `tubes_elt_mart.fact_ridership_detail` berasal dari staging PostgreSQL. Grain keduanya adalah satu jam UTC × kompleks stasiun × metode pembayaran × kelas tarif. Delapan belas kolom dari hasil join dipertahankan dan PostgreSQL menghasilkan kolom ke-19, `service_date`, dari tanggal lokal New York. Ukuran penumpang dan transfer disimpan sebagai `bigint`. Nilai cuaca merujuk jam yang sama untuk seluruh kompleks dan kategori.
 
 | Constraint | Kolom pada fakta | Referensi dalam masing-masing skema |
 | --- | --- | --- |
@@ -88,19 +97,20 @@ PostgreSQL lokal untuk Tubes berjalan di container `mta-tubes-postgres`, databas
 
 ```bash
 uv run --locked python src/tubes_warehouse.py load --container mta-tubes-postgres
+uv run --locked python src/tubes_warehouse.py elt --container mta-tubes-postgres
 uv run --locked python src/tubes_warehouse.py verify --container mta-tubes-postgres
 
 docker exec -it mta-tubes-postgres psql -X -U postgres -d mta_tubes
 ```
 
-`load` membaca `etl.parquet` dan `elt.parquet` dari `data/raw/tubes/notebook-output/` secara default. Gunakan `--etl` dan `--elt` jika keluaran notebook berada di folder lain. Kedua skema dimuat dalam satu transaksi. Untuk Parquet yang sama, pemuatan ulang memeriksa tabel yang sudah tersimpan dan memvalidasi provenance berdasarkan SHA-256. Perintah `verify` membaca PostgreSQL dan memeriksa ambang 200.000 baris dan 12 kolom, jumlah baris dan total dari manifest, PK/FK, serta baris yatim.
+`load` memuat fakta ETL dari `data/raw/tubes/notebook-output/etl.parquet`, menjalankan ELT dari snapshot, lalu membandingkan hasilnya. Gunakan `--etl` jika Parquet ETL berada di folder lain. `elt` menjalankan jalur ELT secara mandiri. `verify` menjalankan pemeriksaan lapisan, ambang baris dan kolom, PK/FK, baris yatim, serta [perbandingan seluruh nilai berdasarkan PK](sql/elt_parity.sql) di PostgreSQL.
 
 | Tabel | Baris | Kolom | PK | FK tervalidasi | Baris yatim |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `tubes_etl.fact_ridership_detail` | 3.517.710 | 19 | 1 | 3 | 0 |
-| `tubes_elt.fact_ridership_detail` | 3.517.710 | 19 | 1 | 3 | 0 |
+| `tubes_elt_mart.fact_ridership_detail` | 3.517.710 | 19 | 1 | 3 | 0 |
 
-Masing-masing skema memiliki 59 tanggal, 428 kompleks stasiun, dan 12 pasangan metode pembayaran dan kelas tarif. Uji transaksi menunjukkan bahwa PostgreSQL menolak PK duplikat serta referensi tanggal, stasiun, dan tarif yang tidak terdaftar. Perbandingan kedua tabel melalui PK menemukan 3.517.710 pasangan dengan seluruh nilai sama. Pemuatan ulang kedua Parquet menghasilkan jumlah yang sama serta mempertahankan checksum dan waktu muat pertama.
+Masing-masing skema memiliki 59 tanggal, 428 kompleks stasiun, dan 12 pasangan metode pembayaran dan kelas tarif. Perbandingan kedua tabel melalui PK menemukan **3.517.710 pasangan dan 0 baris berbeda**. Total penumpang **198.535.658** dan transfer **10.560.069** cocok di kedua fakta.
 
 ## Atribusi
 

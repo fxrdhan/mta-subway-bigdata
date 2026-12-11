@@ -30,7 +30,7 @@ Data mentah tidak pernah ditimpa: revisi MTA menjadi berkas bronze baru, dan Tra
 
 ## Menjalankan
 
-Untuk membaca snapshot ridership dan ERA5 melalui PostgreSQL, jalankan bagian **ELT snapshot Tubes** mengikuti [panduan snapshot bersama](../tubes/README.md#menjalankan-notebook-snapshot).
+Untuk memuat snapshot ridership dan ERA5 dari raw ke staging dan mart langsung di PostgreSQL, jalankan bagian **ELT snapshot Tubes** mengikuti [panduan snapshot bersama](../tubes/README.md#menjalankan-notebook-snapshot).
 
 Secret `mta-minio` (access-key, secret-key) dan `mta-postgres` (username, password) harus sudah ada di namespace.
 Kafka dan *producer* sudah berjalan sejak Minggu 10 (`k8s/kafka-producer.yaml`).

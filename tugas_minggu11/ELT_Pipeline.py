@@ -1,7 +1,7 @@
 # %% [markdown] tags=["tubes-snapshot"]
 # # Tugas Minggu 11 — ELT snapshot Tubes
 #
-# Baca CSV dan JSON yang tercatat di manifest, muat keduanya ke tabel temporer PostgreSQL, lalu selaraskan jam dan lakukan left join di SQL. Simpan hasil query ke Parquet.
+# Salin CSV dan JSON dari manifest ke skema raw PostgreSQL. SQL membentuk staging, menyelaraskan jam ERA5, lalu mengisi mart detail.
 #
 # Mode ini aktif saat `TUBES_SNAPSHOT_DIR` menunjuk ke snapshot yang dikunci. Jalankan dua sel kode di bagian ini. Untuk eksekusi otomatis, buang sel bertag `mta-live` dengan nbconvert seperti pada panduan Tubes.
 
@@ -20,17 +20,18 @@ if tubes_snapshot_dir:
     from tubes_notebook import open_snapshot
 
     snapshot = open_snapshot(Path(tubes_snapshot_dir))
-    output_dir = Path(os.environ.get("TUBES_OUTPUT_DIR", repo / "data/raw/tubes/notebook-output"))
     print(f"Manifest SHA-256: {snapshot.manifest_sha256}")
     print(f"Input: {len(snapshot.ridership_paths)} berkas CSV + 1 JSON ERA5, {snapshot.rows:,} baris ridership")
 
 # %% tags=["tubes-snapshot"]
 if tubes_snapshot_dir:
-    import json
-    from tubes_notebook import run_elt_snapshot
+    from tubes_warehouse import run_elt
 
-    result = run_elt_snapshot(snapshot, os.environ['TUBES_PG_DSN'], output_dir / 'elt.parquet')
-    print(json.dumps(result, indent=2))
+    run_elt(
+        snapshot,
+        container=os.environ.get("TUBES_PG_CONTAINER"),
+        database=os.environ.get("TUBES_PG_DATABASE", "mta_tubes"),
+    )
 
 # %% [markdown] tags=["mta-live"]
 # # Tugas Minggu 11 — Implementasi ELT Pipeline
