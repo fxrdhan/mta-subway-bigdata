@@ -255,8 +255,12 @@ def fetch(target: Path, workers: int) -> dict:
     return validation
 
 
-def verify(target: Path) -> dict:
-    manifest = json.loads((target / MANIFEST).read_bytes())
+def read_verified_manifest(target: Path, *, expected_bytes: bytes | None = None) -> dict:
+    """Baca manifest dan pastikan setiap berkas cocok dengan SHA-256-nya."""
+    manifest_bytes = (target / MANIFEST).read_bytes()
+    if expected_bytes is not None and manifest_bytes != expected_bytes:
+        raise ValueError("Manifest berbeda dari snapshot Tubes yang dikunci di repo.")
+    manifest = json.loads(manifest_bytes)
     if manifest["snapshot_id"] != SNAPSHOT_ID:
         raise ValueError(f"Snapshot ID tidak dikenal: {manifest['snapshot_id']}")
     ridership = manifest["sources"]["ridership"]
@@ -265,6 +269,13 @@ def verify(target: Path) -> dict:
         actual = file_record(target, target / item["path"])
         if actual["bytes"] != item["bytes"] or actual["sha256"] != item["sha256"]:
             raise ValueError(f"Ukuran atau SHA-256 berbeda: {item['path']}")
+    return manifest
+
+
+def verify(target: Path) -> dict:
+    manifest = read_verified_manifest(target)
+    ridership = manifest["sources"]["ridership"]
+    weather = manifest["sources"]["weather"]
     validation = profile(target, ridership, weather)
     if validation != manifest["validation"]:
         raise ValueError("Hasil profil berbeda dari manifest.")
