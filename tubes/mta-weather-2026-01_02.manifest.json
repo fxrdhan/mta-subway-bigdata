@@ -1,0 +1,1006 @@
+{
+  "completed_at_utc": "2026-12-11T13:11:18+00:00",
+  "created_at_utc": "2026-12-11T13:08:43+00:00",
+  "end_local_exclusive": "2026-03-01",
+  "local_timezone": "America/New_York",
+  "snapshot_id": "mta-weather-2026-01_02",
+  "sources": {
+    "ridership": {
+      "columns": [
+        "transit_timestamp",
+        "transit_mode",
+        "station_complex_id",
+        "station_complex",
+        "borough",
+        "payment_method",
+        "fare_class_category",
+        "ridership",
+        "transfers",
+        "latitude",
+        "longitude",
+        "georeference"
+      ],
+      "daily_source_fingerprints": {
+        "2026-01-01": {
+          "n": "58567",
+          "riders": "2057867.0",
+          "transfers": "83674.0",
+          "updated": "2026-05-06T14:38:01.921Z"
+        },
+        "2026-01-02": {
+          "n": "63507",
+          "riders": "3186729.0",
+          "transfers": "175498.0",
+          "updated": "2026-05-06T14:38:01.921Z"
+        },
+        "2026-01-03": {
+          "n": "58057",
+          "riders": "2524246.0",
+          "transfers": "94107.0",
+          "updated": "2026-05-13T15:18:20.342Z"
+        },
+        "2026-01-04": {
+          "n": "55421",
+          "riders": "1975754.0",
+          "transfers": "81627.0",
+          "updated": "2026-05-13T15:18:20.342Z"
+        },
+        "2026-01-05": {
+          "n": "63643",
+          "riders": "3723274.0",
+          "transfers": "173310.0",
+          "updated": "2026-05-13T15:18:20.342Z"
+        },
+        "2026-01-06": {
+          "n": "64226",
+          "riders": "4049931.0",
+          "transfers": "234693.0",
+          "updated": "2026-05-13T15:18:20.342Z"
+        },
+        "2026-01-07": {
+          "n": "64783",
+          "riders": "4151508.0",
+          "transfers": "239242.0",
+          "updated": "2026-05-13T15:18:20.342Z"
+        },
+        "2026-01-08": {
+          "n": "64802",
+          "riders": "4173704.0",
+          "transfers": "237633.0",
+          "updated": "2026-05-13T15:18:20.342Z"
+        },
+        "2026-01-09": {
+          "n": "64113",
+          "riders": "3836328.0",
+          "transfers": "223893.0",
+          "updated": "2026-05-13T15:18:20.342Z"
+        },
+        "2026-01-10": {
+          "n": "55720",
+          "riders": "2435957.0",
+          "transfers": "119236.0",
+          "updated": "2026-05-20T14:49:21.483Z"
+        },
+        "2026-01-11": {
+          "n": "54031",
+          "riders": "2018023.0",
+          "transfers": "96162.0",
+          "updated": "2026-05-20T14:49:21.483Z"
+        },
+        "2026-01-12": {
+          "n": "63305",
+          "riders": "3840927.0",
+          "transfers": "197794.0",
+          "updated": "2026-05-20T14:49:21.483Z"
+        },
+        "2026-01-13": {
+          "n": "63994",
+          "riders": "4184717.0",
+          "transfers": "244638.0",
+          "updated": "2026-05-20T14:49:21.483Z"
+        },
+        "2026-01-14": {
+          "n": "63979",
+          "riders": "4199942.0",
+          "transfers": "245437.0",
+          "updated": "2026-05-20T14:49:21.483Z"
+        },
+        "2026-01-15": {
+          "n": "63530",
+          "riders": "4197401.0",
+          "transfers": "244292.0",
+          "updated": "2026-05-20T14:49:21.483Z"
+        },
+        "2026-01-16": {
+          "n": "62953",
+          "riders": "3846257.0",
+          "transfers": "228859.0",
+          "updated": "2026-05-20T14:49:21.483Z"
+        },
+        "2026-01-17": {
+          "n": "54715",
+          "riders": "2407842.0",
+          "transfers": "116603.0",
+          "updated": "2026-05-27T14:43:42.414Z"
+        },
+        "2026-01-18": {
+          "n": "52205",
+          "riders": "1929596.0",
+          "transfers": "84141.0",
+          "updated": "2026-05-27T14:43:42.414Z"
+        },
+        "2026-01-19": {
+          "n": "55947",
+          "riders": "2501951.0",
+          "transfers": "151672.0",
+          "updated": "2026-05-27T14:43:42.414Z"
+        },
+        "2026-01-20": {
+          "n": "61235",
+          "riders": "3949034.0",
+          "transfers": "231852.0",
+          "updated": "2026-05-27T14:43:42.414Z"
+        },
+        "2026-01-21": {
+          "n": "62054",
+          "riders": "4098090.0",
+          "transfers": "240671.0",
+          "updated": "2026-05-27T14:43:42.414Z"
+        },
+        "2026-01-22": {
+          "n": "62581",
+          "riders": "4196491.0",
+          "transfers": "246684.0",
+          "updated": "2026-05-27T14:43:42.414Z"
+        },
+        "2026-01-23": {
+          "n": "61727",
+          "riders": "3844938.0",
+          "transfers": "229973.0",
+          "updated": "2026-05-27T14:43:42.414Z"
+        },
+        "2026-01-24": {
+          "n": "55076",
+          "riders": "2259679.0",
+          "transfers": "104556.0",
+          "updated": "2026-06-03T14:39:28.253Z"
+        },
+        "2026-01-25": {
+          "n": "46563",
+          "riders": "850416.0",
+          "transfers": "33380.0",
+          "updated": "2026-06-03T14:39:28.253Z"
+        },
+        "2026-01-26": {
+          "n": "54540",
+          "riders": "1803654.0",
+          "transfers": "91482.0",
+          "updated": "2026-06-03T14:39:28.253Z"
+        },
+        "2026-01-27": {
+          "n": "62223",
+          "riders": "4128815.0",
+          "transfers": "203008.0",
+          "updated": "2026-06-03T14:39:28.253Z"
+        },
+        "2026-01-28": {
+          "n": "63114",
+          "riders": "4406772.0",
+          "transfers": "226683.0",
+          "updated": "2026-06-03T14:39:28.253Z"
+        },
+        "2026-01-29": {
+          "n": "63136",
+          "riders": "4470587.0",
+          "transfers": "227001.0",
+          "updated": "2026-06-03T14:39:28.253Z"
+        },
+        "2026-01-30": {
+          "n": "62513",
+          "riders": "4024691.0",
+          "transfers": "206240.0",
+          "updated": "2026-06-03T14:39:28.253Z"
+        },
+        "2026-01-31": {
+          "n": "57169",
+          "riders": "2622435.0",
+          "transfers": "112903.0",
+          "updated": "2026-06-10T14:41:11.135Z"
+        },
+        "2026-02-01": {
+          "n": "53898",
+          "riders": "2017399.0",
+          "transfers": "83467.0",
+          "updated": "2026-06-10T14:41:11.135Z"
+        },
+        "2026-02-02": {
+          "n": "61839",
+          "riders": "4056303.0",
+          "transfers": "218145.0",
+          "updated": "2026-06-10T14:41:11.135Z"
+        },
+        "2026-02-03": {
+          "n": "62596",
+          "riders": "4472993.0",
+          "transfers": "232364.0",
+          "updated": "2026-06-10T14:41:11.135Z"
+        },
+        "2026-02-04": {
+          "n": "62827",
+          "riders": "4514168.0",
+          "transfers": "241036.0",
+          "updated": "2026-06-10T14:41:11.135Z"
+        },
+        "2026-02-05": {
+          "n": "62787",
+          "riders": "4505988.0",
+          "transfers": "248973.0",
+          "updated": "2026-06-10T14:41:11.135Z"
+        },
+        "2026-02-06": {
+          "n": "62629",
+          "riders": "4087866.0",
+          "transfers": "229977.0",
+          "updated": "2026-06-10T14:41:11.135Z"
+        },
+        "2026-02-07": {
+          "n": "54752",
+          "riders": "2394257.0",
+          "transfers": "109486.0",
+          "updated": "2026-06-17T14:34:41.100Z"
+        },
+        "2026-02-08": {
+          "n": "51346",
+          "riders": "1800419.0",
+          "transfers": "77461.0",
+          "updated": "2026-06-17T14:34:41.100Z"
+        },
+        "2026-02-09": {
+          "n": "60959",
+          "riders": "3869551.0",
+          "transfers": "223074.0",
+          "updated": "2026-06-17T14:34:41.100Z"
+        },
+        "2026-02-10": {
+          "n": "62385",
+          "riders": "4354450.0",
+          "transfers": "246069.0",
+          "updated": "2026-06-17T14:34:41.100Z"
+        },
+        "2026-02-11": {
+          "n": "62733",
+          "riders": "4448216.0",
+          "transfers": "250285.0",
+          "updated": "2026-06-17T14:34:41.100Z"
+        },
+        "2026-02-12": {
+          "n": "62271",
+          "riders": "4335928.0",
+          "transfers": "241201.0",
+          "updated": "2026-06-17T14:34:41.100Z"
+        },
+        "2026-02-13": {
+          "n": "62829",
+          "riders": "4099998.0",
+          "transfers": "226149.0",
+          "updated": "2026-06-17T14:34:41.100Z"
+        },
+        "2026-02-14": {
+          "n": "57170",
+          "riders": "2882750.0",
+          "transfers": "127182.0",
+          "updated": "2026-06-24T15:20:35.042Z"
+        },
+        "2026-02-15": {
+          "n": "54489",
+          "riders": "2285110.0",
+          "transfers": "96358.0",
+          "updated": "2026-06-24T15:20:35.042Z"
+        },
+        "2026-02-16": {
+          "n": "56842",
+          "riders": "2607977.0",
+          "transfers": "141546.0",
+          "updated": "2026-06-24T15:20:35.042Z"
+        },
+        "2026-02-17": {
+          "n": "61316",
+          "riders": "3865525.0",
+          "transfers": "216663.0",
+          "updated": "2026-06-24T15:20:35.042Z"
+        },
+        "2026-02-18": {
+          "n": "61651",
+          "riders": "4040924.0",
+          "transfers": "230457.0",
+          "updated": "2026-06-24T15:20:35.042Z"
+        },
+        "2026-02-19": {
+          "n": "61969",
+          "riders": "4120020.0",
+          "transfers": "237305.0",
+          "updated": "2026-06-24T15:20:35.042Z"
+        },
+        "2026-02-20": {
+          "n": "61512",
+          "riders": "3608360.0",
+          "transfers": "208300.0",
+          "updated": "2026-06-24T15:20:35.042Z"
+        },
+        "2026-02-21": {
+          "n": "55423",
+          "riders": "2752604.0",
+          "transfers": "128326.0",
+          "updated": "2026-07-01T14:37:09.813Z"
+        },
+        "2026-02-22": {
+          "n": "51420",
+          "riders": "1470158.0",
+          "transfers": "65984.0",
+          "updated": "2026-07-01T14:37:09.813Z"
+        },
+        "2026-02-23": {
+          "n": "47977",
+          "riders": "861364.0",
+          "transfers": "35436.0",
+          "updated": "2026-07-01T14:37:09.813Z"
+        },
+        "2026-02-24": {
+          "n": "60199",
+          "riders": "3539949.0",
+          "transfers": "178620.0",
+          "updated": "2026-07-01T14:37:09.813Z"
+        },
+        "2026-02-25": {
+          "n": "62249",
+          "riders": "4200666.0",
+          "transfers": "229042.0",
+          "updated": "2026-07-01T14:37:09.813Z"
+        },
+        "2026-02-26": {
+          "n": "62891",
+          "riders": "4437195.0",
+          "transfers": "244377.0",
+          "updated": "2026-07-01T14:37:09.813Z"
+        },
+        "2026-02-27": {
+          "n": "62890",
+          "riders": "4129254.0",
+          "transfers": "232941.0",
+          "updated": "2026-07-01T14:37:09.813Z"
+        },
+        "2026-02-28": {
+          "n": "56432",
+          "riders": "2878710.0",
+          "transfers": "132901.0",
+          "updated": "2026-07-08T14:33:48.731Z"
+        }
+      },
+      "duration_seconds": 148.92,
+      "endpoint": "https://data.ny.gov/resource/5wq4-mkjj.csv",
+      "files": [
+        {
+          "bytes": 1326445,
+          "columns": 12,
+          "duration_seconds": 7.212,
+          "path": "mta_ridership/2026-01-01-000000.csv.gz",
+          "raw_bytes": 9885894,
+          "rows": 58567,
+          "sha256": "df4f6f1b2f9b65a1cf7ae73b499d89a6d6607eb173c4b4bc2b38c1d342513ff2"
+        },
+        {
+          "bytes": 1454434,
+          "columns": 12,
+          "duration_seconds": 60.947,
+          "path": "mta_ridership/2026-01-02-000000.csv.gz",
+          "raw_bytes": 10746832,
+          "rows": 63507,
+          "sha256": "20d082bb986c5fb8fce2bf6e00ebf50549752f0157c41cbed8d47c2062f01500"
+        },
+        {
+          "bytes": 1311333,
+          "columns": 12,
+          "duration_seconds": 3.079,
+          "path": "mta_ridership/2026-01-03-000000.csv.gz",
+          "raw_bytes": 9809298,
+          "rows": 58057,
+          "sha256": "59be12bdcc9a4b0800abf323a571b0cf10e82b342ea0f75edf305fbfc0159048"
+        },
+        {
+          "bytes": 1252359,
+          "columns": 12,
+          "duration_seconds": 41.218,
+          "path": "mta_ridership/2026-01-04-000000.csv.gz",
+          "raw_bytes": 9348099,
+          "rows": 55421,
+          "sha256": "e48e8dd0c14c58820d6d5b54ce3a4766ca9a4942738f17c2e094f0e2eecc9414"
+        },
+        {
+          "bytes": 1459409,
+          "columns": 12,
+          "duration_seconds": 24.977,
+          "path": "mta_ridership/2026-01-05-000000.csv.gz",
+          "raw_bytes": 10767867,
+          "rows": 63643,
+          "sha256": "ae50e7142b1d654669de4f2b736223cd389b3b092a965418ee4c83cc770e041b"
+        },
+        {
+          "bytes": 1477308,
+          "columns": 12,
+          "duration_seconds": 19.778,
+          "path": "mta_ridership/2026-01-06-000000.csv.gz",
+          "raw_bytes": 10869760,
+          "rows": 64226,
+          "sha256": "66c9a0f0a5745c4304dbe95a2dd6515b98b761946ea7d45357a2bb01b6e7ecae"
+        },
+        {
+          "bytes": 1494395,
+          "columns": 12,
+          "duration_seconds": 21.611,
+          "path": "mta_ridership/2026-01-07-000000.csv.gz",
+          "raw_bytes": 10963787,
+          "rows": 64783,
+          "sha256": "8dfc8a2817c5f91f8b8363bad6398045b165fd08a42f2866732f0f7875bff862"
+        },
+        {
+          "bytes": 1496613,
+          "columns": 12,
+          "duration_seconds": 22.036,
+          "path": "mta_ridership/2026-01-08-000000.csv.gz",
+          "raw_bytes": 10966915,
+          "rows": 64802,
+          "sha256": "0d566c1fcec3b1da27723cc86b632066558816ec79bf8017a2431c63d6db8a3a"
+        },
+        {
+          "bytes": 1480796,
+          "columns": 12,
+          "duration_seconds": 18.73,
+          "path": "mta_ridership/2026-01-09-000000.csv.gz",
+          "raw_bytes": 10849746,
+          "rows": 64113,
+          "sha256": "399bfa9f3061f1fe4fcdadc31d45bdf5c8bb4d44865658bebbf257c9663f3c62"
+        },
+        {
+          "bytes": 1261248,
+          "columns": 12,
+          "duration_seconds": 4.877,
+          "path": "mta_ridership/2026-01-10-000000.csv.gz",
+          "raw_bytes": 9404328,
+          "rows": 55720,
+          "sha256": "90511c0cfc39f9083a5c6459c8636778154f7cbee11bb095a23c668b94550f4e"
+        },
+        {
+          "bytes": 1217890,
+          "columns": 12,
+          "duration_seconds": 12.715,
+          "path": "mta_ridership/2026-01-11-000000.csv.gz",
+          "raw_bytes": 9106543,
+          "rows": 54031,
+          "sha256": "c9bc4a1eab711a1dfc8528a4dd3e7f529b11ad317a3d2bf397ea75eb7eeec288"
+        },
+        {
+          "bytes": 1456907,
+          "columns": 12,
+          "duration_seconds": 4.332,
+          "path": "mta_ridership/2026-01-12-000000.csv.gz",
+          "raw_bytes": 10703757,
+          "rows": 63305,
+          "sha256": "84d7c81b4a4bd3fa9e195ea190de7ddc591336262099ded0da83ae8a99bdac22"
+        },
+        {
+          "bytes": 1475777,
+          "columns": 12,
+          "duration_seconds": 16.38,
+          "path": "mta_ridership/2026-01-13-000000.csv.gz",
+          "raw_bytes": 10823476,
+          "rows": 63994,
+          "sha256": "580f20863fbabeb13286727505edfb1e08fd7d437255f596b0402effd081e83e"
+        },
+        {
+          "bytes": 1480501,
+          "columns": 12,
+          "duration_seconds": 14.324,
+          "path": "mta_ridership/2026-01-14-000000.csv.gz",
+          "raw_bytes": 10821718,
+          "rows": 63979,
+          "sha256": "f414ce5d63dabaafe880fd4922de18a271a5a8febd48119d8f21a08934afee37"
+        },
+        {
+          "bytes": 1466461,
+          "columns": 12,
+          "duration_seconds": 4.346,
+          "path": "mta_ridership/2026-01-15-000000.csv.gz",
+          "raw_bytes": 10747163,
+          "rows": 63530,
+          "sha256": "50647103fadb8361bd84dab76bfb3c699179613bfadc7083d8f5565a30cdd683"
+        },
+        {
+          "bytes": 1457047,
+          "columns": 12,
+          "duration_seconds": 40.879,
+          "path": "mta_ridership/2026-01-16-000000.csv.gz",
+          "raw_bytes": 10646061,
+          "rows": 62953,
+          "sha256": "a8e9cc897d248b2d75a58bee430550212a339a30b40b949bd05e58e2a4b94c68"
+        },
+        {
+          "bytes": 1238504,
+          "columns": 12,
+          "duration_seconds": 3.849,
+          "path": "mta_ridership/2026-01-17-000000.csv.gz",
+          "raw_bytes": 9228649,
+          "rows": 54715,
+          "sha256": "6cfa29cfe279f1d5e885ed2051445646c1e68ae67031240f4927d1e327411ed4"
+        },
+        {
+          "bytes": 1177637,
+          "columns": 12,
+          "duration_seconds": 10.878,
+          "path": "mta_ridership/2026-01-18-000000.csv.gz",
+          "raw_bytes": 8791478,
+          "rows": 52205,
+          "sha256": "99e81c9ef96be92f51d2a933fe281d3196f466369f2498977f8b075cea84c4c6"
+        },
+        {
+          "bytes": 1278577,
+          "columns": 12,
+          "duration_seconds": 2.993,
+          "path": "mta_ridership/2026-01-19-000000.csv.gz",
+          "raw_bytes": 9439240,
+          "rows": 55947,
+          "sha256": "6f9c199e55af38e17a70f1030dc2c2a1d588d995fa74a2cde6eda46facd4dfb6"
+        },
+        {
+          "bytes": 1417490,
+          "columns": 12,
+          "duration_seconds": 6.572,
+          "path": "mta_ridership/2026-01-20-000000.csv.gz",
+          "raw_bytes": 10353582,
+          "rows": 61235,
+          "sha256": "42eea7f947dec8081cc47d4d148e04e311d062757fe0d16832cc4f725f2fcae1"
+        },
+        {
+          "bytes": 1430673,
+          "columns": 12,
+          "duration_seconds": 6.254,
+          "path": "mta_ridership/2026-01-21-000000.csv.gz",
+          "raw_bytes": 10491872,
+          "rows": 62054,
+          "sha256": "282d63f2ab70ce27cf3e12b1fb1ebc0ea0fb432fc380f6ca01b5fe3829ff38a4"
+        },
+        {
+          "bytes": 1449499,
+          "columns": 12,
+          "duration_seconds": 7.97,
+          "path": "mta_ridership/2026-01-22-000000.csv.gz",
+          "raw_bytes": 10582649,
+          "rows": 62581,
+          "sha256": "9aebadff672eab5da5cc9707caccfcdb96d3adbba68bb4603f0e8a5a80d35503"
+        },
+        {
+          "bytes": 1430406,
+          "columns": 12,
+          "duration_seconds": 39.66,
+          "path": "mta_ridership/2026-01-23-000000.csv.gz",
+          "raw_bytes": 10442756,
+          "rows": 61727,
+          "sha256": "a0a70fcc3e092c84570aa6aa95b6cc759ce77a774bae0251cdc7adb59eb10342"
+        },
+        {
+          "bytes": 1259809,
+          "columns": 12,
+          "duration_seconds": 39.446,
+          "path": "mta_ridership/2026-01-24-000000.csv.gz",
+          "raw_bytes": 9279479,
+          "rows": 55076,
+          "sha256": "373c6f303641b0bcd5db970dcc9a13e27e19f3cec4f48b0ca70eee9c6021783b"
+        },
+        {
+          "bytes": 1044198,
+          "columns": 12,
+          "duration_seconds": 20.249,
+          "path": "mta_ridership/2026-01-25-000000.csv.gz",
+          "raw_bytes": 7805070,
+          "rows": 46563,
+          "sha256": "8afe3898c269863ad25b7db4b999c7e55dda68ba26646e77e67a2a810586ffc2"
+        },
+        {
+          "bytes": 1243964,
+          "columns": 12,
+          "duration_seconds": 9.19,
+          "path": "mta_ridership/2026-01-26-000000.csv.gz",
+          "raw_bytes": 9174340,
+          "rows": 54540,
+          "sha256": "05f7db24da02c013d3e757d09148a669ffa88b7d06fe962c3c3be99e6cd70b66"
+        },
+        {
+          "bytes": 1436466,
+          "columns": 12,
+          "duration_seconds": 6.839,
+          "path": "mta_ridership/2026-01-27-000000.csv.gz",
+          "raw_bytes": 10503544,
+          "rows": 62223,
+          "sha256": "cc4642e6608d56d31078ccbbf03b38d245ad821a8bd6b8a6c9bb95b95b150088"
+        },
+        {
+          "bytes": 1459060,
+          "columns": 12,
+          "duration_seconds": 5.819,
+          "path": "mta_ridership/2026-01-28-000000.csv.gz",
+          "raw_bytes": 10658124,
+          "rows": 63114,
+          "sha256": "ea854578dcb74af451b557de64a44eafe0704cc842fc6e6eb4f4ea5e5f580edf"
+        },
+        {
+          "bytes": 1461146,
+          "columns": 12,
+          "duration_seconds": 39.055,
+          "path": "mta_ridership/2026-01-29-000000.csv.gz",
+          "raw_bytes": 10662290,
+          "rows": 63136,
+          "sha256": "038509d3825b4fde61b1605d09a829fc12832bb4600481b357019a871b3e3d38"
+        },
+        {
+          "bytes": 1445354,
+          "columns": 12,
+          "duration_seconds": 10.583,
+          "path": "mta_ridership/2026-01-30-000000.csv.gz",
+          "raw_bytes": 10551694,
+          "rows": 62513,
+          "sha256": "245d91eaafa578e58b813864c1399747093ba4ff20af126786397c7238245b89"
+        },
+        {
+          "bytes": 1306803,
+          "columns": 12,
+          "duration_seconds": 40.526,
+          "path": "mta_ridership/2026-01-31-000000.csv.gz",
+          "raw_bytes": 9616115,
+          "rows": 57169,
+          "sha256": "e9cda5efbf6aded03e0d6097707096e4d24507614271709bbdad8f0f32953c35"
+        },
+        {
+          "bytes": 1229949,
+          "columns": 12,
+          "duration_seconds": 24.53,
+          "path": "mta_ridership/2026-02-01-000000.csv.gz",
+          "raw_bytes": 9043782,
+          "rows": 53898,
+          "sha256": "293efdc3c7bd7855e0ad0433a13abc04d3e6a0548fb6711bab1f751fad7ae14f"
+        },
+        {
+          "bytes": 1430200,
+          "columns": 12,
+          "duration_seconds": 3.255,
+          "path": "mta_ridership/2026-02-02-000000.csv.gz",
+          "raw_bytes": 10431570,
+          "rows": 61839,
+          "sha256": "c92a7b4fe2b2ae708d2103accc8db55b9723d8d885e4470c2d23de049d66e914"
+        },
+        {
+          "bytes": 1448735,
+          "columns": 12,
+          "duration_seconds": 9.589,
+          "path": "mta_ridership/2026-02-03-000000.csv.gz",
+          "raw_bytes": 10566051,
+          "rows": 62596,
+          "sha256": "58ffe94c0bfdfd62c58eea5914e1b1ecb73e643406781492002c44430038ecf4"
+        },
+        {
+          "bytes": 1456067,
+          "columns": 12,
+          "duration_seconds": 17.394,
+          "path": "mta_ridership/2026-02-04-000000.csv.gz",
+          "raw_bytes": 10603730,
+          "rows": 62827,
+          "sha256": "02e1045da9643e72c4d8f14b6a13f0395fea7399e9a93a6e9d9ced7608065f80"
+        },
+        {
+          "bytes": 1455396,
+          "columns": 12,
+          "duration_seconds": 4.621,
+          "path": "mta_ridership/2026-02-05-000000.csv.gz",
+          "raw_bytes": 10596600,
+          "rows": 62787,
+          "sha256": "1e8930d2816fd9a9dc064a3aa70db86052341f31a4073efd97115d8f3119b7fd"
+        },
+        {
+          "bytes": 1451049,
+          "columns": 12,
+          "duration_seconds": 3.52,
+          "path": "mta_ridership/2026-02-06-000000.csv.gz",
+          "raw_bytes": 10566339,
+          "rows": 62629,
+          "sha256": "f84990a13667388ffb313c12976d1fdfe0e8d851397d3f320073d71ff782cc09"
+        },
+        {
+          "bytes": 1246486,
+          "columns": 12,
+          "duration_seconds": 24.093,
+          "path": "mta_ridership/2026-02-07-000000.csv.gz",
+          "raw_bytes": 9199553,
+          "rows": 54752,
+          "sha256": "2feb5554e8070fc3db1e3bf2389e7cc2e178973693b90f423b82e5b405e05882"
+        },
+        {
+          "bytes": 1161195,
+          "columns": 12,
+          "duration_seconds": 4.195,
+          "path": "mta_ridership/2026-02-08-000000.csv.gz",
+          "raw_bytes": 8613276,
+          "rows": 51346,
+          "sha256": "e9a81caea72932a14f0d19681bc9c5ecf518dcd56c2c68e57cb369490cc96bd1"
+        },
+        {
+          "bytes": 1407742,
+          "columns": 12,
+          "duration_seconds": 16.003,
+          "path": "mta_ridership/2026-02-09-000000.csv.gz",
+          "raw_bytes": 10275678,
+          "rows": 60959,
+          "sha256": "4ee1f4f42ebccde1e9602b40ad2a18ab735f08ccfdd7e8ed920c373b0c837695"
+        },
+        {
+          "bytes": 1444526,
+          "columns": 12,
+          "duration_seconds": 10.643,
+          "path": "mta_ridership/2026-02-10-000000.csv.gz",
+          "raw_bytes": 10523767,
+          "rows": 62385,
+          "sha256": "7e3ed9c5b02e0a65805fc8cb5157d7c4ca2c0e8929f8cd67d594a87934bcae45"
+        },
+        {
+          "bytes": 1453712,
+          "columns": 12,
+          "duration_seconds": 39.724,
+          "path": "mta_ridership/2026-02-11-000000.csv.gz",
+          "raw_bytes": 10586125,
+          "rows": 62733,
+          "sha256": "b7f3dd6115281079e8ea95bae53ed5406c438721036a4acd1daf31f235c6fff2"
+        },
+        {
+          "bytes": 1440420,
+          "columns": 12,
+          "duration_seconds": 39.649,
+          "path": "mta_ridership/2026-02-12-000000.csv.gz",
+          "raw_bytes": 10504456,
+          "rows": 62271,
+          "sha256": "a9e22848ace46e0a88ee1af9a70fc36f47a3ea98510a920e3ac982b2bd7791e5"
+        },
+        {
+          "bytes": 1456215,
+          "columns": 12,
+          "duration_seconds": 11.838,
+          "path": "mta_ridership/2026-02-13-000000.csv.gz",
+          "raw_bytes": 10590583,
+          "rows": 62829,
+          "sha256": "f3702ed832604c7583147a91f0a8033277291e5220e981359d4daf1fd6472d76"
+        },
+        {
+          "bytes": 1302371,
+          "columns": 12,
+          "duration_seconds": 24.84,
+          "path": "mta_ridership/2026-02-14-000000.csv.gz",
+          "raw_bytes": 9605520,
+          "rows": 57170,
+          "sha256": "7f3a2707228c8b572fec338d94f8728595f832b2994cc20efc1b3a7017f76fb2"
+        },
+        {
+          "bytes": 1233349,
+          "columns": 12,
+          "duration_seconds": 4.443,
+          "path": "mta_ridership/2026-02-15-000000.csv.gz",
+          "raw_bytes": 9144817,
+          "rows": 54489,
+          "sha256": "9ca818b2127bd0d3493fab85e8ad001bf4dbe7acdefae6486ae5429b849e0290"
+        },
+        {
+          "bytes": 1299850,
+          "columns": 12,
+          "duration_seconds": 46.784,
+          "path": "mta_ridership/2026-02-16-000000.csv.gz",
+          "raw_bytes": 9548339,
+          "rows": 56842,
+          "sha256": "fc2da784317b49479fbc1c397cebb2cfe5bdf716f638e1a455c56424351999dd"
+        },
+        {
+          "bytes": 1415469,
+          "columns": 12,
+          "duration_seconds": 24.255,
+          "path": "mta_ridership/2026-02-17-000000.csv.gz",
+          "raw_bytes": 10327380,
+          "rows": 61316,
+          "sha256": "10a7957f386d44a4c892ed8a14ce7790ee27dc3dbac1f55703cf066badf4bf35"
+        },
+        {
+          "bytes": 1417011,
+          "columns": 12,
+          "duration_seconds": 48.906,
+          "path": "mta_ridership/2026-02-18-000000.csv.gz",
+          "raw_bytes": 10383988,
+          "rows": 61651,
+          "sha256": "2b849a3e35b40fe5b3d78023c27792f92d334152e483aa0aa4230b73c6239dbf"
+        },
+        {
+          "bytes": 1431323,
+          "columns": 12,
+          "duration_seconds": 30.731,
+          "path": "mta_ridership/2026-02-19-000000.csv.gz",
+          "raw_bytes": 10439659,
+          "rows": 61969,
+          "sha256": "beb7c48d0f91700df139178dca911cdb8a9a442782b7974a2974af658be88837"
+        },
+        {
+          "bytes": 1417201,
+          "columns": 12,
+          "duration_seconds": 10.332,
+          "path": "mta_ridership/2026-02-20-000000.csv.gz",
+          "raw_bytes": 10351247,
+          "rows": 61512,
+          "sha256": "8c0e1a7f0fcdbbb8d416b6026bae48c53bf2d29fde9447a31d4e9847e072c02b"
+        },
+        {
+          "bytes": 1259479,
+          "columns": 12,
+          "duration_seconds": 5.33,
+          "path": "mta_ridership/2026-02-21-000000.csv.gz",
+          "raw_bytes": 9314403,
+          "rows": 55423,
+          "sha256": "5c00bc57f7dc1417d987d04c1785f6c7a74b74cf92b2b2fe31cad7a0b00222f0"
+        },
+        {
+          "bytes": 1160526,
+          "columns": 12,
+          "duration_seconds": 31.757,
+          "path": "mta_ridership/2026-02-22-000000.csv.gz",
+          "raw_bytes": 8607420,
+          "rows": 51420,
+          "sha256": "4b2636b0d9e46c5f3c51e98efcaef762e6ff31709eb981827f307c1f08b92652"
+        },
+        {
+          "bytes": 1077848,
+          "columns": 12,
+          "duration_seconds": 7.251,
+          "path": "mta_ridership/2026-02-23-000000.csv.gz",
+          "raw_bytes": 8009037,
+          "rows": 47977,
+          "sha256": "86d3cd00dde1ddd2f2015a4d7385630a06acabbb240e6cdb1ac281f61ab084e7"
+        },
+        {
+          "bytes": 1385218,
+          "columns": 12,
+          "duration_seconds": 2.908,
+          "path": "mta_ridership/2026-02-24-000000.csv.gz",
+          "raw_bytes": 10123610,
+          "rows": 60199,
+          "sha256": "81a7a2b95f010cacf04cc851406dfd65d4fd1a6714a8886138a22f44cbc9739b"
+        },
+        {
+          "bytes": 1443620,
+          "columns": 12,
+          "duration_seconds": 2.963,
+          "path": "mta_ridership/2026-02-25-000000.csv.gz",
+          "raw_bytes": 10479197,
+          "rows": 62249,
+          "sha256": "d5620c74c6651864cbc18b079d8106bd89c2f2f6607e923915d0b73cedfe7321"
+        },
+        {
+          "bytes": 1454973,
+          "columns": 12,
+          "duration_seconds": 9.811,
+          "path": "mta_ridership/2026-02-26-000000.csv.gz",
+          "raw_bytes": 10589367,
+          "rows": 62891,
+          "sha256": "8bdf1fb330bfa14c0f5f73eedd6691890fc8289bb4eeadc17e444097ddf9ac92"
+        },
+        {
+          "bytes": 1451977,
+          "columns": 12,
+          "duration_seconds": 9.591,
+          "path": "mta_ridership/2026-02-27-000000.csv.gz",
+          "raw_bytes": 10590475,
+          "rows": 62890,
+          "sha256": "66c40f66334a5143fdedc2fc131c8be4efd9c14db1e8e3531db9c26590c14b6c"
+        },
+        {
+          "bytes": 1287923,
+          "columns": 12,
+          "duration_seconds": 8.65,
+          "path": "mta_ridership/2026-02-28-000000.csv.gz",
+          "raw_bytes": 9479555,
+          "rows": 56432,
+          "sha256": "c6159c659350d0809a52de82b2cbbb9d5a54081c4c27ead7c7785f4b2abfc5cc"
+        }
+      ],
+      "format": "CSV (gzip)",
+      "output_bytes": 80768339,
+      "rows": 3517710,
+      "source": "MTA Subway Hourly Ridership: Beginning 2025",
+      "source_rows_updated_at_utc": "2026-12-09T15:51:08+00:00",
+      "status": "SUCCESS",
+      "url": "https://data.ny.gov/d/5wq4-mkjj"
+    },
+    "weather": {
+      "columns": [
+        "time",
+        "temperature_2m",
+        "precipitation",
+        "rain",
+        "snowfall",
+        "weather_code"
+      ],
+      "duration_seconds": 0.833,
+      "endpoint": "https://archive-api.open-meteo.com/v1/archive",
+      "files": [
+        {
+          "bytes": 47668,
+          "path": "open_meteo/era5_hourly.json",
+          "sha256": "f3d06f2f7d5d109b8ff1b03d26d3846bfa0d82c2142ec69d81727099e4c6a586"
+        }
+      ],
+      "format": "JSON",
+      "output_bytes": 47668,
+      "requested": {
+        "end_date": "2026-03-01",
+        "hourly": "temperature_2m,precipitation,rain,snowfall,weather_code",
+        "latitude": 40.7829,
+        "longitude": -73.9654,
+        "models": "era5",
+        "start_date": "2026-01-01",
+        "timeformat": "unixtime",
+        "timezone": "GMT"
+      },
+      "returned_grid": {
+        "elevation": 44.0,
+        "latitude": 40.75,
+        "longitude": -74.0
+      },
+      "rows": 1440,
+      "source": "Open-Meteo Historical Weather API / Copernicus ERA5",
+      "status": "SUCCESS",
+      "units": {
+        "precipitation": "mm",
+        "rain": "mm",
+        "snowfall": "cm",
+        "temperature_2m": "\u00b0C",
+        "time": "unixtime",
+        "weather_code": "wmo code"
+      },
+      "url": "https://open-meteo.com/en/docs/historical-weather-api"
+    }
+  },
+  "start_local": "2026-01-01",
+  "validation": {
+    "matched_ridership_rows": 3517710,
+    "ridership_columns": 12,
+    "ridership_distinct_hours": 1416,
+    "ridership_duplicate_key_rows": 0,
+    "ridership_first_local_hour": "2026-01-01T00:00:00",
+    "ridership_last_local_hour": "2026-02-28T23:00:00",
+    "ridership_nulls_by_column": {
+      "borough": 0,
+      "fare_class_category": 0,
+      "georeference": 0,
+      "latitude": 0,
+      "longitude": 0,
+      "payment_method": 0,
+      "ridership": 0,
+      "station_complex": 0,
+      "station_complex_id": 0,
+      "transfers": 0,
+      "transit_mode": 0,
+      "transit_timestamp": 0
+    },
+    "ridership_rows": 3517710,
+    "unmatched_ridership_rows": 0,
+    "weather_nulls_by_column": {
+      "precipitation": 0,
+      "rain": 0,
+      "snowfall": 0,
+      "temperature_2m": 0,
+      "time": 0,
+      "weather_code": 0
+    },
+    "weather_raw_hours_utc": 1440,
+    "weather_unique_join_hours_local": 1416
+  }
+}

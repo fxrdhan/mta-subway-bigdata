@@ -17,6 +17,22 @@ Bentuk satu baris cuaca per awal jam ridership sebelum melakukan `LEFT JOIN` ban
 
 Unduhan cuaca mencakup 1 Januari hingga 1 Maret UTC secara inklusif agar jam awal dan akhir yang dibutuhkan tersedia. Periode ridership yang dipilih tidak melintasi pergantian DST.
 
+## Hasil validasi
+
+Snapshot dibekukan pada 11 Desember 2026. Rincian waktu pengambilan, jumlah baris dan ukuran tiap berkas, fingerprint harian SODA, serta SHA-256 tercatat di [manifest snapshot](mta-weather-2026-01_02.manifest.json).
+
+| Pemeriksaan | Hasil |
+| --- | ---: |
+| Ridership mentah | 3.517.710 baris × 12 kolom |
+| Hari / jam ridership lokal | 59 / 1.416 |
+| Jam cuaca UTC pada arsip | 1.440 |
+| Jam cuaca yang dipakai sebagai kunci join | 1.416 |
+| Baris ridership yang cocok dengan cuaca | 3.517.710 (100%) |
+| Baris ridership tanpa pasangan atau dengan penggandaan akibat join | 0 |
+| Null pada kedua sumber / duplikat kunci ridership | 0 / 0 |
+
+Pada sampel mentah ini tidak ditemukan null atau duplikat kunci alami. Jika diperlukan untuk menunjukkan penanganan kedua kondisi, gunakan salinan turunan untuk eksperimen kualitas data dan dokumentasikan injeksinya.
+
 ## Memakai snapshot
 
 Gunakan folder yang sama untuk kedua pipeline. Folder berisi halaman CSV ridership harian di `mta_ridership/`, respons asli di `open_meteo/era5_hourly.json`, dan `manifest.json`. Gzip hanya mengompresi respons CSV yang sudah diunduh. Ekstraksi mempertahankan kolom dan nilai sumber.
@@ -24,10 +40,11 @@ Gunakan folder yang sama untuk kedua pipeline. Folder berisi halaman CSV ridersh
 ```bash
 uv sync --locked
 tubes_snapshot_dir=data/raw/tubes/mta-weather-2026-01_02
+cmp "$tubes_snapshot_dir/manifest.json" tubes/mta-weather-2026-01_02.manifest.json
 uv run --locked python src/tubes_snapshot.py verify --snapshot-dir "$tubes_snapshot_dir"
 ```
 
-`verify` memeriksa ukuran dan SHA-256 setiap berkas, memprofilkan null dan duplikat kunci, lalu menghitung kecocokan join pada seluruh baris. ETL dan ELT harus memakai berkas yang terdaftar di manifest tersebut agar eksperimen bisa dibandingkan. Untuk memindahkan snapshot, salin folder beserta manifestnya.
+`verify` memeriksa ukuran dan SHA-256 setiap berkas, memprofilkan null dan duplikat kunci, lalu menghitung kecocokan join pada seluruh baris. ETL dan ELT harus memakai berkas yang terdaftar di manifest tersebut agar eksperimen bisa dibandingkan. Notebook batch Minggu 10 dan 11 saat ini masih membaca API. Untuk memindahkan snapshot yang sudah dibekukan, salin folder beserta manifestnya atau ekstrak arsip lokal `data/raw/tubes/mta-weather-2026-01_02.tar`.
 
 Untuk mengambil salinan baru dari API, jalankan `uv run --locked python src/tubes_snapshot.py fetch --snapshot-dir data/raw/tubes/recapture`. SODA dapat merevisi baris historis dan Open-Meteo dapat mengubah metadata respons. Untuk mengulang eksperimen dengan input persis sama, gunakan salinan folder yang sudah dibekukan.
 
