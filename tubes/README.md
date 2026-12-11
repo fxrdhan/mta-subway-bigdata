@@ -73,6 +73,35 @@ Hasilnya `etl.parquet`, `elt.parquet`, serta dua notebook yang memuat output pem
 
 Kedua notebook sudah diuji melalui nbconvert dengan snapshot penuh dan PostgreSQL 16 lokal. Masing-masing menghasilkan **3.517.710 baris × 18 kolom**, dengan **0 baris tanpa cuaca**. Total penumpang **198.535.658** dan transfer **10.560.069** cocok dengan sumber. Perbandingan `EXCEPT ALL` atas seluruh kolom Parquet menghasilkan **0 baris berbeda di kedua arah**. Nilai cuaca di awal dan akhir periode juga dicocokkan kembali dengan respons ERA5.
 
+## Tabel fakta detail PostgreSQL
+
+`tubes_etl.fact_ridership_detail` dan `tubes_elt.fact_ridership_detail` masing-masing memuat hasil Parquet dari notebook yang sesuai. Grain keduanya adalah satu jam UTC × kompleks stasiun × metode pembayaran × kelas tarif. Delapan belas kolom dari hasil join dipertahankan dan PostgreSQL menghasilkan kolom ke-19, `service_date`, dari tanggal lokal New York. Ukuran penumpang dan transfer disimpan sebagai `bigint`. Nilai cuaca merujuk jam yang sama untuk seluruh kompleks dan kategori.
+
+| Constraint | Kolom pada fakta | Referensi dalam masing-masing skema |
+| --- | --- | --- |
+| `fact_detail_pk` | `transit_hour_utc`, `station_complex_id`, `payment_method`, `fare_class_category` | Primary key gabungan |
+| `fact_detail_date_fk` | `service_date` | `dim_date.service_date` |
+| `fact_detail_station_fk` | `station_complex_id` | `dim_station.station_complex_id` |
+| `fact_detail_fare_fk` | `payment_method`, `fare_class_category` | Primary key gabungan di `dim_fare` |
+
+PostgreSQL lokal untuk Tubes berjalan di container `mta-tubes-postgres`, database `mta_tubes`, dengan volume persisten dan akses melalui `docker exec`. Gunakan [DDL detail](sql/detail_schema.sql) dan pemuat berikut dari root repo.
+
+```bash
+uv run --locked python src/tubes_warehouse.py load --container mta-tubes-postgres
+uv run --locked python src/tubes_warehouse.py verify --container mta-tubes-postgres
+
+docker exec -it mta-tubes-postgres psql -X -U postgres -d mta_tubes
+```
+
+`load` membaca `etl.parquet` dan `elt.parquet` dari `data/raw/tubes/notebook-output/` secara default. Gunakan `--etl` dan `--elt` jika keluaran notebook berada di folder lain. Kedua skema dimuat dalam satu transaksi. Untuk Parquet yang sama, pemuatan ulang memeriksa tabel yang sudah tersimpan dan memvalidasi provenance berdasarkan SHA-256. Perintah `verify` membaca PostgreSQL dan memeriksa ambang 200.000 baris dan 12 kolom, jumlah baris dan total dari manifest, PK/FK, serta baris yatim.
+
+| Tabel | Baris | Kolom | PK | FK tervalidasi | Baris yatim |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `tubes_etl.fact_ridership_detail` | 3.517.710 | 19 | 1 | 3 | 0 |
+| `tubes_elt.fact_ridership_detail` | 3.517.710 | 19 | 1 | 3 | 0 |
+
+Masing-masing skema memiliki 59 tanggal, 428 kompleks stasiun, dan 12 pasangan metode pembayaran dan kelas tarif. Uji transaksi menunjukkan bahwa PostgreSQL menolak PK duplikat serta referensi tanggal, stasiun, dan tarif yang tidak terdaftar. Perbandingan kedua tabel melalui PK menemukan 3.517.710 pasangan dengan seluruh nilai sama. Pemuatan ulang kedua Parquet menghasilkan jumlah yang sama serta mempertahankan checksum dan waktu muat pertama.
+
 ## Atribusi
 
 - Ridership disediakan oleh Metropolitan Transportation Authority melalui NY Open Data. Metadata dataset tidak mencantumkan lisensi eksplisit. [Dataset MTA](https://data.ny.gov/d/5wq4-mkjj)
