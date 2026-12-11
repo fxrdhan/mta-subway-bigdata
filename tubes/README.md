@@ -112,6 +112,17 @@ docker exec -it mta-tubes-postgres psql -X -U postgres -d mta_tubes
 
 Masing-masing skema memiliki 59 tanggal, 428 kompleks stasiun, dan 12 pasangan metode pembayaran dan kelas tarif. Perbandingan kedua tabel melalui PK menemukan **3.517.710 pasangan dan 0 baris berbeda**. Total penumpang **198.535.658** dan transfer **10.560.069** cocok di kedua fakta.
 
+## Benchmark ETL dan ELT
+
+[Laporan benchmark](benchmark/README.md) memuat waktu, memori, storage, dan hasil uji pada skala 25%, 50%, 75%, dan 100%. Skrip benchmark membuat database PostgreSQL temporer untuk tiap pasangan dan memakai subset snapshot yang identik untuk ETL dan ELT. Jalankan dari root repo dengan image lokal `postgres:16`.
+
+```bash
+uv run --locked --with psutil python src/tubes_benchmark.py run --repeats 3
+uv run --locked --with psutil --with matplotlib python src/tubes_benchmark_report.py
+```
+
+Skrip melanjutkan dari pasangan yang sudah lulus di `data/raw/tubes/benchmark`. Untuk eksperimen baru, gunakan `--directory` dengan folder lain pada kedua perintah.
+
 ## Atribusi
 
 - Ridership disediakan oleh Metropolitan Transportation Authority melalui NY Open Data. Metadata dataset tidak mencantumkan lisensi eksplisit. [Dataset MTA](https://data.ny.gov/d/5wq4-mkjj)
