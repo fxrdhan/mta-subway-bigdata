@@ -125,7 +125,7 @@ Skrip melanjutkan dari pasangan yang sudah lulus di `data/raw/tubes/benchmark`. 
 
 ## Dashboard Superset
 
-[Panduan dashboard](superset/README.md) memuat cara menjalankan Superset dari mart ELT, ekspor dashboard, dan hasil uji filter terhadap SQL. Dasbor menyajikan snapshot Januari–Februari 2026 dalam tab **Ringkasan · Harian** dan **Tren bulanan**.
+[Panduan dashboard](superset/README.md) memuat cara menjalankan Superset dari mart ELT, ekspor dashboard, dan hasil uji filter terhadap SQL. Dasbor menyajikan snapshot Januari–Februari 2026 dalam tab **Ringkasan · Harian**, **Tren bulanan**, dan **Cuaca · ERA5**.
 
 ## Atribusi
 
