@@ -10,39 +10,31 @@ SLUG = "mta-nyc-ridership"
 TITLE = "Penumpang MTA New York · Januari–Februari 2026"
 SCHEMA = "tubes_elt_mart"
 TABLE = "dashboard_ridership_daily"
+WEATHER_TABLE = "dashboard_ridership_weather_hourly"
 DATABASE = "MTA Tubes · PostgreSQL"
 DB_URI = "postgresql+psycopg2://mta_dashboard@mart:5432/mta_tubes"
 
 
-def dataset():
+def database_connection():
     database = db.session.query(Database).filter_by(database_name=DATABASE).one_or_none()
     if database is None:
         database = Database(database_name=DATABASE, expose_in_sqllab=False)
         database.set_sqlalchemy_uri(DB_URI)
         db.session.add(database)
         db.session.flush()
+    return database
 
+
+def dataset(database, table, description, columns, dimensions, metrics):
     source = db.session.query(SqlaTable).filter_by(
-        database_id=database.id, schema=SCHEMA, table_name=TABLE
+        database_id=database.id, schema=SCHEMA, table_name=table
     ).one_or_none()
     if source is None:
-        source = SqlaTable(
-            schema=SCHEMA, table_name=TABLE, database=database, main_dttm_col="service_day",
-            description="Pengelompokan fakta mart ELT per tanggal New York, borough, metode bayar, dan interval penumpang.",
-        )
+        source = SqlaTable(schema=SCHEMA, table_name=table, database=database, main_dttm_col="service_day")
         db.session.add(source)
         db.session.flush()
+    source.description = description
 
-    columns = [
-        ("service_day", "Tanggal New York", "TIMESTAMP"),
-        ("borough", "Borough", "TEXT"),
-        ("payment_method", "Metode bayar", "TEXT"),
-        ("rides_bin", "Batas bawah interval penumpang", "SMALLINT"),
-        ("rides", "Penumpang", "BIGINT"),
-        ("transfer_rides", "Penumpang transfer", "BIGINT"),
-        ("omny_rides", "Penumpang OMNY", "BIGINT"),
-        ("observations", "Observasi fakta", "BIGINT"),
-    ]
     existing_columns = {col.column_name: col for col in source.columns}
     for name, label, dtype in columns:
         column = existing_columns.get(name)
@@ -52,22 +44,10 @@ def dataset():
         column.verbose_name = label
         column.type = dtype
         column.is_dttm = name == "service_day"
-        column.groupby = name in ("service_day", "borough", "payment_method", "rides_bin")
+        column.groupby = name in dimensions
         column.filterable = column.groupby
     source.filter_select_enabled = True
 
-    metrics = [
-        ("total_rides", "Penumpang", "SUM(rides)", ",.0f"),
-        ("total_transfers", "Transfer", "SUM(transfer_rides)", ",.0f"),
-        ("omny_share", "Pangsa OMNY", "COALESCE(SUM(omny_rides), 0)::numeric / NULLIF(SUM(rides), 0)", ".1%"),
-        (
-            "month_delta", "Perubahan Februari terhadap Januari",
-            "SUM(rides) FILTER (WHERE service_day >= DATE '2026-02-01' AND service_day < DATE '2026-03-01')::numeric "
-            "/ NULLIF(SUM(rides) FILTER (WHERE service_day >= DATE '2026-01-01' AND service_day < DATE '2026-02-01'), 0) - 1",
-            "+.1%",
-        ),
-        ("fact_observations", "Observasi", "SUM(observations)", ",.0f"),
-    ]
     existing_metrics = {metric.metric_name: metric for metric in source.metrics}
     for name, label, expression, fmt in metrics:
         metric = existing_metrics.get(name)
@@ -83,6 +63,71 @@ def dataset():
     permission = security_manager.add_permission_view_menu("datasource_access", source.get_perm())
     security_manager.add_permission_role(public, permission)
     return source
+
+
+def daily_dataset(database):
+    columns = [
+        ("service_day", "Tanggal New York", "TIMESTAMP"),
+        ("borough", "Borough", "TEXT"),
+        ("payment_method", "Metode bayar", "TEXT"),
+        ("rides_bin", "Batas bawah interval penumpang", "SMALLINT"),
+        ("rides", "Penumpang", "BIGINT"),
+        ("transfer_rides", "Penumpang transfer", "BIGINT"),
+        ("omny_rides", "Penumpang OMNY", "BIGINT"),
+        ("observations", "Observasi fakta", "BIGINT"),
+    ]
+    metrics = [
+        ("total_rides", "Penumpang", "SUM(rides)", ",.0f"),
+        ("total_transfers", "Transfer", "SUM(transfer_rides)", ",.0f"),
+        ("omny_share", "Pangsa OMNY", "COALESCE(SUM(omny_rides), 0)::numeric / NULLIF(SUM(rides), 0)", ".1%"),
+        (
+            "month_delta", "Perubahan Februari terhadap Januari",
+            "SUM(rides) FILTER (WHERE service_day >= DATE '2026-02-01' AND service_day < DATE '2026-03-01')::numeric "
+            "/ NULLIF(SUM(rides) FILTER (WHERE service_day >= DATE '2026-01-01' AND service_day < DATE '2026-02-01'), 0) - 1",
+            "+.1%",
+        ),
+        ("fact_observations", "Observasi", "SUM(observations)", ",.0f"),
+    ]
+    return dataset(
+        database, TABLE,
+        "Pengelompokan fakta mart ELT per tanggal New York, borough, metode bayar, dan interval penumpang.",
+        columns, ("service_day", "borough", "payment_method", "rides_bin"), metrics,
+    )
+
+
+def weather_dataset(database):
+    columns = [
+        ("transit_hour_utc", "Jam observasi UTC", "TIMESTAMPTZ"),
+        ("service_day", "Tanggal New York", "TIMESTAMP"),
+        ("local_hour", "Jam New York", "SMALLINT"),
+        ("day_type", "Jenis hari", "TEXT"),
+        ("weather_condition", "Kondisi ERA5", "TEXT"),
+        ("borough", "Borough", "TEXT"),
+        ("payment_method", "Metode bayar", "TEXT"),
+        ("rides", "Penumpang", "BIGINT"),
+    ]
+    rainy = "FILTER (WHERE weather_condition = 'Hujan')"
+    dry = "FILTER (WHERE weather_condition = 'Kering')"
+    hour_count = "COUNT(DISTINCT transit_hour_utc)"
+    rain_hours = f"{hour_count} {rainy}"
+    dry_hours = f"{hour_count} {dry}"
+    rain_average = f"(SUM(rides) {rainy})::numeric / NULLIF({rain_hours}, 0)"
+    dry_average = f"(SUM(rides) {dry})::numeric / NULLIF({dry_hours}, 0)"
+    comparable = f"{rain_hours} > 0 AND {dry_hours} > 0"
+    metrics = [
+        ("avg_rain", "Hujan", f"CASE WHEN {comparable} THEN {rain_average} END", ",.0f"),
+        ("avg_dry", "Kering", f"CASE WHEN {comparable} THEN {dry_average} END", ",.0f"),
+        ("hours_rain", "Sampel jam hujan", rain_hours, ",.0f"),
+        ("hours_dry", "Sampel jam kering", dry_hours, ",.0f"),
+        (
+            "rain_delta", "Selisih vs kering",
+            f"CASE WHEN {comparable} THEN ({rain_average}) / NULLIF(({dry_average}), 0) - 1 END", "+.1%",
+        ),
+    ]
+    return dataset(
+        database, WEATHER_TABLE, "Penumpang dan kondisi ERA5 per jam, jenis hari, borough, dan metode bayar.",
+        columns, ("service_day", "local_hour", "day_type", "weather_condition", "borough", "payment_method"), metrics,
+    )
 
 
 def charts(source):
@@ -126,6 +171,45 @@ def charts(source):
         "histogram": "Distribusi penumpang per observasi",
         "borough": "Perbandingan penumpang per borough",
     }
+    return save_charts(source, definitions, previous_titles)
+
+
+def weather_charts(source):
+    averages = ["avg_rain", "avg_dry"]
+    comparison = {
+        "x_axis": "local_hour", "metrics": averages, "groupby": [], "row_limit": 50,
+        "x_axis_sort": "local_hour", "x_axis_sort_asc": True, "order_desc": False,
+        "x_axis_number_format": "02d", "y_axis_format": ".2s",
+        "color_scheme": "supersetColors", "show_legend": True, "rich_tooltip": True,
+        "orientation": "vertical",
+    }
+    definitions = [
+        (key, f"{day_type} · Rata-rata penumpang per jam", "echarts_timeseries_bar", comparison | {
+            "adhoc_filters": [{
+                "clause": "WHERE", "expressionType": "SIMPLE",
+                "subject": "day_type", "operator": "==", "comparator": day_type,
+            }],
+        })
+        for key, day_type in (("weather_weekday", "Hari kerja"), ("weather_weekend", "Akhir pekan"))
+    ]
+    definitions.append((
+        "weather_samples", "Jumlah jam sampel dan selisih rata-rata", "table", {
+            "query_mode": "aggregate", "groupby": ["day_type", "local_hour"],
+            "metrics": [*averages, "hours_rain", "hours_dry", "rain_delta"],
+            "row_limit": 100, "page_length": 10, "order_desc": False, "show_cell_bars": False,
+            "column_config": {
+                "local_hour": {"d3NumberFormat": "02d"},
+                "avg_rain": {"d3NumberFormat": ",.0f"},
+                "avg_dry": {"d3NumberFormat": ",.0f"},
+                "rain_delta": {"d3NumberFormat": "+.1%"},
+            },
+        },
+    ))
+    return save_charts(source, definitions)
+
+
+def save_charts(source, definitions, previous_titles=None):
+    previous_titles = previous_titles or {}
     result = {}
     for key, name, viz_type, extra in definitions:
         chart = db.session.query(Slice).filter(
@@ -134,7 +218,7 @@ def charts(source):
         ).one_or_none()
         if chart is None:
             chart = Slice(slice_name=name, datasource_id=source.id, datasource_type="table",
-                          datasource_name=TABLE)
+                          datasource_name=source.table_name)
             db.session.add(chart)
         chart.slice_name = name
         if key == "histogram":
@@ -175,6 +259,7 @@ def position(chart):
     tabs = add("TABS-trend", "TABS", root)
     daily = add("TAB-daily", "TAB", tabs, text="Ringkasan · Harian")
     monthly = add("TAB-monthly", "TAB", tabs, text="Tren bulanan")
+    weather = add("TAB-weather", "TAB", tabs, text="Cuaca · ERA5")
     row("kpis", daily, [("rides", 3), ("transfers", 3), ("omny", 3), ("monthly_delta", 3)], 23)
     for key, tab in (("daily", daily), ("monthly", monthly)):
         caption = add(f"ROW-context-{key}", "ROW", tab, background="BACKGROUND_TRANSPARENT")
@@ -185,10 +270,21 @@ def position(chart):
     row("daily", daily, [("daily", 12)], 39)
     row("details", daily, [("histogram", 7), ("borough", 5)], 40)
     row("monthly", monthly, [("monthly", 12)], 48)
+    weather_context = add("ROW-context-weather", "ROW", weather, background="BACKGROUND_TRANSPARENT")
+    add(
+        "MARKDOWN-context-weather", "MARKDOWN", weather_context, width=12, height=11,
+        code=(
+            "**Bandingkan penumpang pada jam New York dan jenis hari yang sama.** "
+            "Hujan berarti ERA5 mencatat curah hujan di atas 0 mm. Kering berarti tanpa presipitasi. "
+            "Grafik menampilkan pasangan dengan sampel di kedua kondisi. Lihat jumlah jam sampel di tabel."
+        ),
+    )
+    row("weather-charts", weather, [("weather_weekday", 6), ("weather_weekend", 6)], 48)
+    row("weather-samples", weather, [("weather_samples", 12)], 54)
     return layout
 
 
-def filters(source, chart):
+def filters(sources, chart):
     labels = [
         ("periode", "Periode", "filter_time", None),
         ("borough", "Borough", "filter_select", "borough"),
@@ -196,17 +292,19 @@ def filters(source, chart):
     ]
     return [{
         "id": f"NATIVE_FILTER-{identifier}", "name": label, "filterType": kind, "type": "NATIVE_FILTER",
-        "targets": [{"datasetId": source.id, "column": {"name": column}}] if column else [{}],
+        "targets": [{"datasetId": source.id, "column": {"name": column}} for source in sources] if column else [{}],
         "scope": {"rootPath": ["ROOT_ID"], "excluded": []},
-        "chartsInScope": [item.id for item in chart.values()], "tabsInScope": ["TAB-daily", "TAB-monthly"],
+        "chartsInScope": [item.id for item in chart.values()], "tabsInScope": ["TAB-daily", "TAB-monthly", "TAB-weather"],
         "cascadeParentIds": [], "defaultDataMask": {"extraFormData": {}, "filterState": {}, "ownState": {}},
         "controlValues": {"enableEmptyFilter": False, "defaultToFirstItem": False, "multiSelect": True},
     } for identifier, label, kind, column in labels]
 
 
 def publish():
-    source = dataset()
-    chart = charts(source)
+    database = database_connection()
+    source = daily_dataset(database)
+    weather = weather_dataset(database)
+    chart = charts(source) | weather_charts(weather)
     dashboard = db.session.query(Dashboard).filter_by(slug=SLUG).one_or_none()
     if dashboard is None:
         dashboard = Dashboard(slug=SLUG, dashboard_title=TITLE)
@@ -216,12 +314,13 @@ def publish():
     dashboard.slices = list(chart.values())
     dashboard.position_json = json.dumps(position(chart))
     dashboard.json_metadata = json.dumps({
-        "native_filter_configuration": filters(source, chart), "cross_filters_enabled": False,
+        "native_filter_configuration": filters((source, weather), chart), "cross_filters_enabled": False,
         "chart_configuration": {}, "default_filters": "{}", "timed_refresh_immune_slices": [],
         "color_scheme": "supersetColors", "expand_filters": True, "refresh_frequency": 0,
     })
     db.session.commit()
     print(json.dumps({"dashboard_id": dashboard.id, "slug": dashboard.slug, "dataset_id": source.id,
+                      "weather_dataset_id": weather.id,
                       "chart_ids": {key: value.id for key, value in chart.items()}}))
     return dashboard
 
