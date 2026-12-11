@@ -123,6 +123,10 @@ uv run --locked --with psutil --with matplotlib python src/tubes_benchmark_repor
 
 Skrip melanjutkan dari pasangan yang sudah lulus di `data/raw/tubes/benchmark`. Untuk eksperimen baru, gunakan `--directory` dengan folder lain pada kedua perintah.
 
+## Dashboard Superset
+
+[Panduan dashboard](superset/README.md) memuat cara menjalankan Superset dari mart ELT, ekspor dashboard, dan hasil uji filter terhadap SQL. Dasbor menyajikan snapshot Januari–Februari 2026 dalam tab **Ringkasan · Harian** dan **Tren bulanan**.
+
 ## Atribusi
 
 - Ridership disediakan oleh Metropolitan Transportation Authority melalui NY Open Data. Metadata dataset tidak mencantumkan lisensi eksplisit. [Dataset MTA](https://data.ny.gov/d/5wq4-mkjj)
