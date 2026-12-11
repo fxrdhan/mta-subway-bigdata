@@ -196,7 +196,8 @@ def weather_charts(source):
         "weather_samples", "Jumlah jam sampel dan selisih rata-rata", "table", {
             "query_mode": "aggregate", "groupby": ["day_type", "local_hour"],
             "metrics": [*averages, "hours_rain", "hours_dry", "rain_delta"],
-            "row_limit": 100, "page_length": 10, "order_desc": False, "show_cell_bars": False,
+            "timeseries_limit_metric": "hours_rain", "order_desc": True,
+            "row_limit": 100, "page_length": 10, "show_cell_bars": False,
             "column_config": {
                 "local_hour": {"d3NumberFormat": "02d"},
                 "avg_rain": {"d3NumberFormat": ",.0f"},
