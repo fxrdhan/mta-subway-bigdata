@@ -27,6 +27,8 @@ Implementasi rancangan ETL Minggu 9 untuk data MTA Subway, dijalankan di klaster
 
 ## Menjalankan
 
+Untuk membaca snapshot ridership dan ERA5, jalankan bagian **ETL snapshot Tubes** mengikuti [panduan snapshot bersama](../tubes/README.md#menjalankan-notebook-snapshot).
+
 Secret `mta-postgres` (username, password) dan `mta-mongo` (username, password, uri) harus sudah ada di namespace.
 
 ```bash

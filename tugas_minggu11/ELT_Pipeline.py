@@ -1,4 +1,38 @@
-# %% [markdown]
+# %% [markdown] tags=["tubes-snapshot"]
+# # Tugas Minggu 11 — ELT snapshot Tubes
+#
+# Baca CSV dan JSON yang tercatat di manifest, muat keduanya ke tabel temporer PostgreSQL, lalu selaraskan jam dan lakukan left join di SQL. Simpan hasil query ke Parquet.
+#
+# Mode ini aktif saat `TUBES_SNAPSHOT_DIR` menunjuk ke snapshot yang dikunci. Jalankan dua sel kode di bagian ini. Untuk eksekusi otomatis, buang sel bertag `mta-live` dengan nbconvert seperti pada panduan Tubes.
+
+# %% tags=["tubes-snapshot"]
+import os
+import sys
+from pathlib import Path
+
+tubes_snapshot_dir = os.environ.get("TUBES_SNAPSHOT_DIR")
+if tubes_snapshot_dir:
+    cwd = Path.cwd()
+    repo = next((p for p in (cwd, *cwd.parents) if (p / "src/tubes_notebook.py").is_file()), None)
+    if repo is None:
+        raise FileNotFoundError("Jalankan notebook snapshot dari checkout repo MTA.")
+    sys.path.insert(0, str(repo / "src"))
+    from tubes_notebook import open_snapshot
+
+    snapshot = open_snapshot(Path(tubes_snapshot_dir))
+    output_dir = Path(os.environ.get("TUBES_OUTPUT_DIR", repo / "data/raw/tubes/notebook-output"))
+    print(f"Manifest SHA-256: {snapshot.manifest_sha256}")
+    print(f"Input: {len(snapshot.ridership_paths)} berkas CSV + 1 JSON ERA5, {snapshot.rows:,} baris ridership")
+
+# %% tags=["tubes-snapshot"]
+if tubes_snapshot_dir:
+    import json
+    from tubes_notebook import run_elt_snapshot
+
+    result = run_elt_snapshot(snapshot, os.environ['TUBES_PG_DSN'], output_dir / 'elt.parquet')
+    print(json.dumps(result, indent=2))
+
+# %% [markdown] tags=["mta-live"]
 # # Tugas Minggu 11 — Implementasi ELT Pipeline
 # **Mata kuliah Big Data · Kelompok Smile (TK47G06)**
 #
@@ -21,7 +55,7 @@
 # PostgreSQL, dan Kafka berada). Kredensial dibaca dari variabel lingkungan (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
 # `PGUSER`, `PGPASSWORD`, dan seterusnya); tidak ada kredensial yang ditulis di notebook.
 
-# %%
+# %% tags=["mta-live"]
 import datetime as dt
 import hashlib
 import io
@@ -37,6 +71,11 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
+
+if os.environ.get("TUBES_SNAPSHOT_DIR"):
+    raise RuntimeError(
+        "Mode snapshot: jalankan bagian Tubes saja atau gunakan nbconvert dengan tag mta-live dihapus."
+    )
 
 import boto3
 import duckdb
@@ -71,7 +110,7 @@ SCHEMA = "elt"
 print(f"target storage = s3://{BUCKET}/{PREFIX}/ dan PostgreSQL skema {SCHEMA} | landing = {LANDING} | "
       f"workers = {WORKERS} | batas hari = {DAY_LIMIT or 'tanpa batas'}")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # # Bagian A — Jalur Batch
 # ## 1. Extract — Data Extraction
 # ### 1a. Mengidentifikasi dan mengakses sumber data
@@ -86,7 +125,7 @@ print(f"target storage = s3://{BUCKET}/{PREFIX}/ dan PostgreSQL skema {SCHEMA} |
 # Agar ekstraksi bisa dibuat inkremental, server lebih dahulu ditanya *fingerprint* tiap hari:
 # jumlah baris, total `ridership`, total `transfers`, dan `max(:updated_at)`.
 
-# %%
+# %% tags=["mta-live"]
 SOURCE_SCHEMA = pa.schema([
     ("transit_timestamp", pa.timestamp("us")),
     ("transit_mode", pa.string()),
@@ -161,14 +200,14 @@ log.info("Sumber dapat diakses: %d hari (%s s.d. %s), %s baris di server (%.0f d
          time.time() - started)
 server.tail()
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 1b. Menentukan hari yang perlu diekstraksi
 # Setiap berkas mentah yang sudah dimuat tercatat di katalog `elt.raw_ridership_file` beserta fingerprint server saat
 # diekstraksi. Hari yang fingerprint-nya berbeda (atau belum ada di katalog) perlu diekstraksi. Karena data mentah
 # hari lain sudah tersimpan di target storage, **hanya hari yang berubah** yang diambil ulang; ETL Minggu 10 harus
 # mengekstraksi ulang seluruh hari pada bulan yang berubah karena data mentahnya tidak disimpan.
 
-# %%
+# %% tags=["mta-live"]
 DDL = f"""
 CREATE SCHEMA IF NOT EXISTS {SCHEMA};
 
@@ -316,13 +355,13 @@ if DAY_LIMIT:  # uji cepat: hanya N hari terakhir
 log.info("%d hari sudah ada di bronze; perlu ekstraksi %d hari (baru atau direvisi); "
          "%d hari hilang dari server", len(stored), len(days_to_extract), len(removed_days))
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 1c. Melakukan ekstraksi data
 # Setiap hari diambil per halaman 500.000 baris dan dicek jumlah barisnya terhadap fingerprint server (diulang sampai
 # tiga kali bila berbeda). Hasilnya ditulis apa adanya sebagai Parquet di area *landing*, satu berkas per hari, dengan
 # 12 kolom dan tipe data sumber. Tidak ada baris atau nilai yang diubah; area landing hanya tempat transit sebelum Load.
 
-# %%
+# %% tags=["mta-live"]
 PAGE_SIZE = 500_000  # baris per halaman SODA
 
 
@@ -409,12 +448,12 @@ landing_mb = sum(item.bytes for item in extracted.values()) / 1e6
 print(f"Waktu ekstraksi: {extract_seconds / 60:.1f} menit | {len(extracted)} berkas | "
       f"ukuran: {landing_mb:.0f} MB")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 1d. Pemeriksaan awal data
 # Pemeriksaan dilakukan dengan DuckDB langsung di atas berkas Parquet hasil ekstraksi, sebelum data dimuat ke target
 # storage. Pemeriksaan ini hanya membaca: tidak ada pembersihan atau transformasi.
 
-# %%
+# %% tags=["mta-live"]
 DUCK_TMP.mkdir(parents=True, exist_ok=True)
 duck = duckdb.connect()
 duck.execute("SET memory_limit = '2GB'")
@@ -442,11 +481,11 @@ n_cols = len(raw_columns)
 print(f"Jumlah baris: {n_rows:,} | jumlah kolom: {n_cols}")
 raw_columns
 
-# %%
+# %% tags=["mta-live"]
 print("Contoh 5 baris data hasil ekstraksi:")
 duck.execute("SELECT * FROM landing LIMIT 5").df()
 
-# %%
+# %% tags=["mta-live"]
 KEY_COLUMNS = ["transit_timestamp", "station_complex_id", "payment_method", "fare_class_category"]
 
 
@@ -480,7 +519,7 @@ print(f"Baris duplikat persis: {dup_rows:,} | "
       f"duplikat kunci (timestamp, stasiun, metode, kategori tarif): {dup_keys:,}")
 missing.T
 
-# %%
+# %% tags=["mta-live"]
 summary_before = {
     "baris": n_rows,
     "kolom": n_cols,
@@ -492,14 +531,14 @@ summary_before = {
 }
 pd.Series(summary_before, name="kondisi awal")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## 2. Load — Raw Data Loading
 # ### 2a. Menghubungkan program dengan target storage
 # Target storage yang dipilih pada Minggu 9 adalah **MinIO** (penyimpanan objek kompatibel S3) sebagai *data lake*
 # dan **PostgreSQL** sebagai *warehouse*. Program terhubung ke MinIO lewat `boto3` (unggah dan daftar objek) dan lewat
 # ekstensi `httpfs` DuckDB (membaca dan menulis Parquet langsung di MinIO).
 
-# %%
+# %% tags=["mta-live"]
 s3 = boto3.client(
     "s3", endpoint_url=f"http://{S3_ENDPOINT}", region_name="us-east-1",
     config=Config(s3={"addressing_style": "path"}, retries={"max_attempts": 8, "mode": "standard"},
@@ -546,7 +585,7 @@ print("(gtfs-rt dan gtfs-static adalah data jalur streaming di Bagian B; ridersh
 print("DuckDB dapat membaca MinIO:",
       duck_value(f"SELECT count(*) FROM glob('s3://{BUCKET}/{PREFIX}/*/*')") >= 0)
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 2b. Menentukan struktur penyimpanan raw data
 # | Lokasi | Isi | Lapisan |
 # |---|---|---|
@@ -559,7 +598,7 @@ print("DuckDB dapat membaca MinIO:",
 # Nama lapisan mengikuti rancangan Minggu 9: **bronze = data mentah**, **silver dan gold = hasil transformasi**.
 # Data mentah dan hasil transformasi berada di prefix yang berbeda sehingga keduanya tidak tercampur.
 
-# %%
+# %% tags=["mta-live"]
 TABLE_COLUMNS_SQL = """
     SELECT table_name,
            string_agg(column_name || ' ' || data_type, ', ' ORDER BY ordinal_position)
@@ -569,13 +608,13 @@ TABLE_COLUMNS_SQL = """
     ORDER BY table_name"""
 pg_frame(TABLE_COLUMNS_SQL, ["tabel", "kolom dan tipe"], (SCHEMA, "raw%"))
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 2c. Melakukan loading raw data
 # Berkas hasil Extract diunggah **byte demi byte** ke bronze (tanpa dibaca ulang atau diubah). Setelah diunggah,
 # ETag objek di MinIO dibandingkan dengan MD5 berkas lokal; berkas baru dicatat di katalog dan versi lama hari yang
 # sama ditandai `is_current = false` dalam satu transaksi.
 
-# %%
+# %% tags=["mta-live"]
 INSERT_RAW_FILE = f"""
     INSERT INTO {SCHEMA}.raw_ridership_file
         (object_key, day, rows, ridership, transfers, source_updated_at, bytes, md5,
@@ -628,11 +667,11 @@ files_loaded = load_raw(extracted, server, removed_days)
 load_seconds = time.time() - started
 print(f"Waktu load: {load_seconds:.0f} detik")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 2d. Memeriksa hasil penyimpanan
 # Pemeriksaan membandingkan katalog, daftar objek di MinIO, dan isi yang dibaca kembali oleh DuckDB **dari MinIO**.
 
-# %%
+# %% tags=["mta-live"]
 def current_raw_files() -> pd.DataFrame:
     """Berkas mentah aktif menurut katalog, satu per hari."""
     files = pg_frame(f"""
@@ -691,25 +730,25 @@ load_check = pd.Series({
 }, name="hasil Load")
 load_check
 
-# %%
+# %% tags=["mta-live"]
 print("Contoh 5 baris data mentah yang dibaca kembali dari MinIO:")
 duck.execute("SELECT * FROM bronze ORDER BY transit_timestamp DESC LIMIT 5").df()
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # Data mentah sudah tersimpan dan terbukti identik di target storage, sehingga area landing dihapus. Mulai titik ini
 # satu-satunya salinan data mentah adalah bronze di MinIO, dan seluruh transformasi membaca dari sana.
 
-# %%
+# %% tags=["mta-live"]
 shutil.rmtree(LANDING, ignore_errors=True)
 print("Area landing dihapus:", not LANDING.exists())
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## 3. Transform — Data Transformation
 # ### 3a. Data Inspection — identifikasi kondisi dan permasalahan data
 # DuckDB membaca bronze langsung dari MinIO. Dua belas aturan kualitas dari bagian IV notebook proyek diperiksa
 # sekaligus per bulan; kolom *dampak* menjelaskan akibatnya bila tidak ditangani.
 
-# %%
+# %% tags=["mta-live"]
 NY = ZoneInfo("America/New_York")
 
 
@@ -828,7 +867,7 @@ print(f"Inspeksi {stored_rows:,} baris mentah di MinIO selesai dalam {time.time(
       f"{bronze_columns.set_index('column_name').column_type['ridership']}")
 inspection
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # **Permasalahan yang ditemukan dan penanganannya**
 #
 # | Masalah | Atribut | Penanganan | Alasan |
@@ -842,7 +881,7 @@ inspection
 # Aturan lain (nilai kosong, kategori salah, koordinat di luar NYC, dan seterusnya) serta duplikat kunci bernilai 0
 # sehingga tidak perlu penanganan; pipeline akan berhenti bila aturan tersebut dilanggar pada data baru.
 
-# %%
+# %% tags=["mta-live"]
 def check_blocking(violations: pd.Series) -> None:
     """Menghentikan pipeline bila ada pelanggaran aturan blocking (tidak bisa diperbaiki otomatis)."""
     blocking = {name: int(violations[name])
@@ -854,13 +893,13 @@ def check_blocking(violations: pd.Series) -> None:
 check_blocking(violations)
 print("Tidak ada pelanggaran yang menghentikan pipeline.")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 3b–3c. Data Cleaning dan Data Transformation
 # Transformasi berjalan **di dalam storage**: untuk setiap bulan, DuckDB membaca berkas bronze bulan itu dari MinIO,
 # membersihkannya, lalu menulis hasilnya kembali ke MinIO sebagai `silver`. Agregat bulanan (`gold`) dibangun dari
 # silver bulan yang sama, dan dimensi dibangun dari seluruh silver. Bronze hanya dibaca, tidak pernah ditulis.
 
-# %%
+# %% tags=["mta-live"]
 LAKE = f"s3://{BUCKET}/{PREFIX}"
 SILVER_GLOB = f"{LAKE}/silver/ridership/*/*/*.parquet"
 
@@ -994,11 +1033,11 @@ create_transformed_views()
 print(f"Waktu transformasi: {transform_seconds / 60:.1f} menit")
 duck.execute("DESCRIBE silver").df()[["column_name", "column_type"]].T
 
-# %%
+# %% tags=["mta-live"]
 print("Contoh data bersih dengan fitur turunan (dibaca dari silver di MinIO):")
 duck.execute("SELECT * FROM silver WHERE is_dst_transition LIMIT 3").df()
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # **Transformasi yang diterapkan**
 #
 # | Transformasi | Hasil | Tujuan |
@@ -1014,12 +1053,12 @@ duck.execute("SELECT * FROM silver WHERE is_dst_transition LIMIT 3").df()
 # dibaca sebagai teks oleh analisis dan dashboard. Penggabungan sumber juga tidak diperlukan di jalur batch karena
 # datanya berasal dari satu *dataset*; penggabungan dua sumber terjadi di jalur streaming (bagian B3).
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 3d. Data Validation — validasi hasil transformasi
 # Validasi membaca kembali silver dan gold dari MinIO dan membandingkannya dengan bronze. Gold hanya disalin ke
 # PostgreSQL bila kesepuluh cek lulus.
 
-# %%
+# %% tags=["mta-live"]
 def count_rows(where: str, table: str = "silver") -> int:
     return duck_value(f"SELECT count(*) FROM {table} WHERE {where}")
 
@@ -1075,7 +1114,7 @@ after = measure_transformed()
 validation = validate(after, stored_rows, raw_ridership)
 pd.Series(validation, name="lulus")
 
-# %%
+# %% tags=["mta-live"]
 before_after = {  # aspek: (bronze, silver/gold)
     "baris": (f"{stored_rows:,}", f"{after['rows']:,}"),
     "kolom": (n_cols, after["columns"]),
@@ -1095,17 +1134,17 @@ comparison = pd.DataFrame.from_dict(before_after, orient="index",
                                     columns=["bronze (mentah)", "silver/gold (hasil transformasi)"])
 comparison
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # Jumlah baris tidak berubah karena tidak ada baris yang dihapus. Total `transfers` naik karena nilai negatif
 # diubah menjadi 0; total `ridership` tetap sama persis.
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 3e. Menyimpan hasil transformasi
 # Silver dan gold sudah tersimpan di MinIO, terpisah dari bronze. Gold yang lolos validasi kemudian disalin ke
 # PostgreSQL skema `elt`: tabel fakta diganti per bulan dalam **satu transaksi** per bulan (aman dijalankan ulang tanpa
 # duplikasi), dimensi diganti seluruhnya, dan hasil inspeksi serta versi silver dicatat.
 
-# %%
+# %% tags=["mta-live"]
 class Fact(NamedTuple):
     mart: str          # mart gold di MinIO
     date_column: str   # kolom untuk memilih data satu bulan
@@ -1177,7 +1216,7 @@ publish_seconds = time.time() - started
 print(f"Waktu penyimpanan ke PostgreSQL: {publish_seconds:.0f} detik")
 pd.Series(written, name="baris ditulis")
 
-# %%
+# %% tags=["mta-live"]
 def lake_layers() -> pd.DataFrame:
     """Jumlah dan ukuran objek per lapisan di MinIO."""
     layers = {
@@ -1200,7 +1239,7 @@ layers = lake_layers()
 print(pd.Series(stored_counts, name="baris di PostgreSQL").to_string())
 layers
 
-# %%
+# %% tags=["mta-live"]
 def compare_fact(table: str, fact: Fact) -> dict:
     """Jumlah baris dan total ridership: gold di MinIO vs PostgreSQL."""
     lake_rows, lake_total = duck.execute(
@@ -1220,7 +1259,7 @@ def compare_fact(table: str, fact: Fact) -> dict:
 consistency = pd.DataFrame([compare_fact(table, fact) for table, fact in FACTS.items()])
 consistency
 
-# %%
+# %% tags=["mta-live"]
 print("Contoh hasil transformasi yang dibaca dari PostgreSQL:")
 pg_frame(f"""
     SELECT f.day, s.station_complex, s.borough, f.ridership, f.omny_ridership
@@ -1229,12 +1268,12 @@ pg_frame(f"""
     ORDER BY f.day DESC, f.ridership DESC
     LIMIT 5""", ["day", "station", "borough", "ridership", "omny"])
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # **Bukti data mentah tetap tersedia dan terpisah.** Setelah transformasi, katalog dicocokkan lagi dengan MinIO:
 # setiap berkas bronze aktif harus masih ada dengan MD5 yang sama (tidak tertimpa), dan jumlah baris mentah tidak
 # berubah.
 
-# %%
+# %% tags=["mta-live"]
 raw_after = check_raw_storage()
 raw_rows_after = duck_value("SELECT count(*) FROM bronze")
 raw_preserved = pd.DataFrame({
@@ -1244,12 +1283,12 @@ raw_preserved = pd.DataFrame({
 raw_preserved["sama"] = raw_preserved["setelah Load"] == raw_preserved["setelah Transform"]
 raw_preserved
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # Salinan dataset untuk dikumpulkan: `transformed_dataset.csv` berisi gold harian per stasiun (seluruh riwayat) dan
 # `raw_dataset.csv` berisi baris mentah tujuh hari terakhir yang dibaca dari bronze (seluruh data mentah berjumlah
 # puluhan juta baris dan tetap berada di MinIO).
 
-# %%
+# %% tags=["mta-live"]
 OUTPUT.mkdir(parents=True, exist_ok=True)
 transformed_csv = OUTPUT / "transformed_dataset.csv"
 duck.execute(f"""
@@ -1271,7 +1310,7 @@ for path in [raw_csv, transformed_csv]:
     print(f"{path}: {path.stat().st_size / 1e6:.1f} MB, {lines:,} baris")
 print(f"raw_dataset.csv mencakup {last_raw_days.min()} s.d. {last_raw_days.max()}")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## 4. ELT Pipeline Integration
 # Seluruh tahapan digabung dalam fungsi `run_elt()` dengan urutan **Extract → Load → Transform**. Load hanya berjalan
 # bila Extract berhasil; Transform hanya berjalan setelah data mentah tersimpan dan terbukti identik di MinIO, membaca
@@ -1286,7 +1325,7 @@ print(f"raw_dataset.csv mencakup {last_raw_days.min()} s.d. {last_raw_days.max()
 # * **Run ketiga** memakai `run_elt()` biasa: karena seluruh hari sudah ada di bronze, hanya hari yang direvisi MTA sejak
 #   run sebelumnya yang diekstraksi, dan hanya bulan yang memuat hari tersebut yang ditransformasi ulang.
 
-# %%
+# %% tags=["mta-live"]
 def finish_run(run_id, status: str, stage: str, days=None, rows=None, files=None,
                months=None, message=None) -> None:
     """Melengkapi catatan satu run di elt.pipeline_run."""
@@ -1369,7 +1408,7 @@ third = run_elt()               # inkremental: hanya hari yang berubah di server
 pd.DataFrame([second, third], index=["run kedua: run_elt(force_days=1)", "run ketiga: run_elt()"]).drop(
     columns="run_id")
 
-# %%
+# %% tags=["mta-live"]
 # months_transformed "2025-01,2025-02,...,2026-11" ditampilkan sebagai "2025-01 s.d. 2026-11"
 run_log = pg_frame(rf"""
     SELECT started_at::timestamp(0),
@@ -1391,11 +1430,11 @@ stage_seconds = pd.Series({
 print(stage_seconds.to_string())
 run_log
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # Urutan Extract → Load → Transform juga dapat dibuktikan dari jejak waktu di target storage: setiap bulan silver
 # harus dibangun **setelah** seluruh berkas mentah bulan tersebut dimuat.
 
-# %%
+# %% tags=["mta-live"]
 order_check = pg_frame(f"""
     SELECT s.month, r.files, r.last_loaded::timestamp(0), s.built_at::timestamp(0),
            s.built_at > r.last_loaded AS transform_setelah_load
@@ -1412,12 +1451,12 @@ print(f"Bulan yang ditransformasi setelah data mentahnya dimuat: "
       f"{int(order_check['transform setelah load'].sum())} dari {len(order_check)}")
 order_check.tail(4)
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # **Revisi tidak menimpa data mentah.** Hari yang diekstraksi ulang pada run kedua kini memiliki dua berkas di bronze:
 # versi lama tetap tersimpan dengan `is_current = false`, dan versi baru menjadi versi aktif. Jumlah baris tabel fakta
 # tidak bertambah karena bulan yang dimuat ulang diganti dalam satu transaksi.
 
-# %%
+# %% tags=["mta-live"]
 refreshed_day = dt.date.fromisoformat(second["tanggal"][-1])  # hari yang diekstraksi ulang pada run kedua
 versions = pg_frame(f"""
     SELECT object_key, rows, md5, loaded_at::timestamp(0), is_current
@@ -1432,10 +1471,10 @@ print(f"Versi berkas mentah untuk {refreshed_day}: {len(versions)} | baris fakta
       f"{facts_before_runs:,}, sesudah: {sum(counts_after_runs.values()):,}")
 versions.assign(object_key=versions.object_key.str.replace(f"{PREFIX}/bronze/ridership/", "", regex=False))
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## 5. ELT Pipeline Testing and Validation
 
-# %%
+# %% tags=["mta-live"]
 day_mismatches = pg_value(f"""
     SELECT count(*)
     FROM {SCHEMA}.raw_ridership_file r
@@ -1514,7 +1553,7 @@ test_table = pd.DataFrame(tests, columns=TEST_COLUMNS)
 test_table["Status"] = test_table["Status"].map({True: "Berhasil", False: "Gagal"})
 test_table
 
-# %%
+# %% tags=["mta-live"]
 gold_fact_rows = sum(duck_value(f"SELECT count(*) FROM gold_{fact.mart}") for fact in FACTS.values())
 row_flow = pd.DataFrame([
     ("Setelah Extract", f"{extracted_rows:,}", "Data awal dari SODA API (berkas landing)"),
@@ -1528,17 +1567,17 @@ row_flow = pd.DataFrame([
 ], columns=["Tahapan", "Jumlah baris", "Keterangan"])
 row_flow
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # Jumlah baris setelah Extract, setelah Load, dan silver sama karena data mentah dimuat utuh dan pembersihan tidak
 # menghapus baris. Jumlah baris gold lebih kecil karena gold berisi **agregat**; kesesuaiannya dibuktikan dengan total
 # `ridership` yang sama persis antara bronze, silver, gold, PostgreSQL, dan fingerprint server.
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # **Perbandingan dengan ETL Minggu 10.** Skema `etl` hasil Minggu 10 masih tersimpan di PostgreSQL, sehingga hasil kedua
 # pendekatan dapat dibandingkan untuk hari yang sama. Hari yang totalnya berbeda dicocokkan dengan waktu revisi server:
 # bila berbeda, artinya MTA merevisi hari itu setelah run ETL.
 
-# %%
+# %% tags=["mta-live"]
 etl_exists = pg_value("SELECT to_regclass('etl.fact_ridership_daily_station') IS NOT NULL")
 if etl_exists:
     etl_vs_elt = pg_frame(f"""
@@ -1579,12 +1618,12 @@ approach = pd.DataFrame({
 print(etl_vs_elt.to_string(index=False) if etl_exists else "Skema etl tidak ditemukan")
 approach
 
-# %%
+# %% tags=["mta-live"]
 passed = (test_table["Status"] == "Berhasil").sum()
 failed = (test_table["Status"] == "Gagal").sum()
 print(f"Jumlah uji: {len(test_table)}, berhasil: {passed}, gagal: {failed}")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # # Bagian B — Jalur Streaming (GTFS-Realtime)
 # Jalur streaming dari rancangan ELT Minggu 9 berjalan terus-menerus di klaster sebagai layanan Kubernetes:
 #
@@ -1602,7 +1641,7 @@ print(f"Jumlah uji: {len(test_table)}, berhasil: {passed}, gagal: {failed}")
 # (modul `gtfs_transform.py`) pada data mentah yang dibaca dari MinIO, lalu membandingkan hasilnya dengan silver dan gold
 # yang ditulis Spark.
 
-# %%
+# %% tags=["mta-live"]
 import inspect
 
 from confluent_kafka import Consumer, TopicPartition
@@ -1627,7 +1666,7 @@ BRONZE_RT = f"{LAKE}/bronze/gtfs-rt"
 SILVER_RT = f"{LAKE}/silver/gtfs-rt"
 print(f"Kafka {KAFKA_BOOTSTRAP}, topik {TOPIC} | bronze {BRONZE_RT} | silver {SILVER_RT}")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## B1. Extract — Data Extraction
 # | Hal | Keterangan |
 # |---|---|
@@ -1639,11 +1678,11 @@ print(f"Kafka {KAFKA_BOOTSTRAP}, topik {TOPIC} | bronze {BRONZE_RT} | silver {SI
 # Producer mengambil kedelapan feed secara paralel dan mengirim setiap feed sebagai satu pesan Kafka
 # (*key* = nama feed, *value* = bytes protobuf, *header* `fetched_at`, kompresi zstd):
 
-# %%
+# %% tags=["mta-live"]
 print(inspect.getsource(producer.fetch))
 print(inspect.getsource(producer.main))
 
-# %%
+# %% tags=["mta-live"]
 admin = AdminClient({"bootstrap.servers": KAFKA_BOOTSTRAP})
 partitions = admin.list_topics(TOPIC, timeout=20).topics[TOPIC].partitions
 topic_resource = ConfigResource("topic", TOPIC)
@@ -1664,13 +1703,13 @@ pd.Series({
     "pesan tersimpan di Kafka": high - low,
 }, name="Kafka", dtype=object)
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### Pemeriksaan awal data hasil Extract
 # Pemeriksaan dilakukan langsung pada pesan di Kafka, yaitu data hasil Extract sebelum melewati tahap Load. Jendela
 # pemeriksaan adalah 320 pesan terakhir yang sudah ditransformasi Spark (±20 menit, 8 feed × 2 putaran per menit);
 # 240 pesan sebelumnya dipakai untuk menyiapkan *state* transformasi di bagian B3.
 
-# %%
+# %% tags=["mta-live"]
 TRANSFORM_COLUMNS = ["batch_id", "processed_at", "raw_files", "messages", "skipped", "offset_from",
                      "offset_to", "feed_time_from", "feed_time_to", "observations", "minute_rows",
                      "hour_rows", "arrivals", "alerts", "seconds"]
@@ -1729,11 +1768,11 @@ pd.DataFrame([{
     "value (KB)": round(len(m.value()) / 1024, 1),
 } for m in messages[-8:]])
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # Satu pesan berisi satu *snapshot* feed. Ringkasan setiap snapshot diperoleh dengan men-decode `value` tanpa mengubah
 # apa pun, termasuk nilai kosong (arah dan status) dan *snapshot* berulang (duplikat):
 
-# %%
+# %% tags=["mta-live"]
 def parse_feed(value: bytes):
     feed = gtfs_realtime_pb2.FeedMessage()
     feed.ParseFromString(value)
@@ -1792,7 +1831,7 @@ print("Delapan snapshot terakhir di jendela:")
 window_profile.tail(8)[["offset", "feed", "kb", "fetched_at", "feed_timestamp",
                         "entitas", "trip_update", "vehicle", "alert"]]
 
-# %%
+# %% tags=["mta-live"]
 def local_time(seconds: int) -> str | None:
     return dt.datetime.fromtimestamp(seconds, NY).strftime("%H:%M:%S") if seconds else None
 
@@ -1813,7 +1852,7 @@ pd.DataFrame([
     for update in sample_trip.stop_time_update[:5]
 ])
 
-# %%
+# %% tags=["mta-live"]
 ISSUE_COLUMNS = ["snapshot_berulang", "arah_kosong", "status_kosong", "prediksi_lampau",
                  "trip_tanpa_prediksi", "trip_id_tidak_baku"]
 summary_stream = pd.Series({
@@ -1832,7 +1871,7 @@ summary_stream = pd.Series({
 }, name="kondisi awal")
 summary_stream
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## B2. Load — Raw Data Loading
 # Query Load Spark membaca Kafka dan menulis setiap pesan ke bronze tanpa decode, pembersihan, atau agregasi. Kolom
 # yang disimpan adalah nama feed, bytes protobuf asli (`payload`), partisi/offset/waktu Kafka, dan header `fetched_at`;
@@ -1840,11 +1879,11 @@ summary_stream
 # satu kali. Sumber ketiga, jadwal statis GTFS, juga diekstraksi dan dimuat mentah oleh aplikasi yang sama: satu ZIP per
 # hari ke `s3://mta/elt/bronze/gtfs-static/`, dicatat beserta MD5-nya di `elt.gtfs_static_file`.
 
-# %%
+# %% tags=["mta-live"]
 print(inspect.getsource(spark_elt.start_load))
 print(inspect.getsource(spark_elt.load_static_gtfs))
 
-# %%
+# %% tags=["mta-live"]
 static_files = pg_frame(f"""
     SELECT service_date, object_key, bytes, md5, loaded_at::timestamp(0)
     FROM {SCHEMA}.gtfs_static_file ORDER BY service_date""",
@@ -1854,7 +1893,7 @@ static_files["ada di MinIO"] = static_files.objek.isin(static_objects.index)
 print("ZIP jadwal statis yang dimuat mentah ke bronze:")
 static_files
 
-# %%
+# %% tags=["mta-live"]
 LOAD_COLUMNS = ["batch_id", "processed_at", "rows", "offset_from", "offset_to", "seconds"]
 load_log = pg_frame(f"SELECT {', '.join(LOAD_COLUMNS)} FROM {SCHEMA}.gtfs_raw_load_batch "
                     "ORDER BY batch_id", LOAD_COLUMNS)
@@ -1884,7 +1923,7 @@ duck.execute("""
            min(kafka_timestamp) AS dari, max(kafka_timestamp) AS sampai
     FROM raw_stream GROUP BY date ORDER BY date""").df()
 
-# %%
+# %% tags=["mta-live"]
 print("Struktur data mentah GTFS-RT di bronze (dibaca dari MinIO):")
 print(duck.execute("DESCRIBE raw_stream").df()[["column_name", "column_type"]].to_string(index=False))
 print("\nContoh 5 baris terakhir di bronze (payload ditampilkan sebagai ukuran dan 12 byte pertama):")
@@ -1893,12 +1932,12 @@ duck.execute("""
            octet_length(payload) AS payload_bytes, substr(hex(payload), 1, 24) AS payload_awal
     FROM raw_stream ORDER BY kafka_offset DESC LIMIT 5""").df()
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # **Bukti data mentah disimpan apa adanya.** Untuk setiap offset di jendela pemeriksaan, MD5 `payload` di bronze
 # dibandingkan dengan MD5 pesan yang sama di Kafka (hasil Extract yang diperiksa di B1). Data mentah jendela ini juga
 # menjadi masukan Transform di B3.
 
-# %%
+# %% tags=["mta-live"]
 raw_window = duck.execute("""
     SELECT kafka_offset, feed, payload, fetched_at, kafka_timestamp
     FROM raw_stream WHERE kafka_offset >= ? AND kafka_offset < ?
@@ -1919,7 +1958,7 @@ pd.Series({
     "payload bronze dapat di-decode": f"{bronze_decoded} dari {len(raw_window)}",
 }, name="bronze vs Kafka")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## B3. Transform — Data Transformation
 # ### Inspeksi dan penanganan
 # | Masalah pada data mentah | Penanganan di `gtfs_transform.py` | Alasan |
@@ -1937,15 +1976,15 @@ pd.Series({
 #
 # Fungsi batch Transform yang dijalankan Spark, diikuti aturan transformasinya:
 
-# %%
+# %% tags=["mta-live"]
 for function in [spark_elt.start_transform, spark_elt.transform_batch, spark_elt.write_silver]:
     print(inspect.getsource(function))
 
-# %%
+# %% tags=["mta-live"]
 for function in [gt.decode, gt.observe_trip, gt.delay_seconds, gt.aggregate]:
     print(inspect.getsource(function))
 
-# %%
+# %% tags=["mta-live"]
 # Jadwal statis dibaca dari salinan mentahnya di bronze, sama seperti Spark.
 static_key, static_bytes, static_md5 = pg.execute(f"""
     SELECT object_key, bytes, md5 FROM {SCHEMA}.gtfs_static_file
@@ -1971,7 +2010,7 @@ print("Contoh observasi (baris silver) sebelum agregasi:")
 obs.dropna()[["minute", "feed", "trip_id", "route_id", "direction", "stop_id", "delay_s"]].sample(
     5, random_state=1)
 
-# %%
+# %% tags=["mta-live"]
 MINUTE_COLUMNS = ["minute", "route_id", "direction", "observations", "delay_observations",
                   "late_observations", "sum_delay_s", "max_delay_s", "stopped_at"]
 nb_minute = pd.DataFrame(gt.as_rows(agg["minute"]), columns=MINUTE_COLUMNS)
@@ -1984,10 +2023,10 @@ by_route = (obs.dropna(subset=["delay_s"])
 print("Keterlambatan per rute pada jendela (detik; negatif = lebih awal dari jadwal):")
 by_route.sort_values("observasi", ascending=False).head(10).T
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### Validasi dan perbandingan sebelum–sesudah
 
-# %%
+# %% tags=["mta-live"]
 used = window_profile[~window_profile.snapshot_berulang]  # snapshot yang benar-benar diproses
 running_trips = int((used.trip_update - used.trip_tanpa_prediksi).sum())
 counts_ordered = ((nb_minute.late_observations <= nb_minute.delay_observations)
@@ -2003,7 +2042,7 @@ validation_stream = {
 }
 pd.Series(validation_stream, name="lulus")
 
-# %%
+# %% tags=["mta-live"]
 matched = obs.delay_s.notna().mean()  # porsi observasi yang punya jadwal pembanding
 raw_totals = window_profile[["trip_update", "stop_time_update", "snapshot_berulang",
                              "arah_kosong", "status_kosong", "prediksi_lampau"]].sum().astype(int)
@@ -2025,7 +2064,7 @@ comparison_stream = pd.DataFrame.from_dict(
     columns=["sebelum (data mentah)", "sesudah (silver dan gold)"])
 comparison_stream
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### Hasil transformasi yang tersimpan
 # | Lapisan | Lokasi | Isi |
 # |---|---|---|
@@ -2040,7 +2079,7 @@ comparison_stream
 # tercatat dilewati (*exactly-once*). Silver ditulis dengan mode *overwrite* per folder batch, sehingga penulisan ulang
 # menghasilkan isi yang sama.
 
-# %%
+# %% tags=["mta-live"]
 structure_stream = pg_frame(TABLE_COLUMNS_SQL, ["tabel / view", "kolom dan tipe"],
                             (SCHEMA, "gtfs%"))
 silver_objects = list_objects(f"{PREFIX}/silver/gtfs-rt/")
@@ -2058,7 +2097,7 @@ print("\nSilver GTFS-RT di MinIO:")
 print(silver_summary.to_string())
 structure_stream
 
-# %%
+# %% tags=["mta-live"]
 print("Rata-rata keterlambatan 30 menit terakhir per rute (gold, view elt.gtfs_delay_minute_v):")
 pg_frame(f"""
     SELECT route_id,
@@ -2071,12 +2110,12 @@ pg_frame(f"""
     ORDER BY observasi DESC
     LIMIT 10""", ["rute", "observasi", "rata-rata terlambat (s)", "% terlambat > 5 menit"])
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### Konsistensi hasil notebook dengan silver dan gold milik Spark
 # Menit di tepi jendela dapat berisi pesan di luar jendela, sehingga perbandingan memakai menit lengkap (dua menit
 # pertama dan dua menit terakhir jendela tidak dipakai).
 
-# %%
+# %% tags=["mta-live"]
 full_minutes = sorted(nb_minute.minute.unique())[2:-2]
 KEY_COLS = ["minute", "route_id", "direction"]
 VALUE_COLS = ["observations", "delay_observations", "late_observations", "stopped_at",
@@ -2140,14 +2179,14 @@ print(f"Gold: kunci (menit × rute × arah) yang berbeda {keys_different} dari {
       f"kedatangan ditemukan di silver {arrivals_found} dari {len(arrival_ids)}")
 consistency_stream
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## B4. Integrasi Jalur Streaming
 # Producer, Kafka, dan aplikasi Spark berjalan sebagai Deployment/StatefulSet Kubernetes (dimulai ulang otomatis bila
 # gagal). Kedua query Spark menyimpan *checkpoint* di volume persisten. Query Transform baru dimulai setelah query Load
 # meng-commit batch pertamanya, dan sesudahnya hanya membaca berkas yang sudah di-commit Load. Log di bawah membuktikan
 # bahwa offset yang ditransformasi tidak pernah melampaui offset yang sudah dimuat ke bronze.
 
-# %%
+# %% tags=["mta-live"]
 transform_log = read_transform_log()
 load_log = pg_frame(f"SELECT {', '.join(LOAD_COLUMNS)} FROM {SCHEMA}.gtfs_raw_load_batch "
                     "ORDER BY batch_id", LOAD_COLUMNS)
@@ -2183,10 +2222,10 @@ integration_stream = pd.Series({
 print(integration_stream.to_string())
 transform_log.tail(5).drop(columns=["feed_time_from", "feed_time_to", "hour_rows"])
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## B5. Pengujian Jalur Streaming
 
-# %%
+# %% tags=["mta-live"]
 load_lag = integration_stream["lag Load (pesan Kafka belum di bronze)"]
 transform_lag = integration_stream["lag Transform (pesan bronze belum ditransformasi)"]
 exactly_once = (integration_stream["batch_id Transform unik"]
@@ -2251,7 +2290,7 @@ stream_test_table = pd.DataFrame(stream_tests, columns=TEST_COLUMNS)
 stream_test_table["Status"] = stream_test_table["Status"].map({True: "Berhasil", False: "Gagal"})
 stream_test_table
 
-# %%
+# %% tags=["mta-live"]
 in_full = window_profile[window_profile.menit.isin(full_minutes)]
 obs_in_full = obs[as_utc_series(obs.minute).isin(full_minutes).values]
 aggregated_rows = int(both._merge.isin(["both", "left_only"]).sum())
@@ -2266,12 +2305,12 @@ stream_row_flow = pd.DataFrame([
 ], columns=["Tahapan", "Jumlah", "Keterangan"])
 stream_row_flow
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # Jumlah pesan setelah Extract dan setelah Load sama karena setiap pesan Kafka disalin utuh ke bronze. Satu pesan
 # (snapshot feed) berisi ratusan perjalanan, sehingga Transform menghasilkan ribuan observasi silver; agregasi per menit
 # × rute × arah kemudian meringkasnya menjadi gold, yang sama persis dengan isi PostgreSQL.
 
-# %%
+# %% tags=["mta-live"]
 consumer.close()
 all_tests = pd.concat([test_table.assign(Jalur="Batch"),
                        stream_test_table.assign(Jalur="Streaming")])
@@ -2280,11 +2319,11 @@ passed = (all_tests.Status == "Berhasil").sum()
 failed = (all_tests.Status == "Gagal").sum()
 print(f"\nTotal uji: {len(all_tests)}, berhasil: {passed}, gagal: {failed}")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## Kesimpulan
 # Ringkasan berikut disusun dari hasil yang dihitung di atas.
 
-# %%
+# %% tags=["mta-live"]
 conclusion = [
     f"Batch: {extracted_rows:,} baris dari {len(extracted)} hari diekstraksi dari SODA API, dimuat apa adanya ke "
     f"bronze MinIO ({raw_storage['ukuran total MinIO (MB)']} MB; {raw_storage['MD5 sama (isi identik)']} dari "

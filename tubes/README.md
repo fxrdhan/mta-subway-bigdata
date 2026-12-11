@@ -13,7 +13,7 @@ Cuaca memberi konteks yang berubah tiap jam untuk analisis variasi penumpang. Sa
 
 Konversikan timestamp ridership lokal ke UTC memakai zona `America/New_York`. Untuk baris ridership dengan awal jam **H**, ambil suhu dan kode cuaca di **H**, lalu presipitasi, hujan, dan salju berlabel **H + 1 jam** karena nilai akumulasi Open-Meteo merujuk jam sebelumnya. Contoh: ridership berlabel 10.00 New York pada Januari berpadanan dengan suhu pukul 15.00 UTC dan hujan pukul 16.00 UTC untuk interval 15.00–16.00 UTC.
 
-Bentuk satu baris cuaca per awal jam ridership sebelum melakukan `LEFT JOIN` banyak-ke-satu. ETL dapat membaca dan meratakan array JSON di Python sebelum join. ELT dapat memuat JSON mentah ke raw PostgreSQL, kemudian meratakan array dan menyelaraskan jam lewat SQL sebelum join. Simpan tanggal, waktu, dan perhitungan join di tahap transformasi masing-masing.
+ETL meratakan JSON dan melakukan `LEFT JOIN` banyak-ke-satu di Python sebelum menyimpan Parquet. ELT memuat CSV ke kolom teks dan respons JSON utuh ke tabel temporer PostgreSQL, lalu menyiapkan satu baris cuaca per awal jam dan melakukan join lewat SQL. Keduanya mengekspor skema yang sama dengan kolom tambahan `transit_hour_utc`, `temperature_2m_c`, `weather_code`, `precipitation_mm`, `rain_mm`, dan `snowfall_cm`.
 
 Unduhan cuaca mencakup 1 Januari hingga 1 Maret UTC secara inklusif agar jam awal dan akhir yang dibutuhkan tersedia. Periode ridership yang dipilih tidak melintasi pergantian DST.
 
@@ -44,9 +44,34 @@ cmp "$tubes_snapshot_dir/manifest.json" tubes/mta-weather-2026-01_02.manifest.js
 uv run --locked python src/tubes_snapshot.py verify --snapshot-dir "$tubes_snapshot_dir"
 ```
 
-`verify` memeriksa ukuran dan SHA-256 setiap berkas, memprofilkan null dan duplikat kunci, lalu menghitung kecocokan join pada seluruh baris. ETL dan ELT harus memakai berkas yang terdaftar di manifest tersebut agar eksperimen bisa dibandingkan. Notebook batch Minggu 10 dan 11 saat ini masih membaca API. Untuk memindahkan snapshot yang sudah dibekukan, salin folder beserta manifestnya atau ekstrak arsip lokal `data/raw/tubes/mta-weather-2026-01_02.tar`.
+`verify` memeriksa ukuran dan SHA-256 setiap berkas, memprofilkan null dan duplikat kunci, lalu menghitung kecocokan jam pada seluruh baris. Kedua notebook juga memeriksa salinan manifest terhadap versi yang ada di repo sebelum membaca berkas. Untuk memindahkan snapshot yang sudah dibekukan, salin folder beserta manifestnya atau ekstrak arsip lokal `data/raw/tubes/mta-weather-2026-01_02.tar`.
 
 Untuk mengambil salinan baru dari API, jalankan `uv run --locked python src/tubes_snapshot.py fetch --snapshot-dir data/raw/tubes/recapture`. SODA dapat merevisi baris historis dan Open-Meteo dapat mengubah metadata respons. Untuk mengulang eksperimen dengan input persis sama, gunakan salinan folder yang sudah dibekukan.
+
+## Menjalankan notebook snapshot
+
+Jalankan dari root repo. Gunakan koneksi PostgreSQL uji pada variabel `TUBES_PG_DSN` untuk ELT. Tabel temporer otomatis dibersihkan saat sesi ELT selesai.
+
+```bash
+export TUBES_SNAPSHOT_DIR="$PWD/data/raw/tubes/mta-weather-2026-01_02"
+export TUBES_OUTPUT_DIR="$PWD/data/raw/tubes/notebook-output"
+
+uv run --locked --with nbconvert --with ipykernel jupyter nbconvert \
+  --to notebook --execute --ExecutePreprocessor.skip_cells_with_tag=mta-live \
+  --TagRemovePreprocessor.enabled=True --TagRemovePreprocessor.remove_cell_tags=mta-live \
+  --ExecutePreprocessor.timeout=300 --output-dir "$TUBES_OUTPUT_DIR" \
+  --output ETL_Tubes_executed tugas_minggu10/ETL_Pipeline.ipynb
+
+uv run --locked --with nbconvert --with ipykernel --with 'psycopg[binary]' jupyter nbconvert \
+  --to notebook --execute --ExecutePreprocessor.skip_cells_with_tag=mta-live \
+  --TagRemovePreprocessor.enabled=True --TagRemovePreprocessor.remove_cell_tags=mta-live \
+  --ExecutePreprocessor.timeout=300 --output-dir "$TUBES_OUTPUT_DIR" \
+  --output ELT_Tubes_executed tugas_minggu11/ELT_Pipeline.ipynb
+```
+
+Hasilnya `etl.parquet`, `elt.parquet`, serta dua notebook yang memuat output pemeriksaan input dan join. Di Jupyter, jalankan dua sel kode di bagian awal **Snapshot Tubes** dengan variabel lingkungan tersebut tersedia di kernel. Eksekusi lewat konfigurasi klaster reguler mengaktifkan bagian batch historis dan streaming saat `TUBES_SNAPSHOT_DIR` kosong.
+
+Kedua notebook sudah diuji melalui nbconvert dengan snapshot penuh dan PostgreSQL 16 lokal. Masing-masing menghasilkan **3.517.710 baris × 18 kolom**, dengan **0 baris tanpa cuaca**. Total penumpang **198.535.658** dan transfer **10.560.069** cocok dengan sumber. Perbandingan `EXCEPT ALL` atas seluruh kolom Parquet menghasilkan **0 baris berbeda di kedua arah**. Nilai cuaca di awal dan akhir periode juga dicocokkan kembali dengan respons ERA5.
 
 ## Atribusi
 

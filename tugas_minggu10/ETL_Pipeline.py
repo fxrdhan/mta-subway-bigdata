@@ -1,4 +1,38 @@
-# %% [markdown]
+# %% [markdown] tags=["tubes-snapshot"]
+# # Tugas Minggu 10 — ETL snapshot Tubes
+#
+# Baca CSV dan JSON yang tercatat di manifest, selaraskan jam cuaca di Python, lakukan left join, lalu simpan hasil ke Parquet.
+#
+# Mode ini aktif saat `TUBES_SNAPSHOT_DIR` menunjuk ke snapshot yang dikunci. Jalankan dua sel kode di bagian ini. Untuk eksekusi otomatis, buang sel bertag `mta-live` dengan nbconvert seperti pada panduan Tubes.
+
+# %% tags=["tubes-snapshot"]
+import os
+import sys
+from pathlib import Path
+
+tubes_snapshot_dir = os.environ.get("TUBES_SNAPSHOT_DIR")
+if tubes_snapshot_dir:
+    cwd = Path.cwd()
+    repo = next((p for p in (cwd, *cwd.parents) if (p / "src/tubes_notebook.py").is_file()), None)
+    if repo is None:
+        raise FileNotFoundError("Jalankan notebook snapshot dari checkout repo MTA.")
+    sys.path.insert(0, str(repo / "src"))
+    from tubes_notebook import open_snapshot
+
+    snapshot = open_snapshot(Path(tubes_snapshot_dir))
+    output_dir = Path(os.environ.get("TUBES_OUTPUT_DIR", repo / "data/raw/tubes/notebook-output"))
+    print(f"Manifest SHA-256: {snapshot.manifest_sha256}")
+    print(f"Input: {len(snapshot.ridership_paths)} berkas CSV + 1 JSON ERA5, {snapshot.rows:,} baris ridership")
+
+# %% tags=["tubes-snapshot"]
+if tubes_snapshot_dir:
+    import json
+    from tubes_notebook import run_etl_snapshot
+
+    result = run_etl_snapshot(snapshot, output_dir / 'etl.parquet')
+    print(json.dumps(result, indent=2))
+
+# %% [markdown] tags=["mta-live"]
 # # Tugas Minggu 10 — Implementasi ETL Pipeline
 # **Mata kuliah Big Data · Kelompok Smile (TK47G06)**
 #
@@ -19,7 +53,7 @@
 # Notebook dijalankan di klaster laboratorium (tempat PostgreSQL berada). Kredensial dibaca dari variabel
 # lingkungan `PGHOST`, `PGUSER`, `PGPASSWORD`, dan seterusnya; tidak ada kredensial yang ditulis di notebook.
 
-# %%
+# %% tags=["mta-live"]
 import datetime as dt
 import io
 import logging
@@ -34,6 +68,11 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
+
+if os.environ.get("TUBES_SNAPSHOT_DIR"):
+    raise RuntimeError(
+        "Mode snapshot: jalankan bagian Tubes saja atau gunakan nbconvert dengan tag mta-live dihapus."
+    )
 
 import duckdb
 import pandas as pd
@@ -61,7 +100,7 @@ SCHEMA = "etl"
 print(f"staging = {STAGING} | output = {OUTPUT} | workers = {WORKERS} | "
       f"batas hari = {DAY_LIMIT or 'tanpa batas'}")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # # Bagian A — Jalur Batch
 # ## 1. Extract — Data Extraction
 # ### 1a. Mengidentifikasi dan mengakses sumber data
@@ -76,7 +115,7 @@ print(f"staging = {STAGING} | output = {OUTPUT} | workers = {WORKERS} | "
 # Agar ekstraksi bisa dibuat inkremental, server lebih dahulu ditanya *fingerprint* tiap hari:
 # jumlah baris, total `ridership`, total `transfers`, dan `max(:updated_at)`.
 
-# %%
+# %% tags=["mta-live"]
 SOURCE_SCHEMA = pa.schema([
     ("transit_timestamp", pa.timestamp("us")),
     ("transit_mode", pa.string()),
@@ -151,13 +190,13 @@ log.info("Sumber dapat diakses: %d hari (%s s.d. %s), %s baris di server (%.0f d
          time.time() - started)
 server.tail()
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 1b. Koneksi ke target storage dan penentuan hari yang perlu diekstraksi
 # Fingerprint yang terakhir dimuat disimpan di tabel `etl.ingest_day`. Hari yang fingerprint-nya berbeda
 # dianggap berubah. Karena ETL tidak menyimpan data mentah, agregat satu bulan hanya bisa dibangun ulang
 # dari **seluruh hari di bulan itu**, sehingga yang diekstraksi adalah semua hari pada bulan yang berubah.
 
-# %%
+# %% tags=["mta-live"]
 DDL = f"""
 CREATE SCHEMA IF NOT EXISTS {SCHEMA};
 
@@ -288,12 +327,12 @@ if DAY_LIMIT:  # uji cepat: hanya N hari terakhir
 log.info("%d hari sudah pernah dimuat; perlu ekstraksi %d hari pada %d bulan",
          len(stored), len(days_to_extract), len(months))
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 1c. Melakukan ekstraksi data
 # Setiap hari diambil per halaman 500.000 baris dan dicek jumlah barisnya terhadap fingerprint server
 # (diulang sampai tiga kali bila berbeda). Hasilnya ditulis sebagai Parquet di area *staging*, satu berkas per hari.
 
-# %%
+# %% tags=["mta-live"]
 PAGE_SIZE = 500_000  # baris per halaman SODA
 
 
@@ -359,12 +398,12 @@ staging_mb = sum(f.stat().st_size for f in STAGING.glob("*.parquet")) / 1e6
 print(f"Waktu ekstraksi: {extract_seconds / 60:.1f} menit | "
       f"ukuran berkas staging: {staging_mb:.0f} MB")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 1d. Pemeriksaan awal data
 # Pemeriksaan dilakukan dengan DuckDB langsung di atas berkas Parquet *staging* sehingga 47 juta baris
 # tidak perlu dimuat seluruhnya ke memori.
 
-# %%
+# %% tags=["mta-live"]
 duck = duckdb.connect()
 duck.execute("SET memory_limit = '2GB'")
 duck.execute("SET threads = 2")
@@ -390,11 +429,11 @@ n_cols = len(raw_columns)
 print(f"Jumlah baris: {n_rows:,} | jumlah kolom: {n_cols}")
 raw_columns
 
-# %%
+# %% tags=["mta-live"]
 print("Contoh 5 baris data hasil ekstraksi:")
 duck.execute("SELECT * FROM raw LIMIT 5").df()
 
-# %%
+# %% tags=["mta-live"]
 KEY_COLUMNS = ["transit_timestamp", "station_complex_id", "payment_method", "fare_class_category"]
 
 
@@ -428,7 +467,7 @@ print(f"Baris duplikat persis: {dup_rows:,} | "
       f"duplikat kunci (timestamp, stasiun, metode, kategori tarif): {dup_keys:,}")
 missing.T
 
-# %%
+# %% tags=["mta-live"]
 summary_before = {
     "baris": n_rows,
     "kolom": n_cols,
@@ -440,13 +479,13 @@ summary_before = {
 }
 pd.Series(summary_before, name="kondisi awal")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## 2. Transform — Data Transformation
 # ### 2a. Data Inspection
 # Dua belas aturan kualitas dari bagian IV notebook proyek diperiksa sekaligus. Kolom *dampak* menjelaskan
 # akibatnya bila tidak ditangani.
 
-# %%
+# %% tags=["mta-live"]
 NY = ZoneInfo("America/New_York")
 
 
@@ -556,7 +595,7 @@ inspection = pd.DataFrame({
 })
 inspection
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # **Permasalahan yang ditemukan dan penanganannya**
 #
 # | Masalah | Atribut | Penanganan | Alasan |
@@ -570,7 +609,7 @@ inspection
 # Aturan lain (nilai kosong, kategori salah, koordinat di luar NYC, dan seterusnya) bernilai 0 sehingga tidak perlu
 # penanganan; pipeline akan berhenti bila aturan tersebut dilanggar pada data baru.
 
-# %%
+# %% tags=["mta-live"]
 def check_blocking(violations: pd.Series) -> None:
     """Menghentikan pipeline bila ada pelanggaran aturan blocking (tidak bisa diperbaiki otomatis)."""
     blocking = {name: int(violations[name])
@@ -582,12 +621,12 @@ def check_blocking(violations: pd.Series) -> None:
 check_blocking(violations)
 print("Tidak ada pelanggaran yang menghentikan pipeline.")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 2b–2c. Data Cleaning dan Data Transformation
 # Pembersihan dan transformasi dijalankan sebagai satu kueri DuckDB yang menulis data bersih `clean` sebagai berkas
 # Parquet di area *staging* (47 juta baris tidak perlu ditampung di memori), lalu agregat dibangun dari berkas tersebut.
 
-# %%
+# %% tags=["mta-live"]
 CLEAN_PARQUET = STAGING / "clean" / "clean.parquet"
 
 CLEAN_SQL = f"""
@@ -669,11 +708,11 @@ def transform() -> dict[str, int]:
 sizes = transform()
 duck.execute("DESCRIBE clean").df()[["column_name", "column_type"]].T
 
-# %%
+# %% tags=["mta-live"]
 print("Contoh data bersih dengan fitur turunan:")
 duck.execute("SELECT * FROM clean WHERE is_dst_transition LIMIT 3").df()
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # **Transformasi yang diterapkan**
 #
 # | Transformasi | Hasil | Tujuan |
@@ -684,10 +723,10 @@ duck.execute("SELECT * FROM clean WHERE is_dst_transition LIMIT 3").df()
 # | *Data aggregation* | `fact_ridership_daily_fare_class` (hari × kategori tarif) | Analisis kategori tarif |
 # | *Attribute transformation* | `dim_station`, `dim_date` | Atribut stasiun dan tanggal tidak diulang di setiap baris fakta |
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 2d. Data Validation
 
-# %%
+# %% tags=["mta-live"]
 def count_rows(where: str, table: str = "clean") -> int:
     return duck_value(f"SELECT count(*) FROM {table} WHERE {where}")
 
@@ -741,10 +780,10 @@ after = measure_clean()
 validation = validate(after, n_rows, summary_before["total ridership"])
 pd.Series(validation, name="lulus")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 2e. Perbandingan kondisi data sebelum dan sesudah transformasi
 
-# %%
+# %% tags=["mta-live"]
 before_after = {  # aspek: (sebelum, sesudah)
     "baris": (f"{n_rows:,}", f"{after['rows']:,}"),
     "kolom": (n_cols, after["columns"]),
@@ -762,16 +801,16 @@ before_after = {  # aspek: (sebelum, sesudah)
 comparison = pd.DataFrame.from_dict(before_after, orient="index", columns=["sebelum", "sesudah"])
 comparison
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # Jumlah baris tidak berubah karena tidak ada baris yang dihapus. Total `transfers` naik karena nilai negatif
 # diubah menjadi 0; total `ridership` tetap sama persis.
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## 3. Load — Data Loading
 # ### 3a–3b. Koneksi dan struktur penyimpanan
 # Target storage: **PostgreSQL 16**, database `mta`, skema `etl` (terpisah dari pipeline ELT Minggu 11).
 
-# %%
+# %% tags=["mta-live"]
 TABLE_COLUMNS_SQL = """
     SELECT table_name,
            string_agg(column_name || ' ' || data_type, ', ' ORDER BY ordinal_position)
@@ -782,14 +821,14 @@ TABLE_COLUMNS_SQL = """
 structure = pg_frame(TABLE_COLUMNS_SQL, ["tabel", "kolom dan tipe"], (SCHEMA, "%"))
 structure
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 3c. Proses loading
 # * **Tabel fakta**: *upsert* per bulan. Bulan yang diekstraksi dihapus lalu dimuat ulang dalam **satu transaksi**,
 #   sehingga revisi mingguan MTA menggantikan nilai lama dan pipeline aman dijalankan ulang tanpa duplikasi.
 # * **Dimensi**: *upsert* per baris (`INSERT ... ON CONFLICT DO UPDATE`).
 # * **Fingerprint** hari yang dimuat dicatat di `etl.ingest_day` untuk run inkremental berikutnya.
 
-# %%
+# %% tags=["mta-live"]
 class Fact(NamedTuple):
     source: str        # tabel hasil transformasi di DuckDB
     date_column: str   # kolom untuk memilih data satu bulan
@@ -884,10 +923,10 @@ loaded = load(months, server[server.day.isin(days_to_extract)])
 print(f"Waktu load: {time.time() - started:.0f} detik")
 pd.Series(loaded, name="baris dimuat")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 3d. Memeriksa hasil penyimpanan (membaca kembali dari PostgreSQL)
 
-# %%
+# %% tags=["mta-live"]
 BATCH_TABLES = [*FACTS, *DIMENSIONS, "ingest_day", "quality_month"]
 stored_counts = {table: pg_value(f"SELECT count(*) FROM {SCHEMA}.{table}")
                  for table in BATCH_TABLES}
@@ -899,10 +938,10 @@ pg_frame(f"""
     ORDER BY f.day DESC, f.ridership DESC
     LIMIT 5""", ["day", "station", "borough", "ridership", "omny"])
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### 3e. Konsistensi data hasil transformasi dan data di target storage
 
-# %%
+# %% tags=["mta-live"]
 def compare_fact(table: str, fact: Fact, start: dt.date, end: dt.date) -> dict:
     """Jumlah baris dan total ridership: hasil transformasi (DuckDB) vs PostgreSQL."""
     column = fact.date_column
@@ -927,7 +966,7 @@ consistency = pd.DataFrame([compare_fact(table, fact, period_start, period_end)
                             for table, fact in FACTS.items()])
 consistency
 
-# %%
+# %% tags=["mta-live"]
 OUTPUT.mkdir(parents=True, exist_ok=True)
 csv_path = OUTPUT / "transformed_dataset.csv"
 duck.execute(f"""
@@ -941,7 +980,7 @@ duck.execute(f"""
 print(f"Dataset hasil transformasi: {csv_path} "
       f"({csv_path.stat().st_size / 1e6:.1f} MB, {sizes['t_daily_station']:,} baris)")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## 4. ETL Pipeline Integration
 # Seluruh tahapan digabung dalam fungsi `run_etl()`. Transform hanya berjalan bila Extract berhasil dan tidak ada
 # pelanggaran aturan *blocking*, dan Load hanya berjalan bila sepuluh cek validasi lulus. Setiap run dicatat di
@@ -951,7 +990,7 @@ print(f"Dataset hasil transformasi: {csv_path} "
 # Run di bawah ini adalah eksekusi kedua dari awal sampai akhir. Karena fingerprint seluruh hari sudah tersimpan,
 # hanya bulan yang direvisi MTA sejak run pertama yang diekstraksi ulang.
 
-# %%
+# %% tags=["mta-live"]
 def finish_run(run_id, status: str, stage: str, days=None, rows=None, months=None,
                message=None) -> None:
     """Melengkapi catatan satu run di etl.pipeline_run."""
@@ -1021,7 +1060,7 @@ pg.execute(f"""
 second = run_etl()
 second
 
-# %%
+# %% tags=["mta-live"]
 # months_loaded "2025-01,2025-02,...,2026-11" ditampilkan sebagai "2025-01 s.d. 2026-11"
 run_log = pg_frame(rf"""
     SELECT started_at::timestamp(0),
@@ -1037,10 +1076,10 @@ run_log = pg_frame(rf"""
     ["mulai", "selesai", "status", "tahap", "hari", "baris", "bulan", "keterangan"])
 run_log
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## 5. ETL Pipeline Testing and Validation
 
-# %%
+# %% tags=["mta-live"]
 day_mismatches = pg_value(f"""
     SELECT count(*)
     FROM {SCHEMA}.ingest_day i
@@ -1092,7 +1131,7 @@ test_table = pd.DataFrame(tests, columns=TEST_COLUMNS)
 test_table["Status"] = test_table["Status"].map({True: "Berhasil", False: "Gagal"})
 test_table
 
-# %%
+# %% tags=["mta-live"]
 fact_rows_after_transform = sum(sizes[fact.source] for fact in FACTS.values())
 row_flow = pd.DataFrame([
     ("Setelah Extract", f"{extracted_rows:,}",
@@ -1106,17 +1145,17 @@ row_flow = pd.DataFrame([
 ], columns=["Tahapan", "Jumlah baris", "Keterangan"])
 row_flow
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # Perbedaan antara jumlah baris setelah Transform dan setelah Load terjadi karena yang dimuat ke PostgreSQL adalah
 # **agregat**, sesuai rancangan ETL Minggu 9 (gudang data hanya berisi data bersih dan agregat). Kesesuaiannya
 # dibuktikan dengan total `ridership` yang sama persis antara data bersih, tabel fakta, dan fingerprint server.
 
-# %%
+# %% tags=["mta-live"]
 passed = (test_table["Status"] == "Berhasil").sum()
 failed = (test_table["Status"] == "Gagal").sum()
 print(f"Jumlah uji: {len(test_table)}, berhasil: {passed}, gagal: {failed}")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # # Bagian B — Jalur Streaming (GTFS-Realtime)
 # Jalur streaming dari rancangan ETL Minggu 9 berjalan terus-menerus di klaster sebagai layanan Kubernetes:
 #
@@ -1131,7 +1170,7 @@ print(f"Jumlah uji: {len(test_table)}, berhasil: {passed}, gagal: {failed}")
 # menerapkan fungsi transformasi yang **sama** dengan yang dijalankan Spark (modul `spark_etl.py`), lalu
 # membandingkan hasilnya dengan data yang sudah dimuat Spark ke PostgreSQL dan MongoDB.
 
-# %%
+# %% tags=["mta-live"]
 import inspect
 
 import pymongo
@@ -1156,7 +1195,7 @@ mongo = pymongo.MongoClient(os.environ["MONGO_URI"], serverSelectionTimeoutMS=15
 print(f"Kafka {KAFKA_BOOTSTRAP}, topik {TOPIC} | "
       f"MongoDB versi {mongo.client.server_info()['version']}")
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## B1. Extract — Data Extraction
 # ### Sumber data
 # | Hal | Keterangan |
@@ -1169,18 +1208,18 @@ print(f"Kafka {KAFKA_BOOTSTRAP}, topik {TOPIC} | "
 # Producer mengambil kedelapan feed secara paralel dan mengirim setiap feed sebagai satu pesan Kafka
 # (*key* = nama feed, *value* = bytes protobuf, *header* `fetched_at`, kompresi zstd):
 
-# %%
+# %% tags=["mta-live"]
 print(inspect.getsource(producer.fetch))
 print(inspect.getsource(producer.main))
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### Pesan di Kafka
 # Notebook membaca pesan yang sudah diproses Spark. Jendela pemeriksaan adalah 320 pesan terakhir (±20 menit,
 # 8 feed × 2 putaran per menit) sebelum *offset* terakhir yang tercatat di log *micro-batch* Spark;
 # 240 pesan sebelumnya dipakai untuk menyiapkan *state* (snapshot terakhir per feed dan posisi tiap kereta)
 # persis seperti yang dimiliki Spark saat memproses jendela tersebut.
 
-# %%
+# %% tags=["mta-live"]
 admin = AdminClient({"bootstrap.servers": KAFKA_BOOTSTRAP})
 partitions = admin.list_topics(TOPIC, timeout=20).topics[TOPIC].partitions
 topic_resource = ConfigResource("topic", TOPIC)
@@ -1222,7 +1261,7 @@ pd.Series({
     "jendela pemeriksaan": f"offset {window_start}–{window_end - 1}",
 }, name="Kafka")
 
-# %%
+# %% tags=["mta-live"]
 def read_messages(start: int, end: int) -> list:
     """Pesan Kafka dengan start ≤ offset < end."""
     consumer.assign([TopicPartition(TOPIC, 0, start)])
@@ -1304,11 +1343,11 @@ print("Delapan pesan terakhir di jendela:")
 window_profile.tail(8)[["offset", "feed", "kb", "fetched_at", "feed_timestamp",
                         "entitas", "trip_update", "vehicle", "alert"]]
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### Pemeriksaan awal data
 # Satu pesan berisi satu *snapshot* feed. Contoh isi satu `trip_update` setelah di-decode:
 
-# %%
+# %% tags=["mta-live"]
 def trip_updates(value: bytes) -> list:
     return [entity.trip_update for entity in parse_feed(value).entity
             if entity.HasField("trip_update")]
@@ -1333,7 +1372,7 @@ pd.DataFrame([
     for update in sample_trip.stop_time_update[:5]
 ])
 
-# %%
+# %% tags=["mta-live"]
 ISSUE_COLUMNS = ["snapshot_berulang", "arah_kosong", "status_kosong", "prediksi_lampau",
                  "trip_tanpa_prediksi", "trip_id_tidak_baku"]
 summary_stream = pd.Series({
@@ -1352,7 +1391,7 @@ summary_stream = pd.Series({
 }, name="kondisi awal")
 summary_stream
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## B2. Transform — Data Transformation
 # ### Inspeksi dan penanganan
 # | Masalah pada data mentah | Penanganan di `spark_etl.py` | Alasan |
@@ -1368,12 +1407,12 @@ summary_stream
 #
 # Fungsi transformasi yang dijalankan Spark pada setiap *micro-batch*:
 
-# %%
+# %% tags=["mta-live"]
 for function in [spark_etl.decode, spark_etl.observe_trip, spark_etl.delay_seconds,
                  spark_etl.MinuteDelay, spark_etl.aggregate]:
     print(inspect.getsource(function))
 
-# %%
+# %% tags=["mta-live"]
 def reset_state() -> None:
     """Mengosongkan state lalu memproses pesan sebelum jendela, sehingga state notebook sama
     dengan state Spark saat jendela dimulai."""
@@ -1405,7 +1444,7 @@ log.info("Data streaming ditransformasi: %d observasi, %d baris menit, %d baris 
 print("Contoh observasi sebelum agregasi:")
 obs.dropna().sample(5, random_state=1)
 
-# %%
+# %% tags=["mta-live"]
 MINUTE_COLUMNS = ["minute", "route_id", "direction", "observations", "delay_observations",
                   "late_observations", "sum_delay_s", "max_delay_s", "stopped_at"]
 nb_minute = pd.DataFrame(spark_etl.as_rows(agg["minute"]), columns=MINUTE_COLUMNS)
@@ -1418,10 +1457,10 @@ by_route = (obs.dropna()
 print("Keterlambatan per rute pada jendela (detik; negatif = lebih awal dari jadwal):")
 by_route.sort_values("observasi", ascending=False).head(10).T
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### Validasi dan perbandingan sebelum–sesudah
 
-# %%
+# %% tags=["mta-live"]
 used = window_profile[~window_profile.snapshot_berulang]  # snapshot yang benar-benar diproses
 running_trips = int((used.trip_update - used.trip_tanpa_prediksi).sum())
 counts_ordered = ((nb_minute.late_observations <= nb_minute.delay_observations)
@@ -1438,7 +1477,7 @@ validation_stream = {
 }
 pd.Series(validation_stream, name="lulus")
 
-# %%
+# %% tags=["mta-live"]
 matched = obs.delay_s.notna().mean()  # porsi observasi yang punya jadwal pembanding
 raw_totals = window_profile[["trip_update", "stop_time_update", "snapshot_berulang",
                              "arah_kosong", "status_kosong", "prediksi_lampau"]].sum().astype(int)
@@ -1460,7 +1499,7 @@ comparison_stream = pd.DataFrame.from_dict(
     columns=["sebelum (pesan mentah)", "sesudah (hasil transformasi)"])
 comparison_stream
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## B3. Load — Data Loading
 # | Target | Isi | Strategi |
 # |---|---|---|
@@ -1476,7 +1515,7 @@ comparison_stream
 # sehingga penulisan ulang menghasilkan dokumen yang sama. MongoDB dipakai untuk kedatangan dan gangguan karena
 # datanya berbentuk dokumen dengan atribut yang bervariasi dan hanya dibutuhkan sementara (TTL).
 
-# %%
+# %% tags=["mta-live"]
 structure_stream = pg_frame(TABLE_COLUMNS_SQL, ["tabel / view", "kolom dan tipe"],
                             (SCHEMA, "gtfs%"))
 mongo_indexes = {
@@ -1489,10 +1528,10 @@ for collection, indexes in mongo_indexes.items():
     print(f"  {collection}: {indexes}")
 structure_stream
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### Membaca kembali dari PostgreSQL dan MongoDB
 
-# %%
+# %% tags=["mta-live"]
 stream_counts = {
     "etl.gtfs_delay_minute": pg_value(f"SELECT count(*) FROM {SCHEMA}.gtfs_delay_minute"),
     "etl.gtfs_delay_hourly": pg_value(f"SELECT count(*) FROM {SCHEMA}.gtfs_delay_hourly"),
@@ -1513,23 +1552,23 @@ pg_frame(f"""
     ORDER BY observasi DESC
     LIMIT 10""", ["rute", "observasi", "rata-rata terlambat (s)", "% terlambat > 5 menit"])
 
-# %%
+# %% tags=["mta-live"]
 print("Kedatangan terbaru di MongoDB:")
 arrival_fields = {"_id": 0, "route_id": 1, "direction": 1, "stop_name": 1, "arrived_at": 1,
                   "delay_s": 1, "trip_id": 1}
 pd.DataFrame(mongo.arrivals.find({}, arrival_fields).sort("arrived_at", -1).limit(5))
 
-# %%
+# %% tags=["mta-live"]
 print("Gangguan layanan aktif di MongoDB:")
 alert_fields = {"_id": 0, "routes": 1, "header": 1, "last_seen": 1}
 pd.DataFrame(mongo.alerts.find({}, alert_fields).sort("last_seen", -1).limit(5))
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ### Konsistensi hasil transformasi dan data di target storage
 # Menit di tepi jendela dapat berisi pesan di luar jendela, sehingga perbandingan memakai menit lengkap
 # (dua menit pertama dan dua menit terakhir jendela tidak dipakai).
 
-# %%
+# %% tags=["mta-live"]
 full_minutes = sorted(nb_minute.minute.unique())[2:-2]
 KEY_COLS = ["minute", "route_id", "direction"]
 VALUE_COLS = ["observations", "delay_observations", "late_observations", "stopped_at",
@@ -1571,13 +1610,13 @@ print(f"Kunci (menit × rute × arah) yang berbeda: {int(different.sum())} dari 
       f"kedatangan ditemukan di MongoDB: {arrivals_found} dari {len(arrival_ids)}")
 consistency_stream
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## B4. Integrasi Jalur Streaming
 # Ketiga layanan berjalan sebagai Deployment/StatefulSet Kubernetes (dimulai ulang otomatis bila gagal).
 # Spark menyimpan *checkpoint* offset di volume persisten, sehingga setelah *restart* pemrosesan berlanjut dari
 # offset terakhir; log `etl.gtfs_stream_batch` mencatat setiap *micro-batch* yang berhasil dimuat.
 
-# %%
+# %% tags=["mta-live"]
 batch_log = read_batch_log()
 _, high_now = consumer.get_watermark_offsets(PARTITION, timeout=20)
 latency = (batch_log.processed_at - batch_log.feed_time_to).dt.total_seconds()
@@ -1597,10 +1636,10 @@ integration_stream = pd.Series({
 print(integration_stream.to_string())
 batch_log.tail(5).drop(columns=["feed_time_from", "feed_time_to"])
 
-# %% [markdown]
+# %% [markdown] tags=["mta-live"]
 # ## B5. Pengujian Jalur Streaming
 
-# %%
+# %% tags=["mta-live"]
 lag = integration_stream["lag Kafka saat ini (pesan)"]
 exactly_once = (integration_stream["batch_id unik"]
                 and integration_stream["offset berurutan tanpa celah"])
@@ -1652,7 +1691,7 @@ stream_test_table = pd.DataFrame(stream_tests, columns=TEST_COLUMNS)
 stream_test_table["Status"] = stream_test_table["Status"].map({True: "Berhasil", False: "Gagal"})
 stream_test_table
 
-# %%
+# %% tags=["mta-live"]
 in_full = window_profile[window_profile.menit.isin(full_minutes)]
 obs_in_full = obs[as_utc_series(obs.minute).isin(full_minutes).values]
 aggregated_rows = int(both._merge.isin(["both", "left_only"]).sum())
@@ -1668,7 +1707,7 @@ stream_row_flow = pd.DataFrame([
 ], columns=["Tahapan", "Jumlah", "Keterangan"])
 stream_row_flow
 
-# %%
+# %% tags=["mta-live"]
 consumer.close()
 all_tests = pd.concat([test_table.assign(Jalur="Batch"),
                        stream_test_table.assign(Jalur="Streaming")])
