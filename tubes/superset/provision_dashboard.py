@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from superset.app import create_app
@@ -12,7 +13,8 @@ SCHEMA = "tubes_elt_mart"
 TABLE = "dashboard_ridership_daily"
 WEATHER_TABLE = "dashboard_ridership_weather_hourly"
 DATABASE = "MTA Tubes · PostgreSQL"
-DB_URI = "postgresql+psycopg2://mta_dashboard@mart:5432/mta_tubes"
+MART_HOST = os.environ.get("TUBES_MART_HOST", "mart")
+DB_URI = f"postgresql+psycopg2://mta_dashboard@{MART_HOST}:5432/mta_tubes"
 
 
 def database_connection():

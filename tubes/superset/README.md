@@ -2,7 +2,49 @@
 
 Dashboard Apache Superset 6.1 membaca dua materialized view PostgreSQL dari fakta ELT dan `dim_date`. `dashboard_ridership_daily` mengelompokkan 3.517.710 baris fakta menjadi 5.811 baris untuk ringkasan dan tren. `dashboard_ridership_weather_hourly` menyimpan penumpang per jam dan kategori cuaca ERA5 untuk analisis hujan dan kering. Filter memakai tanggal layanan setempat di New York. Superset membaca kedua view dengan akses baca khusus. [SQL sumber dashboard](dashboard_source.sql)
 
-## Menjalankan dashboard
+## Deployment server
+
+Server menjalankan Superset dan PostgreSQL dalam satu pod dengan satu replika. Database `mta_tubes` memuat snapshot mart ELT beserta PK, FK dan kedua materialized view. Database `superset_meta` menyimpan konfigurasi Superset. Setiap container hanya memasang direktori miliknya pada volume persisten. PostgreSQL hanya mendengarkan koneksi lokal di dalam pod. Akun pembaca dashboard hanya mendapat akses baca ke kedua view.
+
+Gunakan [manifes dan skrip deployment](k8s/) dari root repo. Pastikan konteks Kubernetes sesuai, atur `STORAGE_CLASS` dan `TUNNEL_NAMESPACE` untuk cluster tujuan, lalu jalankan langkah berikut. Storage perlu mendukung direktori POSIX milik UID masing-masing container. Pod memerlukan akses keluar untuk mengunduh driver PostgreSQL saat inisialisasi pertama.
+
+```sh
+bash tubes/superset/k8s/deploy.sh
+kubectl -n mta-pipeline get pods -l app=mta-superset
+```
+
+Untuk **pemuatan pertama**, tunggu sampai container PostgreSQL siap. Superset menunggu data cuaca sebelum menjalankan migrasi dan memublikasikan dashboard. Ekspor hanya skema mart dari snapshot yang sudah diuji. Skrip memeriksa SHA-256 arsip dan memulihkannya dalam satu transaksi. Jika skema sudah ada, skrip berhenti agar data di server tetap utuh.
+
+```sh
+work=$(mktemp -d)
+docker exec mta-tubes-postgres pg_dump -U postgres -d mta_tubes \
+  --schema=tubes_elt_mart --format=custom --compress=6 --no-owner --no-privileges > "$work/mart.dump"
+bash tubes/superset/k8s/load_mart.sh "$work/mart.dump"
+kubectl -n mta-pipeline rollout status deployment/mta-superset --timeout=10m
+```
+
+Untuk memeriksa kesamaan data pada PostgreSQL versi yang sama, bandingkan jumlah baris, definisi relasi, agregat, dan jumlah hash seluruh baris di setiap tabel dan view. Hasil `diff` seharusnya kosong.
+
+```sh
+docker exec -i mta-tubes-postgres psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d mta_tubes \
+  < tubes/superset/k8s/check_mart.sql > "$work/source.txt"
+kubectl -n mta-pipeline exec -i deploy/mta-superset -c postgres -- \
+  psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d mta_tubes \
+  < tubes/superset/k8s/check_mart.sql > "$work/server.txt"
+diff -u "$work/source.txt" "$work/server.txt"
+```
+
+Cloudflare Access menangani login. Pasang kebijakan pengguna yang sama dengan Streamlit pada seluruh hostname sebelum menambahkan rute tunnel ke service `mta-superset` port 8088. Peran Public di Superset dipakai untuk melihat dashboard setelah login Access. NetworkPolicy mengizinkan koneksi ke service hanya dari pod berlabel `app=cloudflared` pada namespace tunnel. Uji bahwa akses tanpa sesi dialihkan ke login, lalu cek KPI dan tiga filter setelah login.
+
+Untuk pembaruan kode, jalankan kembali `deploy.sh`. Superset menerapkan ulang definisi dashboard dari repo saat startup dan menggunakan kembali data persisten. Snapshot ini tidak mengikuti pembaruan pipeline streaming Streamlit secara otomatis.
+
+### Hasil uji server pada 12 Desember 2026
+
+- Hasil `check_mart.sql` di lokal dan server identik untuk tabel fakta, tiga dimensi, dan dua materialized view. PostgreSQL memvalidasi satu primary key dan tiga foreign key. Role dashboard berjalan dalam mode baca dan tidak punya izin membaca tabel fakta.
+- Tanpa sesi, halaman utama, tautan dashboard, API daftar chart, dan endpoint kesehatan mengembalikan HTTP 302 ke login Cloudflare Access. Dengan sesi yang diizinkan, ketiga tab bisa dibuka lewat HTTPS. Pengujian filter bertahap menghasilkan KPI yang sama seperti [tabel hasil uji](#hasil-uji). Menghapus filter mengembalikan total awal.
+- Pengujian Playwright melalui koneksi lokal sementara ke service server memeriksa respons 11 chart. Grafik cuaca dan tabel sampel cocok dengan agregasi fakta untuk 42 pasangan jam dan jenis hari pada seluruh snapshot, 27 pasangan pada filter Februari + Manhattan + OMNY, dan 42 pasangan pada filter Staten Island + MetroCard.
+
+## Menjalankan dashboard lokal
 
 Gunakan Docker dan [muat mart ELT](../README.md#tabel-fakta-detail-postgresql) terlebih dahulu. Dari root repo, jalankan Superset, lalu cek bahwa endpoint kesehatan sudah merespons.
 
