@@ -51,11 +51,3 @@ CREATE TABLE IF NOT EXISTS :"warehouse_schema".fact_ridership_detail (
     CONSTRAINT fact_detail_fare_fk FOREIGN KEY (payment_method, fare_class_category)
         REFERENCES :"warehouse_schema".dim_fare (payment_method, fare_class_category)
 );
-
-CREATE TABLE IF NOT EXISTS :"warehouse_schema".snapshot_load (
-    snapshot_id text PRIMARY KEY,
-    manifest_sha256 text NOT NULL,
-    parquet_sha256 text NOT NULL,
-    row_count bigint NOT NULL,
-    loaded_at timestamptz NOT NULL DEFAULT clock_timestamp()
-);

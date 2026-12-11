@@ -44,6 +44,8 @@ class Snapshot:
     rows: int
     ridership_total: int
     transfers_total: int
+    raw_weather_hours: int
+    staging_weather_hours: int
 
 
 def open_snapshot(directory: Path) -> Snapshot:
@@ -62,6 +64,8 @@ def open_snapshot(directory: Path) -> Snapshot:
         rows=ridership["rows"],
         ridership_total=int(sum(Decimal(day["riders"]) for day in daily)),
         transfers_total=int(sum(Decimal(day["transfers"]) for day in daily)),
+        raw_weather_hours=weather["rows"],
+        staging_weather_hours=manifest["validation"]["weather_unique_join_hours_local"],
     )
 
 
