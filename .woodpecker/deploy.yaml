@@ -1,0 +1,18 @@
+when:
+  - event: deployment
+    branch: main
+    evaluate: 'CI_PIPELINE_DEPLOY_TARGET == "superset-production" && CI_PIPELINE_DEPLOY_TASK == "deploy"'
+
+depends_on: [check]
+concurrency:
+  limit: 1
+  group: superset-production
+
+steps:
+  - name: update-superset
+    image: alpine/k8s:1.34.1
+    environment:
+      MTA_KUBECONFIG:
+        from_secret: mta_kubeconfig
+    commands:
+      - bash ci/release-superset.sh deploy

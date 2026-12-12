@@ -19,3 +19,8 @@ steps:
     image: postgres:16.14
     commands:
       - bash ci/test-mart.sh
+
+  - name: render-superset
+    image: alpine/k8s:1.34.1
+    commands:
+      - bash ci/release-superset.sh plan

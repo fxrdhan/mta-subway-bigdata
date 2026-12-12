@@ -8,13 +8,8 @@ for name in "$STORAGE_CLASS" "$TUNNEL_NAMESPACE"; do
     [[ "$name" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || exit 1
 done
 
-code=(postgres.sh pg_hba.conf serve.sh superset_config.py ../provision_dashboard.py)
-config_hash=$(shasum -a 256 "${code[@]}" | shasum -a 256 | cut -d' ' -f1)
+. ./code.sh
 cluster=(kubectl -n mta-pipeline)
-files=()
-for file in "${code[@]}"; do
-    files+=("--from-file=$file")
-done
 "${cluster[@]}" create configmap mta-superset-code "${files[@]}" --dry-run=client -o yaml |
     "${cluster[@]}" apply -f -
 sed -e "s/STORAGE_CLASS/$STORAGE_CLASS/" -e "s/TUNNEL_NAMESPACE/$TUNNEL_NAMESPACE/" \
