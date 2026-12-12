@@ -1,0 +1,580 @@
+{
+  "snapshot_id": "mta-weather-gtfs-2026-01_02",
+  "base_manifest_sha256": "2a70873921ebaa5c4b6c72073a714090ec6b6403df0f2431656c5837fc03ff5a",
+  "start_local": "2026-01-01",
+  "end_local_exclusive": "2026-03-01",
+  "journal": "Subway Data NYC / https://subwaydata.nyc/data-schema",
+  "url_template": "https://subwaydata.nyc/data/subwaydatanyc_YYYY-MM-DD_csv.tar.xz",
+  "schedule_url": "https://storage.googleapis.com/mobilitydata-datasets-prod/mdb-516/mdb-516-202512050000/mdb-516-202512050000.zip",
+  "complexes_url": "https://data.ny.gov/resource/5f5g-n3cz.csv?$limit=5000",
+  "files": [
+    {
+      "path": "schedule.zip",
+      "bytes": 5561902,
+      "sha256": "25849da08cf08a8b4e2d3877be7b5364e60f417e15a66e75858636d3478def71",
+      "rows": {
+        "calendar": 3,
+        "calendar_dates": 8,
+        "trips": 20304,
+        "stop_times": 562597
+      }
+    },
+    {
+      "path": "stations.csv",
+      "bytes": 64538,
+      "sha256": "9d8398b8a805400d6b0530b0d418851119dca16b399ad250893a5d7a990f4a9e",
+      "rows": {
+        "complexes": 445
+      }
+    },
+    {
+      "path": "2025-12-31.tar.xz",
+      "bytes": 1462636,
+      "sha256": "219518c0cd602c441bf894f050b3b05f319803ca01c7452d18a24750fd0d86c0",
+      "rows": {
+        "rt_trips": 8537,
+        "rt_stop_times": 239416
+      }
+    },
+    {
+      "path": "2026-01-01.tar.xz",
+      "bytes": 987476,
+      "sha256": "96e5a0763102048628cf25141359d362c0972b55a1eccc11b90c9dcc1ae37202",
+      "rows": {
+        "rt_trips": 5662,
+        "rt_stop_times": 157844
+      }
+    },
+    {
+      "path": "2026-01-02.tar.xz",
+      "bytes": 1453248,
+      "sha256": "6aba03c2e784eb60d59f7f4b638ec395263080aef8bb1d535f422401ce1d2caf",
+      "rows": {
+        "rt_trips": 8372,
+        "rt_stop_times": 234917
+      }
+    },
+    {
+      "path": "2026-01-03.tar.xz",
+      "bytes": 1001372,
+      "sha256": "be23eecdf7df3b82a7e699efc116936a6a2c8d30a35030d3a5550f094d7a2809",
+      "rows": {
+        "rt_trips": 5983,
+        "rt_stop_times": 159925
+      }
+    },
+    {
+      "path": "2026-01-04.tar.xz",
+      "bytes": 943956,
+      "sha256": "fbeeb0e0639d81b2ee646219a9240b7d40f5d98a736e9661b86d3f2aa4dbb77b",
+      "rows": {
+        "rt_trips": 5563,
+        "rt_stop_times": 149284
+      }
+    },
+    {
+      "path": "2026-01-05.tar.xz",
+      "bytes": 1436728,
+      "sha256": "5a95b48a54fae83391673e4a89891292b1807461fb18b5e112c1466a6a368a5f",
+      "rows": {
+        "rt_trips": 8493,
+        "rt_stop_times": 233173
+      }
+    },
+    {
+      "path": "2026-01-06.tar.xz",
+      "bytes": 1507640,
+      "sha256": "0c6d4accc24a3253225b7b0b081fbf2245d67d5e95d3f448d6aba72ca1b33b7f",
+      "rows": {
+        "rt_trips": 8671,
+        "rt_stop_times": 234537
+      }
+    },
+    {
+      "path": "2026-01-07.tar.xz",
+      "bytes": 1481904,
+      "sha256": "dc21cd1601c39861f4dbda9cb4beda502ac34d1eb8a43a45df0fe66d0e31744e",
+      "rows": {
+        "rt_trips": 8604,
+        "rt_stop_times": 234356
+      }
+    },
+    {
+      "path": "2026-01-08.tar.xz",
+      "bytes": 1456800,
+      "sha256": "f8fdbe094c76293fd31fca66427f18771d24287d74ef882bec3c132c2a4d3aea",
+      "rows": {
+        "rt_trips": 8590,
+        "rt_stop_times": 232659
+      }
+    },
+    {
+      "path": "2026-01-09.tar.xz",
+      "bytes": 1487268,
+      "sha256": "68c739d044a0d5dc81a4722f76cc74241888a318d38e937cc81088677d186063",
+      "rows": {
+        "rt_trips": 8620,
+        "rt_stop_times": 237032
+      }
+    },
+    {
+      "path": "2026-01-10.tar.xz",
+      "bytes": 965724,
+      "sha256": "ae4b8ade87477ddd250c743a24285b9b043338a4a4623f71a00d212defc9ac96",
+      "rows": {
+        "rt_trips": 6071,
+        "rt_stop_times": 150744
+      }
+    },
+    {
+      "path": "2026-01-11.tar.xz",
+      "bytes": 892788,
+      "sha256": "3b37bd48a238ee8579e5596789bf158541d70f095ae7e2ae0e66cafa8b266e83",
+      "rows": {
+        "rt_trips": 5666,
+        "rt_stop_times": 142966
+      }
+    },
+    {
+      "path": "2026-01-12.tar.xz",
+      "bytes": 1482552,
+      "sha256": "60eea297508cd45cc7a426eef159faada19299cab03ef35b5f8a41351284f861",
+      "rows": {
+        "rt_trips": 8610,
+        "rt_stop_times": 234417
+      }
+    },
+    {
+      "path": "2026-01-13.tar.xz",
+      "bytes": 1462000,
+      "sha256": "82bae610bca2f846753942e21db6e4505366969b39c54a1d061431a75f161f07",
+      "rows": {
+        "rt_trips": 8546,
+        "rt_stop_times": 230981
+      }
+    },
+    {
+      "path": "2026-01-14.tar.xz",
+      "bytes": 1465080,
+      "sha256": "c023694fc91aeb3f90fd107989dfae94e99412eb3ce1c99fd8bb95e867a54cb8",
+      "rows": {
+        "rt_trips": 8510,
+        "rt_stop_times": 231943
+      }
+    },
+    {
+      "path": "2026-01-15.tar.xz",
+      "bytes": 1484788,
+      "sha256": "ca38b7a8cfd79063e3bdeb187fced62b8b777110925d538c1055bfce81228b07",
+      "rows": {
+        "rt_trips": 8633,
+        "rt_stop_times": 236732
+      }
+    },
+    {
+      "path": "2026-01-16.tar.xz",
+      "bytes": 1428924,
+      "sha256": "bc41030255d257d5aad04beb23b0abe0c8f19ec91dd83038c489111ef372da8c",
+      "rows": {
+        "rt_trips": 8456,
+        "rt_stop_times": 232204
+      }
+    },
+    {
+      "path": "2026-01-17.tar.xz",
+      "bytes": 916940,
+      "sha256": "18c1902c71719be3c794ac8854d0119d59ffa945c7d95f339c56d7f7106f8bc9",
+      "rows": {
+        "rt_trips": 6347,
+        "rt_stop_times": 146229
+      }
+    },
+    {
+      "path": "2026-01-18.tar.xz",
+      "bytes": 857740,
+      "sha256": "e7df8e6061cad54443162af5a4b375b1f077c9bc20255f7c8b11ddd8c2edee5e",
+      "rows": {
+        "rt_trips": 5902,
+        "rt_stop_times": 137382
+      }
+    },
+    {
+      "path": "2026-01-19.tar.xz",
+      "bytes": 929228,
+      "sha256": "29f5f8a84c94025193d2e900dd1bfe88d56a15ac5ddc53b6b3748619ad01cc4d",
+      "rows": {
+        "rt_trips": 6175,
+        "rt_stop_times": 147122
+      }
+    },
+    {
+      "path": "2026-01-20.tar.xz",
+      "bytes": 1411000,
+      "sha256": "fbd55c02eaa3cb40a5915ef214db6edb9bd92f46bb931268f8d5ed168f0426eb",
+      "rows": {
+        "rt_trips": 8552,
+        "rt_stop_times": 235969
+      }
+    },
+    {
+      "path": "2026-01-21.tar.xz",
+      "bytes": 1457804,
+      "sha256": "99c022d71186ee937f2a20af1a7decb83644e90fd68680837c68fe950ae99723",
+      "rows": {
+        "rt_trips": 8752,
+        "rt_stop_times": 237823
+      }
+    },
+    {
+      "path": "2026-01-22.tar.xz",
+      "bytes": 1451920,
+      "sha256": "d23e3f56ab71cd877e675d794b38a0916fea725bda8f7e7c411c535c9b26e94b",
+      "rows": {
+        "rt_trips": 8703,
+        "rt_stop_times": 238287
+      }
+    },
+    {
+      "path": "2026-01-23.tar.xz",
+      "bytes": 1437020,
+      "sha256": "6536b2cddc03f1987bfc0bcd029f11b5bed38ae6ec82b991f1108a02038412e7",
+      "rows": {
+        "rt_trips": 8476,
+        "rt_stop_times": 237542
+      }
+    },
+    {
+      "path": "2026-01-24.tar.xz",
+      "bytes": 1083276,
+      "sha256": "92d298f08c5ec4cb463bfb38293402fd9e08377bd1ad48d8aeb2ecac7a15e1b5",
+      "rows": {
+        "rt_trips": 5831,
+        "rt_stop_times": 177671
+      }
+    },
+    {
+      "path": "2026-01-25.tar.xz",
+      "bytes": 905408,
+      "sha256": "50c533cf13f779b978798a8b7d82da5357c7206a16f7b67a46882e0e74f021b2",
+      "rows": {
+        "rt_trips": 4631,
+        "rt_stop_times": 141946
+      }
+    },
+    {
+      "path": "2026-01-26.tar.xz",
+      "bytes": 1246212,
+      "sha256": "79ca743b07c551b9f10d3cb6051a64396c9bae2dec290280fb3364bba1662325",
+      "rows": {
+        "rt_trips": 7092,
+        "rt_stop_times": 199621
+      }
+    },
+    {
+      "path": "2026-01-27.tar.xz",
+      "bytes": 1384692,
+      "sha256": "4a57b2042db2e49c316b42996c6f91c886e5b667063aad5571fde670d18c74ee",
+      "rows": {
+        "rt_trips": 8064,
+        "rt_stop_times": 223014
+      }
+    },
+    {
+      "path": "2026-01-28.tar.xz",
+      "bytes": 1482604,
+      "sha256": "881f9f7e6aaa5bf9f49ef2ab0c79e8186bdac049a6425f40e6b87db37c8a165d",
+      "rows": {
+        "rt_trips": 8469,
+        "rt_stop_times": 232288
+      }
+    },
+    {
+      "path": "2026-01-29.tar.xz",
+      "bytes": 1438560,
+      "sha256": "8844a529820a4d91d7bbdee6afe50d97fd58d9d3a5bac131936d08669572da31",
+      "rows": {
+        "rt_trips": 8530,
+        "rt_stop_times": 232625
+      }
+    },
+    {
+      "path": "2026-01-30.tar.xz",
+      "bytes": 1455960,
+      "sha256": "44b2838a662175d103383e4cd50fa5f0ea20669f04d34208505d7b45e5e510b8",
+      "rows": {
+        "rt_trips": 8530,
+        "rt_stop_times": 233692
+      }
+    },
+    {
+      "path": "2026-01-31.tar.xz",
+      "bytes": 1005776,
+      "sha256": "323fbe6204673501445ccd95a25341036c43ad7a2e135f685941bbc59fdf19f9",
+      "rows": {
+        "rt_trips": 6319,
+        "rt_stop_times": 159876
+      }
+    },
+    {
+      "path": "2026-02-01.tar.xz",
+      "bytes": 966540,
+      "sha256": "d09d08a50ed1f7e96dd0e50824fb3cfa2b9aa409bfceff765fd30a3f8e27dd47",
+      "rows": {
+        "rt_trips": 5977,
+        "rt_stop_times": 153115
+      }
+    },
+    {
+      "path": "2026-02-02.tar.xz",
+      "bytes": 1418668,
+      "sha256": "5b657d73f34f20cd579dddc94c290eeb8a152c60612893ff3ae5b75071a7045f",
+      "rows": {
+        "rt_trips": 8708,
+        "rt_stop_times": 235677
+      }
+    },
+    {
+      "path": "2026-02-03.tar.xz",
+      "bytes": 1443196,
+      "sha256": "4a65131ee1421fb3c96b04422d87d80e9b84facf62ffbd2a06b6eceab2de526c",
+      "rows": {
+        "rt_trips": 8529,
+        "rt_stop_times": 227880
+      }
+    },
+    {
+      "path": "2026-02-04.tar.xz",
+      "bytes": 1459528,
+      "sha256": "9490818d0a445885417eece356f352d9cb1f5fea98583a09234f089c65918a15",
+      "rows": {
+        "rt_trips": 8565,
+        "rt_stop_times": 230950
+      }
+    },
+    {
+      "path": "2026-02-05.tar.xz",
+      "bytes": 1449248,
+      "sha256": "6f0653c330d7f01e0923770c527bb40727f679e4eebbfaaa45e6254ff4e6607a",
+      "rows": {
+        "rt_trips": 8558,
+        "rt_stop_times": 232658
+      }
+    },
+    {
+      "path": "2026-02-06.tar.xz",
+      "bytes": 1484136,
+      "sha256": "60532853f21ddafdff98b20bbf6fd3c25518324a641d1371d806e7c1e0f488c7",
+      "rows": {
+        "rt_trips": 8517,
+        "rt_stop_times": 234020
+      }
+    },
+    {
+      "path": "2026-02-07.tar.xz",
+      "bytes": 1011464,
+      "sha256": "6f02298efd02438477d45ac317f5ce04eb8e22065703d07f7bd1bd9ba359e79d",
+      "rows": {
+        "rt_trips": 6467,
+        "rt_stop_times": 159123
+      }
+    },
+    {
+      "path": "2026-02-08.tar.xz",
+      "bytes": 931652,
+      "sha256": "ed2b2d1ccc64def40eff1f303217c2573b56a2238fc5781f1bbcb675bcd601db",
+      "rows": {
+        "rt_trips": 5989,
+        "rt_stop_times": 146663
+      }
+    },
+    {
+      "path": "2026-02-09.tar.xz",
+      "bytes": 1479384,
+      "sha256": "1258e8290e8065ec19ff29d547e8d20675e914e3b29050acbe41aaf25b8dd0a3",
+      "rows": {
+        "rt_trips": 8314,
+        "rt_stop_times": 230140
+      }
+    },
+    {
+      "path": "2026-02-10.tar.xz",
+      "bytes": 1451820,
+      "sha256": "cd07d6fc724bdfd2e8819a42654841573c40ddc4c128fe4baac97bdea49f437d",
+      "rows": {
+        "rt_trips": 8524,
+        "rt_stop_times": 235088
+      }
+    },
+    {
+      "path": "2026-02-11.tar.xz",
+      "bytes": 1457524,
+      "sha256": "3e42afafedcf01336072082960704838860e75d518543264af8b7a7403e97af7",
+      "rows": {
+        "rt_trips": 8435,
+        "rt_stop_times": 231685
+      }
+    },
+    {
+      "path": "2026-02-12.tar.xz",
+      "bytes": 1442036,
+      "sha256": "eb2c31a59133cbeb2de8082910fe213045c4bc4679d2987e1f0d07da54b71bc4",
+      "rows": {
+        "rt_trips": 8371,
+        "rt_stop_times": 227017
+      }
+    },
+    {
+      "path": "2026-02-13.tar.xz",
+      "bytes": 1431604,
+      "sha256": "8e1168cce6e91439f419e09482e2b29e551c6572d0ddee174af65dc336dd41e9",
+      "rows": {
+        "rt_trips": 8385,
+        "rt_stop_times": 230672
+      }
+    },
+    {
+      "path": "2026-02-14.tar.xz",
+      "bytes": 1057852,
+      "sha256": "20b1850720a2df3cc4f032852943bdf69a0ef2dba4157d30cc5717dde5035ce8",
+      "rows": {
+        "rt_trips": 6703,
+        "rt_stop_times": 165741
+      }
+    },
+    {
+      "path": "2026-02-15.tar.xz",
+      "bytes": 978332,
+      "sha256": "2ff4b346d8822346f803648f33fd5749552004939511ed8b8d586a4485aba6e5",
+      "rows": {
+        "rt_trips": 6283,
+        "rt_stop_times": 153746
+      }
+    },
+    {
+      "path": "2026-02-16.tar.xz",
+      "bytes": 1045752,
+      "sha256": "6c95dbb5c4f81d046178f97eaccc2c7c025abdb0651bcd4e4d691de3db9757b9",
+      "rows": {
+        "rt_trips": 6435,
+        "rt_stop_times": 166496
+      }
+    },
+    {
+      "path": "2026-02-17.tar.xz",
+      "bytes": 1456444,
+      "sha256": "973ab6138204c4c19f7f0a57c9a596f85fdb79388b0c61d33ff31b4cb91db5e8",
+      "rows": {
+        "rt_trips": 8687,
+        "rt_stop_times": 236743
+      }
+    },
+    {
+      "path": "2026-02-18.tar.xz",
+      "bytes": 1403776,
+      "sha256": "35d031ac9ff117d6d1cb2f9c96ff87ab060a91b92e64d7b3a07a623a4de0627f",
+      "rows": {
+        "rt_trips": 8515,
+        "rt_stop_times": 231095
+      }
+    },
+    {
+      "path": "2026-02-19.tar.xz",
+      "bytes": 1430748,
+      "sha256": "35b938770d94278ae756b9019ffc9896aa37a9e0bee20e7e645dddb8b2fe3970",
+      "rows": {
+        "rt_trips": 8437,
+        "rt_stop_times": 230539
+      }
+    },
+    {
+      "path": "2026-02-20.tar.xz",
+      "bytes": 1426920,
+      "sha256": "772c1da98620c85416b82bcaff19dffa68e2cfe210b28a5e05a3c375a6a2164e",
+      "rows": {
+        "rt_trips": 8553,
+        "rt_stop_times": 233043
+      }
+    },
+    {
+      "path": "2026-02-21.tar.xz",
+      "bytes": 952004,
+      "sha256": "1aeda83f69bee0e3e8130a1fb25b317ec9ce61ad9a695d3e8a9c758cce79109d",
+      "rows": {
+        "rt_trips": 6326,
+        "rt_stop_times": 151357
+      }
+    },
+    {
+      "path": "2026-02-22.tar.xz",
+      "bytes": 917112,
+      "sha256": "0b3821626b3bcd71b5669590f5f1b1ac3bca091e663fed386aaa7a9f6d4af028",
+      "rows": {
+        "rt_trips": 5513,
+        "rt_stop_times": 146911
+      }
+    },
+    {
+      "path": "2026-02-23.tar.xz",
+      "bytes": 932956,
+      "sha256": "52d96722fe62bb7e45707cce30e8137c7bd2631936a95cf052c2fdda302800ed",
+      "rows": {
+        "rt_trips": 5310,
+        "rt_stop_times": 149098
+      }
+    },
+    {
+      "path": "2026-02-24.tar.xz",
+      "bytes": 1241836,
+      "sha256": "6a0b38167765ecf242499eeb9ff2fb466fe76d229c696ab62f568b63986432c7",
+      "rows": {
+        "rt_trips": 6989,
+        "rt_stop_times": 195362
+      }
+    },
+    {
+      "path": "2026-02-25.tar.xz",
+      "bytes": 1359160,
+      "sha256": "fb997651683b55505cf1dc158b9e006db6ab248f2d58bc3ac6faf58adab3d9a2",
+      "rows": {
+        "rt_trips": 7906,
+        "rt_stop_times": 220380
+      }
+    },
+    {
+      "path": "2026-02-26.tar.xz",
+      "bytes": 1403072,
+      "sha256": "dee359ca03ab77b0d10938b9ac3ea2f29c1daf24f78d68cfe66db0b5b7c1cdaf",
+      "rows": {
+        "rt_trips": 8394,
+        "rt_stop_times": 236594
+      }
+    },
+    {
+      "path": "2026-02-27.tar.xz",
+      "bytes": 1428152,
+      "sha256": "017b36cb732a8e170b16a400808f0625db911d11f954acb62010bbc9756cedf2",
+      "rows": {
+        "rt_trips": 8412,
+        "rt_stop_times": 233992
+      }
+    },
+    {
+      "path": "2026-02-28.tar.xz",
+      "bytes": 994584,
+      "sha256": "6744d22ba9a68870a9222e2af4cfb9556d82f606d55e7636ba55f5234dc9e1c2",
+      "rows": {
+        "rt_trips": 6034,
+        "rt_stop_times": 160590
+      }
+    },
+    {
+      "path": "2026-03-01.tar.xz",
+      "bytes": 941728,
+      "sha256": "b444edcf77de7a631cb85bf7d5fe3afc48feeb9ccb715a7a84fc7a1d3401f675",
+      "rows": {
+        "rt_trips": 5654,
+        "rt_stop_times": 151430
+      }
+    }
+  ]
+}

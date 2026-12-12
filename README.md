@@ -1,8 +1,8 @@
-# Tugas Besar Big Data · Penumpang Subway New York dan Cuaca ERA5
+# Tugas Besar Big Data · Penumpang, keterlambatan kereta dan cuaca di New York
 
 **Kelompok Smile · TK47G06 · Semester Ganjil 2026/2027**
 
-Apakah jumlah penumpang subway berbeda saat hujan dan saat kering pada jam yang sama? Kami menggabungkan catatan penumpang MTA dengan cuaca ERA5 untuk menjawabnya. Data yang sama juga dipakai untuk menguji pertanyaan teknis kedua. Jika proses penggabungan dipindah dari Python ke PostgreSQL, apakah hasil, waktu, memori, dan ruang penyimpanannya berubah?
+Apakah jumlah penumpang subway berbeda saat kereta terlambat? Apakah polanya sama saat hujan dan kering? Kami memasangkan volume penumpang **MTA**, estimasi kedatangan dari arsip **GTFS-RT** dan cuaca **ERA5** di New York pada Januari–Februari 2026. ETL melakukan transformasi di Python dan ELT di PostgreSQL. Keduanya memakai arsip identik.
 
 [**Buka dashboard Superset**](https://superset.ismilelab-telu.com/superset/dashboard/mta-nyc-ridership/) · [**Jalankan eksperimen**](tubes/README.md) · [**Baca benchmark**](tubes/benchmark/README.md) · [**Unduh ekspor Superset**](tubes/superset/mta-nyc-superset.zip)
 
@@ -13,13 +13,30 @@ Dashboard daring memerlukan akun yang diizinkan melalui Cloudflare Access. [Tang
 | Yang diperiksa | Hasil pada snapshot 1 Januari–28 Februari 2026 |
 | --- | --- |
 | Cakupan | 59 hari, 1.416 jam lokal, 428 kompleks stasiun di lima wilayah New York |
-| Tabel fakta | 3.517.710 baris × 19 kolom pada masing-masing jalur |
+| Fakta detail tarif | 3.517.710 baris × 19 kolom pada masing-masing jalur |
 | Integritas | 1 primary key gabungan, 3 foreign key dan 0 baris tanpa pasangan dimensi |
 | Kesetaraan ETL dan ELT | 3.517.710 baris cocok, 0 baris berbeda saat seluruh kolom dibandingkan |
 | Volume | 198.535.658 penumpang dan 10.560.069 transfer |
-| Eksperimen | 4 skala × 3 pengulangan × 2 jalur, total 24 eksekusi |
+| Fakta stasiun per jam | 597.660 baris × 15 kolom, 1 PK, 2 FK, 0 perbedaan ETL dan ELT |
+| Cakupan jadwal | 564.788 stasiun × jam memiliki estimasi keterlambatan, mencakup 426 kompleks |
+| Benchmark dasar penumpang dan cuaca | 4 skala × 3 pengulangan × 2 jalur, total 24 eksekusi |
 
-**Cara membaca angka.** Satu baris mewakili kombinasi jam, kompleks stasiun, metode pembayaran dan kelas tarif. Satu baris bisa memuat banyak perjalanan. Gunakan `SUM(ridership)` untuk volume penumpang dan `COUNT(*)` untuk jumlah observasi. Transfer sudah termasuk dalam volume tersebut. Data ini tidak mengidentifikasi orang unik.
+**Cara membaca angka.** Pada tabel detail tarif, satu baris mewakili kombinasi jam, kompleks stasiun, metode pembayaran dan kelas tarif. Satu baris bisa memuat banyak perjalanan. Gunakan `SUM(ridership)` untuk volume penumpang dan `COUNT(*)` untuk jumlah observasi. Transfer sudah termasuk dalam volume tersebut. Data ini tidak mengidentifikasi orang unik.
+
+## Kereta terlambat dan jumlah penumpang
+
+![GTFS-RT dan ERA5 di Superset](tubes/superset/evidence/dashboard-service.png)
+
+Dari 8.592.746 kedatangan yang berhasil dipasangkan ke jadwal dan data penumpang, **1.062.377 atau 12,36%** diperkirakan terlambat lebih dari lima menit. Untuk membandingkan volume, kami mencari jam ketika setidaknya satu kereta terlambat dan jam acuan di **kompleks, jam lokal, jenis hari dan kondisi cuaca yang sama**. Sebanyak 248.158 stasiun × jam memiliki pembanding.
+
+| Kondisi | Stasiun × jam dengan pembanding | Penumpang saat ada keterlambatan | Rata-rata acuan | Selisih |
+| --- | ---: | ---: | ---: | ---: |
+| Kering, Senin–Jumat | 198.192 | 429,64 | 403,15 | +6,57% |
+| Hujan, Senin–Jumat | 1.952 | 397,46 | 416,57 | −4,59% |
+| Kering, akhir pekan | 45.552 | 248,02 | 244,24 | +1,55% |
+| Hujan, akhir pekan | 2.462 | 259,82 | 322,49 | −19,43% |
+
+Rata-rata dalam tabel dihitung per kompleks per jam. Kelompok hujan memiliki sampel lebih sedikit. Frekuensi kereta, gangguan dan kepadatan juga bisa berkaitan dengan keterlambatan. Angka ini menggambarkan hubungan dalam sampel. [Baca cara memilih acuan dan batas interpretasi](tubes/superset/README.md#analisis-keterlambatan).
 
 ## Temuan dari dashboard
 
@@ -46,12 +63,21 @@ flowchart TD
     R --> T["SQL · staging, tipe data dan join"] --> L["PostgreSQL · tubes_elt_mart"]
     E --> V["Verifikasi PK, FK dan seluruh nilai"]
     L --> V
-    L --> D["Dua materialized view"] --> B["Apache Superset"]
+    G["Jurnal GTFS-RT, jadwal MTA, dan peta kompleks"] --> P
+    G --> R
+    E --> H["Fakta stasiun per jam ETL"]
+    L --> I["Fakta stasiun per jam ELT"]
+    H --> V
+    I --> V
+    L --> D["Tiga materialized view"] --> B["Apache Superset"]
+    I --> D
 ```
 
 Kedua jalur memproses **batch** yang sama. Urutan transformasi dan pemuatan membedakan keduanya. Data mentah ELT masuk langsung ke PostgreSQL. ETL menyiapkan hasil join terlebih dahulu di Python. [Panduan teknis](tubes/README.md) menjelaskan penyelarasan jam, struktur tabel, dan pemeriksaan hasil.
 
-### Perbandingan pada skala penuh
+### Benchmark dasar pada skala penuh
+
+Pengukuran berikut mencakup pembentukan fakta detail penumpang dan ERA5. Pembuatan fakta stasiun per jam dari arsip GTFS-RT berada di luar 24 eksekusi ini.
 
 | Rata-rata tiga pengulangan | ETL | ELT |
 | --- | ---: | ---: |
@@ -68,11 +94,11 @@ Pada pengujian ini ETL selesai lebih cepat, sedangkan ELT memakai lebih sedikit 
 
 ### Saya ingin memeriksa proyek tanpa mengunduh jutaan baris
 
-1. Buka [manifest snapshot](tubes/mta-weather-2026-01_02.manifest.json) untuk melihat sumber, periode, jumlah baris dan checksum berkas.
+1. Buka [manifest MTA dan ERA5](tubes/mta-weather-2026-01_02.manifest.json) dan [manifest GTFS-RT](tubes/gtfs-history-2026-01_02.manifest.json) untuk melihat sumber, periode, jumlah baris dan checksum berkas.
 2. Bandingkan [join di Python](src/tubes_notebook.py) dengan [join di SQL](tubes/sql/elt_staging.sql). Lihat [skema fakta](tubes/sql/detail_schema.sql) dan [pembanding kedua hasil](tubes/sql/elt_parity.sql).
 3. Ikuti [contoh filter Superset](tubes/superset/README.md#hasil-uji) dan cocokkan angka dengan SQL pembanding.
 
-Untuk uji kecil dengan Docker, jalankan dari akar repositori di terminal Bash. Perintah ini membuat PostgreSQL sementara, menguji tiga observasi sintetis, kemudian menghapus container secara otomatis.
+Untuk uji kecil dengan Docker, jalankan dari akar repositori di terminal Bash. Perintah ini membuat PostgreSQL sementara, menguji observasi sintetis termasuk libur, tengah malam dan waktu kedatangan kosong, kemudian menghapus container secara otomatis.
 
 ```bash
 git clone https://github.com/fxrdhan/mta-subway-bigdata.git
@@ -80,7 +106,7 @@ cd mta-subway-bigdata
 docker run --rm --network none -v "$PWD:/repo:ro" -w /repo postgres:16.14 bash ci/test-mart.sh
 ```
 
-Keluaran yang dicari adalah `MTA and ERA5 mart checks passed`. Uji kecil memeriksa SQL ELT, agregat cuaca dan izin baca dashboard. Pengukuran kinerja menggunakan snapshot lengkap.
+Keluaran yang dicari adalah `GTFS-RT dashboard pairing checks passed`. Uji kecil memeriksa SQL ELT, agregat cuaca dan izin baca dashboard. Pengukuran kinerja menggunakan snapshot lengkap.
 
 ### Saya ingin mengulang eksperimen penuh
 
@@ -90,7 +116,7 @@ Keluaran yang dicari adalah `MTA and ERA5 mart checks passed`. Uji kecil memerik
 | 2 | [Eksekusi bagian Tubes dari dua notebook](tubes/README.md#menjalankan-notebook-snapshot) | Parquet hasil ETL dan mart ELT di PostgreSQL |
 | 3 | [Muat dan verifikasi kedua fakta](tubes/README.md#tabel-fakta-detail-postgresql) | PK, FK, jumlah baris dan selisih nilai |
 | 4 | [Ulangi benchmark](tubes/benchmark/README.md#cara-mengulang-eksperimen) | CSV dan grafik dari eksekusi baru |
-| 5 | [Jalankan Superset](tubes/superset/README.md#menjalankan-dashboard-lokal) | 11 chart, 3 filter dan 3 tab |
+| 5 | [Jalankan Superset](tubes/superset/README.md#menjalankan-dashboard-lokal) | 17 chart, 3 filter dan 4 tab |
 
 **Data mentah lengkap disimpan terpisah dari Git.** Untuk mereproduksi angka di atas, gunakan arsip snapshot yang sesuai dengan manifest. Pengambilan ulang dari API dapat menghasilkan revisi data. Dua berkas contoh di `data/sample/` digunakan untuk eksplorasi awal.
 
@@ -114,4 +140,4 @@ Tugas mingguan mencatat perkembangan proyek sebelum eksperimen akhir. Setiap pan
 | Muhammad Abil Khoiri | 101032330094 |
 | Firdaus Arif Ramadhani | 101032300131 |
 
-Data penumpang berasal dari [MTA Subway Hourly Ridership di NY Open Data](https://data.ny.gov/d/5wq4-mkjj). Cuaca menggunakan reanalisis [Copernicus ERA5](https://confluence.ecmwf.int/spaces/CKB/pages/76414402/ERA5+data+documentation) melalui [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api). Lihat [atribusi dan batas penggunaan data](tubes/README.md#sumber-dan-atribusi).
+Jurnal perjalanan historis bersumber dari [Subway Data NYC](https://subwaydata.nyc/) berdasarkan feed GTFS-RT MTA. Data penumpang berasal dari [MTA Subway Hourly Ridership di NY Open Data](https://data.ny.gov/d/5wq4-mkjj). Cuaca menggunakan reanalisis [Copernicus ERA5](https://confluence.ecmwf.int/spaces/CKB/pages/76414402/ERA5+data+documentation) melalui [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api). Lihat [atribusi dan batas penggunaan data](tubes/README.md#sumber-dan-atribusi).

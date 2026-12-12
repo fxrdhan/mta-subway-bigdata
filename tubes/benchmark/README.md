@@ -1,5 +1,7 @@
 # Benchmark · Berapa biaya mengolah data MTA dan ERA5?
 
+Pengukuran ini mencakup dua sumber dasar, penumpang dan ERA5. [Integrasi GTFS-RT](../README.md#dari-arsip-gtfs-rt-ke-fakta-per-jam) diuji terpisah untuk kesetaraan data.
+
 [Panduan Tubes](../README.md) · [Hasil tiap eksekusi](runs.csv) · [Statistik tiap metrik](summary.csv) · [Skrip eksperimen](../../src/tubes_benchmark.py)
 
 **Hasil kedua jalur sama pada 12 pasangan uji.** Pada skala penuh, kedua tabel memuat 3.517.710 baris. Setiap pasangan diperiksa berdasarkan kunci primer dan seluruh 19 kolom.

@@ -11,6 +11,7 @@ SLUG = "mta-nyc-ridership"
 TITLE = "Penumpang MTA New York · Januari–Februari 2026"
 SCHEMA = "tubes_elt_mart"
 TABLE = "dashboard_ridership_daily"
+SERVICE_TABLE = "dashboard_ridership_service"
 WEATHER_TABLE = "dashboard_ridership_weather_hourly"
 DATABASE = "MTA Tubes · PostgreSQL"
 MART_HOST = os.environ.get("TUBES_MART_HOST", "mart")
@@ -211,6 +212,64 @@ def weather_charts(source):
     return save_charts(source, definitions)
 
 
+def service_dataset(database):
+    columns = [
+        ("service_day", "Tanggal New York", "TIMESTAMP"),
+        ("local_hour", "Jam", "SMALLINT"),
+        ("day_type", "Jenis hari", "TEXT"),
+        ("weather_condition", "Cuaca", "TEXT"),
+        ("borough", "Borough", "TEXT"),
+        ("payment_method", "Metode bayar", "TEXT"),
+        ("rides", "Penumpang", "BIGINT"),
+        ("ref_rides", "Penumpang acuan", "NUMERIC"),
+        ("samples", "Stasiun × jam", "BIGINT"),
+    ]
+    # The view emits both payment methods even if one has zero passengers.
+    count = "(SUM(samples)::numeric / NULLIF(COUNT(DISTINCT payment_method), 0))"
+    metrics = [
+        ("paired_hours", "Stasiun × jam", count, ",.0f"),
+        ("delayed_rides", "Ada keterlambatan", f"SUM(rides) / NULLIF({count}, 0)", ",.1f"),
+        ("reference_rides", "Acuan", f"SUM(ref_rides) / NULLIF({count}, 0)", ",.1f"),
+        ("service_delta", "Selisih", "SUM(rides) / NULLIF(SUM(ref_rides), 0) - 1", "+.1%"),
+    ]
+    return dataset(
+        database, SERVICE_TABLE, "Jurnal GTFS-RT Subway Data NYC, jadwal MTA dan ERA5. "
+        "Rata-rata acuan per stasiun, jam, jenis hari dan cuaca selama Januari–Februari 2026.",
+        columns, tuple(c[0] for c in columns[:6]), metrics,
+    )
+
+
+def service_charts(source):
+    metrics = ["delayed_rides", "reference_rides"]
+    definitions = [
+        ("service_pairs", "Stasiun × jam dengan pembanding", "big_number_total",
+         {"metric": "paired_hours", "y_axis_format": ",d"}),
+        ("service_actual", "Rata-rata saat ada keterlambatan", "big_number_total",
+         {"metric": "delayed_rides", "y_axis_format": ",.1f"}),
+        ("service_reference", "Rata-rata pada jam acuan", "big_number_total",
+         {"metric": "reference_rides", "y_axis_format": ",.1f"}),
+    ]
+    for key, condition in (("service_rain", "Hujan"), ("service_dry", "Kering")):
+        definitions.append((key, f"{condition} · Penumpang per stasiun per jam", "echarts_timeseries_bar", {
+            "x_axis": "local_hour", "metrics": metrics, "groupby": [], "row_limit": 48,
+            "x_axis_sort": "local_hour", "x_axis_sort_asc": True, "order_desc": False,
+            "x_axis_number_format": "02d", "y_axis_format": ",.0f", "show_legend": True,
+            "color_scheme": "supersetColors", "rich_tooltip": True, "orientation": "vertical",
+            "adhoc_filters": [{"clause": "WHERE", "expressionType": "SIMPLE", "operator": "==",
+                               "subject": "weather_condition", "comparator": condition}],
+        }))
+    definitions.append(("service_groups", "Perbandingan menurut cuaca dan jenis hari", "table", {
+        "query_mode": "aggregate", "groupby": ["weather_condition", "day_type"],
+        "metrics": ["paired_hours", *metrics, "service_delta"], "row_limit": 10,
+        "timeseries_limit_metric": "paired_hours", "order_desc": True, "show_cell_bars": False,
+        "column_config": {"service_delta": {"d3NumberFormat": "+.1%"}},
+    }))
+    return save_charts(source, definitions, {
+        "service_actual": "Penumpang saat ada keterlambatan",
+        "service_reference": "Penumpang pada jam acuan",
+    })
+
+
 def save_charts(source, definitions, previous_titles=None):
     previous_titles = previous_titles or {}
     result = {}
@@ -284,6 +343,17 @@ def position(chart):
     )
     row("weather-charts", weather, [("weather_weekday", 6), ("weather_weekend", 6)], 48)
     row("weather-samples", weather, [("weather_samples", 12)], 54)
+    service = add("TAB-service", "TAB", tabs, text="Keterlambatan · GTFS-RT")
+    context = add("ROW-context-service", "ROW", service, background="BACKGROUND_TRANSPARENT")
+    add("MARKDOWN-context-service", "MARKDOWN", context, width=12, height=15, code=(
+        "**Satu sampel berarti satu stasiun dalam satu jam dengan minimal satu kedatangan lebih dari "
+        "5 menit di atas jadwal.** Acuan memakai jam tanpa keterlambatan sebesar itu di stasiun, jam lokal, "
+        "jenis hari dan cuaca yang sama selama Januari–Februari. Filter periode memilih sampel, acuan tetap. "
+        "Waktu tiba merupakan estimasi GTFS-RT dari Subway Data NYC. Selisih bersifat deskriptif."
+    ))
+    row("service-kpis", service, [("service_pairs", 4), ("service_actual", 4), ("service_reference", 4)], 20)
+    row("service-groups", service, [("service_groups", 12)], 32)
+    row("service-weather", service, [("service_rain", 6), ("service_dry", 6)], 47)
     return layout
 
 
@@ -297,7 +367,7 @@ def filters(sources, chart):
         "id": f"NATIVE_FILTER-{identifier}", "name": label, "filterType": kind, "type": "NATIVE_FILTER",
         "targets": [{"datasetId": source.id, "column": {"name": column}} for source in sources] if column else [{}],
         "scope": {"rootPath": ["ROOT_ID"], "excluded": []},
-        "chartsInScope": [item.id for item in chart.values()], "tabsInScope": ["TAB-daily", "TAB-monthly", "TAB-weather"],
+        "chartsInScope": [item.id for item in chart.values()], "tabsInScope": ["TAB-daily", "TAB-monthly", "TAB-weather", "TAB-service"],
         "cascadeParentIds": [], "defaultDataMask": {"extraFormData": {}, "filterState": {}, "ownState": {}},
         "controlValues": {"enableEmptyFilter": False, "defaultToFirstItem": False, "multiSelect": True},
     } for identifier, label, kind, column in labels]
@@ -307,7 +377,8 @@ def publish():
     database = database_connection()
     source = daily_dataset(database)
     weather = weather_dataset(database)
-    chart = charts(source) | weather_charts(weather)
+    service = service_dataset(database)
+    chart = charts(source) | weather_charts(weather) | service_charts(service)
     dashboard = db.session.query(Dashboard).filter_by(slug=SLUG).one_or_none()
     if dashboard is None:
         dashboard = Dashboard(slug=SLUG, dashboard_title=TITLE)
@@ -317,13 +388,13 @@ def publish():
     dashboard.slices = list(chart.values())
     dashboard.position_json = json.dumps(position(chart))
     dashboard.json_metadata = json.dumps({
-        "native_filter_configuration": filters((source, weather), chart), "cross_filters_enabled": False,
+        "native_filter_configuration": filters((source, weather, service), chart), "cross_filters_enabled": False,
         "chart_configuration": {}, "default_filters": "{}", "timed_refresh_immune_slices": [],
         "color_scheme": "supersetColors", "expand_filters": True, "refresh_frequency": 0,
     })
     db.session.commit()
     print(json.dumps({"dashboard_id": dashboard.id, "slug": dashboard.slug, "dataset_id": source.id,
-                      "weather_dataset_id": weather.id,
+                      "weather_dataset_id": weather.id, "service_dataset_id": service.id,
                       "chart_ids": {key: value.id for key, value in chart.items()}}))
     return dashboard
 

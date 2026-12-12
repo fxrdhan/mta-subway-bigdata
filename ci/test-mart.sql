@@ -24,7 +24,9 @@ WHERE extract(hour FROM ts AT TIME ZONE 'UTC') IN (13,14);
 \ir ../tubes/sql/elt_staging.sql
 \ir ../tubes/sql/detail_schema.sql
 \ir ../tubes/sql/detail_load.sql
+\ir test-gtfs.sql
 \ir ../tubes/superset/dashboard_source.sql
+\ir ../tubes/superset/service_source.sql
 SET search_path = tubes_elt_mart, pg_catalog;
 DO $$
 BEGIN
@@ -37,10 +39,29 @@ BEGIN
        IS DISTINCT FROM 100 THEN
     RAISE EXCEPTION 'Unexpected MTA/ERA5 dashboard aggregates';
   END IF;
-  IF has_table_privilege('mta_dashboard','fact_ridership_detail','SELECT') OR
+  IF EXISTS (SELECT FROM dashboard_ridership_service) THEN
+    RAISE EXCEPTION 'Unmatched weather conditions must have no reference';
+  END IF;
+  IF has_table_privilege('mta_dashboard','fact_station_hour','SELECT') OR
+     NOT has_table_privilege('mta_dashboard','dashboard_ridership_service','SELECT') OR
+     has_table_privilege('mta_dashboard','fact_ridership_detail','SELECT') OR
      NOT has_table_privilege('mta_dashboard','dashboard_ridership_daily','SELECT') OR
      NOT has_table_privilege('mta_dashboard','dashboard_ridership_weather_hourly','SELECT') THEN
     RAISE EXCEPTION 'Incorrect dashboard privileges';
   END IF;
 END $$;
 \echo 'MTA and ERA5 mart checks passed'
+-- Match the two weekdays on weather. Multiple payment methods must keep
+-- the denominator unchanged, including a method with zero volume.
+UPDATE fact_station_hour SET rain_mm=0, precipitation_mm=0 WHERE service_date='2026-01-02';
+INSERT INTO dim_fare VALUES ('metrocard', 'standard');
+REFRESH MATERIALIZED VIEW dashboard_ridership_service;
+DO $$ BEGIN
+  IF (SELECT count(*) FROM dashboard_ridership_service) <> 2 OR
+     NOT EXISTS (SELECT FROM dashboard_ridership_service WHERE payment_method='omny'
+        AND samples=1 AND rides=100 AND ref_rides=80) OR
+     NOT EXISTS (SELECT FROM dashboard_ridership_service WHERE payment_method='metrocard'
+        AND samples=1 AND rides=0 AND ref_rides=0)
+  THEN RAISE EXCEPTION 'Station-hour pairing or zero volume mismatch'; END IF;
+END $$;
+\echo 'GTFS-RT dashboard pairing checks passed'

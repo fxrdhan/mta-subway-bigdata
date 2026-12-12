@@ -28,6 +28,7 @@ steps:
       - bash -n ci/check-release.sh
       - bash -n tubes/superset/k8s/deploy.sh
       - bash -n tubes/superset/k8s/load_mart.sh
+      - bash -n tubes/superset/k8s/add_service.sh
       - sh -n tubes/superset/k8s/serve.sh
       - sh -n tubes/superset/k8s/postgres.sh
 

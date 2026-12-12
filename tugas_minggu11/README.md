@@ -6,7 +6,7 @@
 
 Tugas ini membuktikan bahwa riwayat perjalanan dapat **dimuat terlebih dahulu dan diolah kembali dari penyimpanan**. Contohnya, jika aturan pembersihan berubah, transformasi dapat dijalankan dari salinan sumber yang sudah tersimpan di MinIO.
 
-> Untuk tugas mingguan, buka bagian **Implementasi ELT Pipeline** di notebook. Bagian awal **snapshot Tubes** menjalankan [eksperimen tersendiri dengan ERA5](../tubes/README.md#menjalankan-notebook-snapshot) yang memakai PostgreSQL untuk raw, staging dan mart.
+> Untuk tugas mingguan, buka bagian **Implementasi ELT Pipeline** di notebook. Bagian awal **snapshot Tubes** menjalankan [eksperimen tersendiri dengan ERA5 dan arsip GTFS-RT](../tubes/README.md#menjalankan-notebook-snapshot) yang memakai PostgreSQL untuk raw, staging dan mart.
 
 ## Cara memeriksa hasil dengan cepat
 
