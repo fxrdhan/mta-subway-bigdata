@@ -108,42 +108,64 @@ def number(value: float, places: int = 0) -> str:
 
 def report(output: Path, records: list[dict], summary: dict, repeats: int) -> None:
     inputs = {record["scale_pct"]: record for record in records}
-    lines = [
-        "# Benchmark ETL dan ELT MTA",
-        "",
-        f"Snapshot `{SNAPSHOT_ID}` diuji pada empat skala dengan {repeats} pasangan per skala "
-        f"({len(records)} eksekusi). Tiap pasangan lulus perbandingan seluruh 19 kolom "
-        "berdasarkan primary key, dengan nol baris berbeda dan nol baris yatim.",
-        "",
-        "![Grafik waktu, memori, dan penyimpanan](benchmark.png)",
-        "",
-        "## Waktu, memori, dan storage",
-        "",
-        "Angka dalam tabel adalah rata-rata ± simpangan baku sampel. Ukuran dalam MiB (1.048.576 byte).",
-        "",
-        "| Skala | Baris ridership | Pipeline | End-to-end (s) | Memori puncak gabungan (MiB) | Storage PostgreSQL (MiB) | Parquet sementara ETL (MiB) |",
-        "| ---: | ---: | --- | ---: | ---: | ---: | ---: |",
-    ]
+    etl, elt = summary[100, "ETL"], summary[100, "ELT"]
 
     def avg(scale: int, method: str, key: str) -> str:
         item = summary[scale, method].get(key)
         return f"{number(item[0], 2)} ± {number(item[1], 2)}" if item else "—"
 
+    def comparison(key: str) -> str:
+        return f"{number(etl[key][0], 2)} untuk ETL dan {number(elt[key][0], 2)} untuk ELT"
+
+    lines = [
+        "# Benchmark · Berapa biaya mengolah data MTA dan ERA5?",
+        "",
+        "[Panduan Tubes](../README.md) · [Hasil tiap eksekusi](runs.csv) · "
+        "[Statistik tiap metrik](summary.csv) · [Skrip eksperimen](../../src/tubes_benchmark.py)",
+        "",
+        f"**Hasil kedua jalur sama pada {len(records) // 2} pasangan uji.** "
+        f"Pada skala penuh, kedua tabel memuat {number(inputs[100]['rows'])} baris. "
+        "Setiap pasangan diperiksa berdasarkan kunci primer dan seluruh 19 kolom.",
+        "",
+        "## Tiga pertanyaan untuk memilih jalur",
+        "",
+        f"1. **Seberapa cepat mart siap?** Rata-rata waktu dalam detik adalah {comparison('total_s')}. "
+        f"Rasio waktu ELT terhadap ETL mencapai {number(elt['total_s'][0] / etl['total_s'][0], 2)}×.",
+        f"2. **Berapa memori puncaknya?** Rata-rata puncak gabungan dalam MiB adalah {comparison('combined_peak_bytes')}. "
+        "Puncak Python dan PostgreSQL bisa terjadi pada waktu berbeda.",
+        f"3. **Berapa ruang yang tetap terpakai?** Ukuran PostgreSQL dalam MiB adalah {comparison('postgres_total_bytes')}. "
+        f"Pada ELT, masing-masing lapisan menyimpan {number(elt['postgres_raw_bytes'][0], 2)} MiB (raw), "
+        f"{number(elt['postgres_staging_bytes'][0], 2)} MiB (staging) dan {number(elt['postgres_mart_bytes'][0], 2)} MiB (mart).",
+        "",
+        "![Waktu sampai commit, memori puncak dan ukuran PostgreSQL pada empat skala](benchmark.png)",
+        "",
+        "Angka di atas memakai skala 100%. Untuk menilai ruang selama pemrosesan, perhitungkan pula "
+        "Parquet sementara ETL. ELT menyimpan data mentah di PostgreSQL sehingga transformasi dapat ditelusuri dari SQL. "
+        "Tim menggunakan mart ELT sebagai sumber Superset.",
+        "",
+        "## Hasil pada setiap skala",
+        "",
+        f"Setiap angka ditulis sebagai **rata-rata ± simpangan baku sampel** dari {repeats} eksekusi. "
+        "Satuan waktu adalah detik dan 1 MiB sama dengan 1.048.576 byte.",
+        "",
+        "| Skala | Jalur | Waktu total (s) | Puncak memori (MiB) | PostgreSQL (MiB) | Parquet sementara (MiB) |",
+        "| ---: | --- | ---: | ---: | ---: | ---: |",
+    ]
     for scale in SCALES:
         for method in METHODS:
             values = [avg(scale, method, key) for key in
                       ("total_s", "combined_peak_bytes", "postgres_total_bytes", "intermediate_bytes")]
-            lines.append(f"| {scale}% | {number(inputs[scale]['rows'])} | {method} | {' | '.join(values)} |")
+            lines.append(f"| {scale}% | {method} | {' | '.join(values)} |")
 
     lines.extend([
         "",
-        "## Waktu per tahap",
+        "### Di tahap mana waktu terpakai?",
         "",
-        "ETL mengukur baca/dekompresi/parse CSV, join dan penulisan Parquet di Python, lalu load hingga mart "
-        "terkomit. Pada ELT, ekstraksi dan raw load memakai satu aliran COPY, sehingga waktunya diukur bersama. "
-        "Transformasi ELT mencakup staging, join, dan pembuatan mart dengan constraint.",
+        "ETL membaca CSV terkompresi, melakukan join di Python, lalu memuat hasil Parquet ke PostgreSQL. "
+        "Pada ELT, pembacaan dan penyalinan data mentah memakai satu aliran `COPY` sehingga dicatat bersama. "
+        "Pembuatan mart mencakup pemasangan dan validasi kunci. Waktu total juga mencakup biaya koordinasi antartahap.",
         "",
-        "| Skala | ETL baca CSV (s) | ETL transform (s) | ETL load (s) | ELT baca + raw load (s) | ELT staging (s) | ELT mart (s) |",
+        "| Skala | ETL baca | ETL transform | ETL muat | ELT baca + muat | ELT staging | ELT mart |",
         "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ])
     for scale in SCALES:
@@ -155,65 +177,62 @@ def report(output: Path, records: list[dict], summary: dict, repeats: int) -> No
 
     lines.extend([
         "",
-        "## Kesamaan hasil",
+        f"Pada skala penuh, pemuatan ETL menyerap {number(100 * etl['load_s'][0] / etl['total_s'][0], 1)}% "
+        "dari rata-rata waktu ETL. Saat ukuran naik dari 25% ke 100%, waktu ETL menjadi "
+        f"{number(etl['total_s'][0] / summary[25, 'ETL']['total_s'][0], 2)}× dan ELT menjadi "
+        f"{number(elt['total_s'][0] / summary[25, 'ELT']['total_s'][0], 2)}×. "
+        "Empat skala ini belum cukup untuk memprediksi kinerja pada volume yang lebih besar.",
         "",
-        "| Skala | Baris yang cocok | Total penumpang | Total transfer | Baris dengan nilai berbeda |",
+        "### Apakah hasilnya setara?",
+        "",
+        "Setelah commit, [SQL pembanding](../sql/elt_parity.sql) memasangkan kedua fakta berdasarkan jam, "
+        "kompleks stasiun, metode bayar dan kelas tarif. Selisih baris atau nilai menggagalkan pasangan uji.",
+        "",
+        "| Skala | Baris cocok | Penumpang | Transfer | Baris berbeda |",
         "| ---: | ---: | ---: | ---: | ---: |",
     ])
     for scale in SCALES:
         row = inputs[scale]
         lines.append(f"| {scale}% | {number(row['rows'])} | {number(row['ridership_total'])} "
-                     f"| {number(row['transfers_total'])} | 0 |")
+                     f"| {number(row['transfers_total'])} | {row['differing_rows']} |")
 
-    etl = summary[100, "ETL"]
-    elt = summary[100, "ELT"]
-    etl_growth = etl["total_s"][0] / summary[25, "ETL"]["total_s"][0]
-    elt_growth = elt["total_s"][0] / summary[25, "ELT"]["total_s"][0]
     lines.extend([
         "",
-        "## Pembacaan hasil",
+        "## Cara mengulang eksperimen",
         "",
-        f"- Pada 100%, ETL rata-rata {number(etl['total_s'][0], 2)} s dan ELT {number(elt['total_s'][0], 2)} s. "
-        f"Rasio waktu ELT terhadap ETL adalah {number(elt['total_s'][0] / etl['total_s'][0], 2)}×.",
-        f"- Dari 25% ke 100%, waktu end-to-end bertambah {number(etl_growth, 2)}× untuk ETL "
-        f"dan {number(elt_growth, 2)}× untuk ELT ketika jumlah baris meningkat sekitar 4×.",
-        f"- Pada 100%, load ETL rata-rata {number(etl['load_s'][0], 2)} s. "
-        f"ELT memakai {number(elt['load_s'][0], 2)} s untuk baca + raw load, "
-        f"{number(elt['staging_s'][0], 2)} s untuk staging, dan "
-        f"{number(elt['mart_s'][0], 2)} s untuk mart dengan constraint.",
-        f"- Pada 100%, memori puncak gabungan ETL rata-rata {number(etl['combined_peak_bytes'][0], 2)} MiB "
-        f"dan ELT {number(elt['combined_peak_bytes'][0], 2)} MiB. "
-        "Rincian puncak Python, PostgreSQL, dan jumlah sampel tersedia di CSV.",
-        f"- Storage PostgreSQL ELT pada 100% terdiri dari raw {number(elt['postgres_raw_bytes'][0], 2)} MiB, "
-        f"staging {number(elt['postgres_staging_bytes'][0], 2)} MiB, dan mart "
-        f"{number(elt['postgres_mart_bytes'][0], 2)} MiB. ETL menyimpan mart "
-        f"{number(etl['postgres_mart_bytes'][0], 2)} MiB dan membuat Parquet sementara "
-        f"{number(etl['intermediate_bytes'][0], 2)} MiB.",
+        f"Siapkan [snapshot bersama](../README.md#memakai-snapshot) `{SNAPSHOT_ID}` di lokasi standar. "
+        "Jalankan dari akar repositori dengan Docker dan uv. Sediakan kapasitas untuk satu container "
+        "benchmark serta proses Python di luar container.",
         "",
-        "## Protokol dan batas pengukuran",
+        "```bash",
+        "docker pull postgres:16",
+        "run_dir=data/raw/tubes/benchmark",
+        f'uv run --locked --with psutil python src/tubes_benchmark.py run --directory "$run_dir" --repeats {repeats}',
+        "uv run --locked --with psutil --with matplotlib python src/tubes_benchmark_report.py \\",
+        f'  --directory "$run_dir" --repeats {repeats} --output "$run_dir/report"',
+        "```",
         "",
-        "- Subset dibentuk dari prefiks urutan file CSV di manifest. Jumlah baris dihitung dengan membulatkan "
-        "ke bawah pada 25%, 50%, dan 75%. File CSV pada batas subset dipotong pada batas record. "
-        "Setiap skala memakai satu inventaris SHA-256 yang sama untuk semua pengulangan dan kedua metode. "
-        "JSON ERA5 lengkap dipakai pada seluruh skala.",
-        "- Semua pasangan berjalan berurutan pada satu mesin, dengan image PostgreSQL 16 yang sama. "
-        "PostgreSQL benchmark dibatasi 4 CPU dan memori 3 GiB, dengan `shared_buffers=128MB`, "
-        "`work_mem=64MB`, dan `maintenance_work_mem=256MB`. Arrow memakai 4 thread komputasi. "
-        "Tiap pasangan memakai database baru, urutan kedua metode diselang-seling, dan proses PostgreSQL "
-        "dimulai ulang di antara kedua metode. Cache filesystem mesin dipertahankan.",
-        f"- Runtime pemrosesan memakai Python {platform.python_version()} dan PyArrow {pa.__version__}.",
-        "- Kedua metode menambahkan PK dan FK secara bulk pada tabel benchmark yang baru. "
-        "Pembuatan dan validasi constraint termasuk waktu end-to-end hingga commit. "
-        "Waktu persiapan subset, startup PostgreSQL, dan pemeriksaan kesetaraan setelah commit dicatat di luar waktu pipeline. "
-        "Pemuatan snapshot benchmark mengukur jalur pertama kali ke skema kosong.",
-        "- Memori puncak gabungan adalah maksimum jumlah RSS proses Python dan memori anon + shared memory "
-        "container PostgreSQL pada sampel yang sama, sekitar tiap 0,2 detik. Puncak masing-masing komponen "
-        "juga dicatat di CSV. Page cache filesystem berada di luar cakupan metrik ini.",
-        "- Storage PostgreSQL memakai `pg_total_relation_size` untuk tabel, indeks, dan TOAST tiap lapisan "
-        "setelah commit. Ukuran berkas sumber yang sama, WAL, dan spill sementara PostgreSQL berada di luar angka ini.",
+        "Skrip melanjutkan pasangan yang sudah lulus di `run_dir`. Pilih direktori baru untuk pengukuran baru. "
+        "Periksa `pair-100-1.json` dan hasil di `report/`. Untuk memperbarui laporan yang dilacak Git, "
+        "ganti tujuan menjadi `--output tubes/benchmark`. Empat berkas akan dibuat ulang, termasuk README ini.",
         "",
-        "[CSV per eksekusi](runs.csv) · [CSV ringkasan statistik](summary.csv) · "
-        "[Skrip benchmark](../../src/tubes_benchmark.py)",
+        "## Cara membaca pengukuran",
+        "",
+        f"- **Sampel.** {len(SCALES)} skala × {repeats} pengulangan × 2 jalur menghasilkan {len(records)} eksekusi. "
+        "Setiap skala mengambil baris awal sesuai urutan CSV di manifest, dibulatkan ke bawah. "
+        "Seluruh JSON ERA5 tetap dipakai. SHA-256 input harus sama untuk setiap pasangan dan pengulangan pada skala itu. "
+        "Potongan awal dapat memiliki komposisi hari dan cuaca berbeda dari snapshot penuh.",
+        "- **Lingkungan.** Kedua metode bergantian mendapat giliran pertama pada satu mesin. Setiap pasangan "
+        "memakai database baru. PostgreSQL dimulai ulang di antara jalur, sementara cache sistem berkas dipertahankan. "
+        "PostgreSQL 16 dibatasi 4 CPU dan 3 GiB dengan `shared_buffers=128MB`, `work_mem=64MB` dan "
+        "`maintenance_work_mem=256MB`. Arrow memakai empat thread komputasi.",
+        f"- **Versi pembuat laporan.** Python {platform.python_version()} dan PyArrow {pa.__version__}.",
+        "- **Waktu.** Pengukuran dimulai saat membaca input lokal dan berakhir saat mart dikomit. "
+        "Unduhan API, persiapan subset, startup database dan verifikasi kesetaraan berada di luar interval.",
+        "- **Memori.** Setiap sekitar 0,2 detik, pengukur menjumlahkan RSS Python dan memori anonim serta "
+        "memori bersama container PostgreSQL. Nilai terbesar dari sampel gabungan menjadi puncak setiap eksekusi.",
+        "- **Penyimpanan.** `pg_total_relation_size` menghitung tabel, indeks dan TOAST setelah commit. "
+        "Berkas sumber bersama, WAL dan berkas sementara PostgreSQL tidak dihitung. Parquet ETL dilaporkan terpisah.",
     ])
     (output / "README.md").write_text("\n".join(lines) + "\n")
 
