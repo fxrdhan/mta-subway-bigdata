@@ -84,6 +84,7 @@ def etl_service(files, detail: Path, output: Path):
         db.execute("CREATE TEMP TABLE gtfs_period AS SELECT min(service_date) AS start_day, "
                    "max(service_date)+1 AS end_day FROM volumes")
         db.execute((SQL / "gtfs_staging.sql").read_text())
+        profile = db.execute((SQL / "journal_profile.sql").read_text().replace(":profile_prefix", "")).to_arrow_table().to_pylist()[0]
         hourly = db.execute("SELECT * FROM tubes_elt_staging.gtfs_hourly").to_arrow_table()
         keys = ["transit_hour_utc", "station_complex_id"]
         result = volumes.join(hourly, keys=keys, join_type="left outer").select(SERVICE_COLUMNS)
@@ -92,6 +93,18 @@ def etl_service(files, detail: Path, output: Path):
         result = result.sort_by([(k, "ascending") for k in keys])
         stage = Path(temp) / "station_hour.parquet"
         pq.write_table(result, stage, compression="zstd")
+        # ETL gate runs before writing or loading results.
+        db.register("joined_hours", result)
+        tested = db.execute("""
+            SELECT count(*)-count(DISTINCT (transit_hour_utc,station_complex_id)),
+                   count(*)-count(ridership), count(*) FILTER(WHERE transfers NOT BETWEEN 0 AND ridership),
+                   count(*) FILTER(WHERE transit_hour_utc IS NULL OR station_complex_id IS NULL),
+                   (sum(ridership)<>(SELECT sum(ridership) FROM volumes))::int
+            FROM joined_hours
+        """).fetchone()
+        if any(tested) or result["ridership"].type != pa.int64():
+            raise ValueError(f"ETL station quality failure: {tested}")
+        output.with_name("profile.json").write_text(json.dumps(profile, sort_keys=True)+"\n")
         features = Path(temp) / "features.parquet"
         pq.write_table(build_features(result), features, compression="zstd")
         features.replace(output.with_name("features.parquet"))
@@ -126,6 +139,16 @@ def load_service(stream, schema, parquet=None):
             stream.write(memoryview(buffer.getvalue()))
         sql(stream, r"\.")
     sql(stream, f"ANALYZE {schema}.fact_station_hour;")
+    if parquet is None:
+        sql(stream, r"\set profile_prefix 'CREATE TABLE tubes_elt_mart.journal_profile AS'")
+        script(stream, "journal_profile.sql")
+    else:
+        profile = json.loads(parquet.with_name("profile.json").read_text())
+        fields = "trips_raw trips_unique bad_start unknown_station stops_raw missing_arrival missing_mark missing_any stale stops_clean hours_gtfs"
+        values = ", ".join(f"{int(profile[k])}::bigint AS {k}" for k in fields.split())
+        sql(stream, "CREATE TABLE tubes_etl.journal_profile AS SELECT " + values + ";")
+    script(stream, "expected_types.sql")
+    script(stream, "quality.sql")
 
 
 def add_service(command, snapshot, schema, files, parquet=None):

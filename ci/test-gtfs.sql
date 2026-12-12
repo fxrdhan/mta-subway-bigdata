@@ -49,3 +49,21 @@ BEGIN
  THEN RAISE EXCEPTION 'GTFS service fact failed'; END IF;
 END $$;
 \echo 'GTFS-RT journal and schedule checks passed'
+
+\ir ../tubes/sql/features.sql
+\ir ../tubes/sql/elt_features.sql
+\set profile_prefix 'CREATE TABLE tubes_elt_mart.journal_profile AS'
+\ir ../tubes/sql/journal_profile.sql
+\set expected_rows 3
+\set expected_ridership 220
+\set expected_transfers 0
+BEGIN;
+\ir ../tubes/sql/expected_types.sql
+\ir ../tubes/sql/quality.sql
+COMMIT;
+DO $$ BEGIN
+IF (SELECT violations FROM tubes_elt_mart.quality_result WHERE phase='before' AND rule='null') <> 1
+OR (SELECT violations FROM tubes_elt_mart.quality_result WHERE phase='before' AND rule='range') <> 1
+OR (SELECT count(*) FROM tubes_elt_mart.quality_result) <> 12
+THEN RAISE EXCEPTION 'Missing quality evidence'; END IF;
+END $$;
