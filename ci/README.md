@@ -75,7 +75,9 @@ python3 ci/verify-jobs.py --run
 ```
 
 Perintah tersebut membuat satu Job sementara dengan konfigurasi staging dan instalasi
-dependensi dari kedua CronJob. Job ini memakai PostgreSQL lokal melalui soket Unix tanpa
+dependensi dari kedua CronJob. Job ini mengikuti aturan penempatan kedua CronJob.
+Jika `nodeSelector` atau `tolerations` keduanya berbeda, pemeriksaan berhenti sebelum
+Job dibuat. Pengujian memakai PostgreSQL lokal melalui soket Unix tanpa
 kredensial produksi. Periksa kedua baris `Staged` untuk ID dan SHA, lalu `PASS batch`
 dan `PASS training`. Kubernetes membersihkan Job setelah 15 menit. Untuk job terjadwal,
 periksa log kontainer `stage-release` dan hasil kontainer utama secara terpisah.

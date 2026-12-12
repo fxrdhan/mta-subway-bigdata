@@ -65,6 +65,13 @@ def build(local=False):
                  "volumeMounts": [mount("socket", "/var/run/postgresql")]})
     template = {"restartPolicy": "Never", "automountServiceAccountToken": False,
                 "initContainers": init + [runners[0]], "containers": [runners[1]], "volumes": volumes}
+    # Use the same scheduling rules as both jobs, without inheriting their credentials.
+    for key in ("nodeSelector", "tolerations"):
+        batch, training = (json.loads(field(role, key, local) or "null") for role in TARGETS)
+        if batch != training:
+            raise ValueError(f"CronJob placement differs for {key}")
+        if batch:
+            template[key] = batch
     return {"apiVersion": "batch/v1", "kind": "Job", "metadata": {"generateName": "mta-check-jobs-"},
             "spec": {"backoffLimit": 0, "ttlSecondsAfterFinished": 900, "activeDeadlineSeconds": 900,
                      "template": {"spec": template}}}
