@@ -10,6 +10,7 @@ steps:
     image: python:3.13-slim
     commands:
       - python -m compileall -q src pipeline/src pipeline/app tubes/superset
+      - python -m unittest ci.test_dashboard_release
       - bash -n tubes/superset/k8s/deploy.sh
       - bash -n tubes/superset/k8s/load_mart.sh
       - sh -n tubes/superset/k8s/serve.sh

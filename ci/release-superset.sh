@@ -13,37 +13,21 @@ ns=mta-pipeline
 app=mta-superset
 # Rendering is local and does not need credentials.
 desired=$(kubectl -n "$ns" create configmap "$app-code" "${files[@]}" --dry-run=client -o json |
-    jq -ce '.data | select(length == 5)')
+    jq -ce '.data | select(length == 6)')
 echo "Superset configuration SHA-256 $config_hash"
 if [[ $mode == plan ]]; then
     echo 'Configuration rendered. No connection to Kubernetes.'
     exit 0
 fi
 
-if [[ -n ${CI_PIPELINE_EVENT:-} ]]; then
-    [[ $CI_PIPELINE_EVENT == deployment && $CI_COMMIT_BRANCH == main &&
-       $CI_PIPELINE_DEPLOY_TARGET == superset-production && $CI_PIPELINE_DEPLOY_TASK == deploy ]] ||
-        { echo 'Unexpected deployment event.' >&2; exit 1; }
-    [[ $CI_COMMIT_SHA =~ ^[0-9a-f]{40}$ && $CI_REPO =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]]
-    [[ $(git rev-parse HEAD) == "$CI_COMMIT_SHA" &&
-       $(git ls-remote "https://github.com/$CI_REPO.git" refs/heads/main | cut -f1) == "$CI_COMMIT_SHA" ]] ||
-        { echo 'Deployment superseded. Run the workflow on the current main commit.' >&2; exit 1; }
-    : "${MTA_KUBECONFIG:?Configure the deployment-only Woodpecker secret mta_kubeconfig}"
-    # Only kubectl needs this value. Do not export it to other programs.
-    export -n MTA_KUBECONFIG
+# Only an operator bootstrapping the server needs a local Kubernetes context.
+if [[ -n ${CI_PIPELINE_EVENT:-} || -n ${GITHUB_ACTIONS:-} ]]; then
+    echo 'Only plan is available in CI.' >&2
+    exit 1
 fi
 
 kube() {
-    if [[ -n ${CI_PIPELINE_EVENT:-} ]]; then
-        # Use a separate descriptor so that stdin can carry a JSON patch.
-        if ! kubectl --kubeconfig=/dev/fd/3 -n "$ns" --request-timeout=25s "$@" \
-            3<<<"$MTA_KUBECONFIG" 2>/dev/null; then
-            echo "Kubernetes $1 $2 $3 failed. Check cluster access and release permissions." >&2
-            return 1
-        fi
-    else
-        kubectl -n "$ns" --request-timeout=25s "$@"
-    fi
+    kubectl -n "$ns" --request-timeout=25s "$@"
 }
 
 # Compare live values as well as the template hash. Reject concurrent modifications.

@@ -1,5 +1,5 @@
 # Shared by the initial installation and subsequent releases. Run in this directory.
-code=(postgres.sh pg_hba.conf serve.sh superset_config.py ../provision_dashboard.py)
+code=(postgres.sh pg_hba.conf serve.sh sync_dashboard.py superset_config.py ../provision_dashboard.py)
 files=()
 for file in "${code[@]}"; do
     files+=("--from-file=$file")

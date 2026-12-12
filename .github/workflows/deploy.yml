@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "verify checks the release only. deploy updates Superset in production."
+        description: "verify checks the release only. deploy queues a production dashboard sync."
         required: true
         type: choice
         default: verify
@@ -56,8 +56,13 @@ jobs:
           target=superset-verify
           if [[ "$MODE" == deploy ]]; then target=superset-production; fi
           repo="repos/$GITHUB_REPOSITORY"
-          request=$(jq -n --arg sha "$GITHUB_SHA" --arg env "$target" '{
+          digest=$(gh api "$repo/contents/tubes/superset/provision_dashboard.py?ref=$GITHUB_SHA" \
+            --jq .content | base64 --decode | sha256sum | cut -d' ' -f1)
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          request=$(jq -n --arg sha "$GITHUB_SHA" --arg env "$target" \
+            --arg digest "$digest" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" '{
             ref:$sha, environment:$env, task:"deploy", auto_merge:false,
+            payload:{run_id:$run, attempt:$attempt, sha256:$digest},
             required_contexts:["ci/woodpecker/push/check"],
             production_environment:($env=="superset-production"),
             transient_environment:($env=="superset-verify"),
@@ -76,6 +81,11 @@ jobs:
                 echo "### $target · $state" >> "$GITHUB_STEP_SUMMARY"
                 echo "$GITHUB_SHA · [Woodpecker pipeline]($url)" >> "$GITHUB_STEP_SUMMARY"
                 [[ "$state" == success && "$url" == https://*/repos/*/pipeline/* ]] || exit 1
+                if [[ "$MODE" == deploy ]]; then
+                  [[ "$(gh api "$repo/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+                  echo "Dashboard queued. The server checks successful runs every 150 seconds." >> "$GITHUB_STEP_SUMMARY"
+                  echo "Confirm deployment $id and the commit in the Superset log." >> "$GITHUB_STEP_SUMMARY"
+                fi
                 exit 0 ;;
             esac
             sleep 7
