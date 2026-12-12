@@ -29,12 +29,18 @@ if [[ -n ${CI_PIPELINE_EVENT:-} ]]; then
        $(git ls-remote "https://github.com/$CI_REPO.git" refs/heads/main | cut -f1) == "$CI_COMMIT_SHA" ]] ||
         { echo 'Deployment superseded. Run the workflow on the current main commit.' >&2; exit 1; }
     : "${MTA_KUBECONFIG:?Configure the deployment-only Woodpecker secret mta_kubeconfig}"
+    # Only kubectl needs this value. Do not export it to other programs.
+    export -n MTA_KUBECONFIG
 fi
 
 kube() {
     if [[ -n ${CI_PIPELINE_EVENT:-} ]]; then
         # Use a separate descriptor so that stdin can carry a JSON patch.
-        kubectl --kubeconfig=/dev/fd/3 -n "$ns" --request-timeout=25s "$@" 3<<<"$MTA_KUBECONFIG"
+        if ! kubectl --kubeconfig=/dev/fd/3 -n "$ns" --request-timeout=25s "$@" \
+            3<<<"$MTA_KUBECONFIG" 2>/dev/null; then
+            echo "Kubernetes $1 $2 $3 failed. Check cluster access and release permissions." >&2
+            return 1
+        fi
     else
         kubectl -n "$ns" --request-timeout=25s "$@"
     fi
