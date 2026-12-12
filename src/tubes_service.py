@@ -13,6 +13,7 @@ import pyarrow as pa
 import pyarrow.csv as pacsv
 import pyarrow.parquet as pq
 
+from tubes_features import build_features
 from tubes_gtfs import COLUMNS, MANIFEST, read_csvs
 from tubes_warehouse import CSV_OPTIONS, SQL, script, sql, transaction
 
@@ -91,6 +92,9 @@ def etl_service(files, detail: Path, output: Path):
         result = result.sort_by([(k, "ascending") for k in keys])
         stage = Path(temp) / "station_hour.parquet"
         pq.write_table(result, stage, compression="zstd")
+        features = Path(temp) / "features.parquet"
+        pq.write_table(build_features(result), features, compression="zstd")
+        features.replace(output.with_name("features.parquet"))
         stage.replace(output)
         return result.num_rows
 
@@ -105,6 +109,17 @@ def load_service(stream, schema, parquet=None):
         if source.schema_arrow.names != list(SERVICE_COLUMNS):
             raise ValueError("Skema ETL station_hour berbeda")
         sql(stream, "COPY tubes_etl.fact_station_hour FROM STDIN WITH (FORMAT csv);")
+        for batch in source.iter_batches():
+            buffer = pa.BufferOutputStream()
+            pacsv.write_csv(batch, buffer, write_options=CSV_OPTIONS)
+            stream.write(memoryview(buffer.getvalue()))
+        sql(stream, r"\.")
+    script(stream, "features.sql")
+    if parquet is None:
+        script(stream, "elt_features.sql")
+    else:
+        source = pq.ParquetFile(parquet.with_name("features.parquet"))
+        sql(stream, "COPY tubes_etl.station_features FROM STDIN WITH (FORMAT csv);")
         for batch in source.iter_batches():
             buffer = pa.BufferOutputStream()
             pacsv.write_csv(batch, buffer, write_options=CSV_OPTIONS)
@@ -180,3 +195,4 @@ def verify_service(command, snapshot, files, *, benchmark=False):
                 """)
             check_service(stream, schema)
         script(stream, "service_parity.sql")
+        script(stream, "features_parity.sql")
