@@ -1,0 +1,11 @@
+borough,is_weekend,days,rides,rides_per_day
+Bronx,f,42,11463002,272928.62
+Bronx,t,17,2181008,128294.59
+Brooklyn,f,42,36865420,877748.10
+Brooklyn,t,17,8421922,495407.18
+Manhattan,f,42,88782297,2113864.21
+Manhattan,t,17,21622174,1271892.59
+Queens,f,42,23636169,562765.93
+Queens,t,17,5242190,308364.12
+Staten Island,f,42,283415,6747.98
+Staten Island,t,17,38061,2238.88

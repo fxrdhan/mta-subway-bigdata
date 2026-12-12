@@ -45,8 +45,10 @@ def read_results(directory: Path, repeats: int) -> list[dict]:
             for row in pair:
                 if (row["scale_pct"], row["repeat"], row["differing_rows"]) != (scale, repeat, 0):
                     raise ValueError(f"Pasangan {scale}% / {repeat} tidak lulus.")
+                if row.get("rules_passed") != 6 or row.get("violations") != 0 or not row.get("journal_days"):
+                    raise ValueError("Need complete three-source results and six validation checks")
                 hashes.add(row["input_sha256"])
-            if any(pair[0][k] != pair[1][k] for k in ("rows", "ridership_total", "transfers_total")):
+            if any(pair[0][k] != pair[1][k] for k in ("rows", "ridership_total", "transfers_total", "station_hours", "journal_days")):
                 raise ValueError(f"Metrik hasil pada pasangan {scale}% / {repeat} berbeda.")
             records.extend(pair)
         if len(hashes) != 1:
@@ -76,7 +78,7 @@ def write_csv(path: Path, records: list[dict]) -> None:
         writer.writerows(records)
 
 
-def plot(path: Path, summary: dict) -> None:
+def plot(path: Path, summary: dict, inputs: dict) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -88,14 +90,16 @@ def plot(path: Path, summary: dict) -> None:
         ("postgres_total_bytes", "Storage PostgreSQL", "MiB"),
     )
     fig, axes = plt.subplots(1, 3, figsize=(12.4, 4.0), constrained_layout=True)
-    fig.suptitle("Benchmark ETL dan ELT · Ridership MTA dan ERA5", weight="bold", fontsize=15)
+    fig.suptitle("Benchmark ETL dan ELT · Ridership MTA, ERA5 dan GTFS-RT", weight="bold", fontsize=15)
+    x = [inputs[k]["rows"] / 1_000_000 for k in SCALES]
     for axis, (key, title, units) in zip(axes, specs):
         for method, color, marker in (("ETL", "#126782", "o"), ("ELT", "#BF4C24", "s")):
             means, deviations = zip(*(summary[scale, method][key] for scale in SCALES))
-            axis.errorbar(SCALES, means, yerr=deviations, color=color, marker=marker, capsize=3,
+            axis.errorbar(x, means, yerr=deviations, color=color, marker=marker, capsize=3,
                           linewidth=2, label=method)
-        axis.set(title=title, ylabel=units, xlabel="Porsi baris ridership (%)",
-                 xticks=SCALES, ylim=(0, None))
+        axis.set(title=title, ylabel=units, xlabel="Jumlah baris MTA (juta)",
+                 xticks=x, ylim=(0, None))
+        axis.set_xticklabels([number(v, 2) for v in x])
         axis.grid(axis="y", alpha=0.22)
         axis.legend(frameon=False, loc="lower right" if key == "combined_peak_bytes" else "upper left")
     fig.savefig(path, dpi=180, facecolor="white")
@@ -118,14 +122,14 @@ def report(output: Path, records: list[dict], summary: dict, repeats: int) -> No
         return f"{number(etl[key][0], 2)} untuk ETL dan {number(elt[key][0], 2)} untuk ELT"
 
     lines = [
-        "# Benchmark · Berapa biaya mengolah data MTA dan ERA5?",
+        "# Benchmark · Berapa biaya mengolah MTA, ERA5 dan GTFS-RT?",
         "",
         "[Panduan Tubes](../README.md) · [Hasil tiap eksekusi](runs.csv) · "
         "[Statistik tiap metrik](summary.csv) · [Skrip eksperimen](../../src/tubes_benchmark.py)",
         "",
         f"**Hasil kedua jalur sama pada {len(records) // 2} pasangan uji.** "
         f"Pada skala penuh, kedua tabel memuat {number(inputs[100]['rows'])} baris. "
-        "Setiap pasangan diperiksa berdasarkan kunci primer dan seluruh 19 kolom.",
+        "Pemeriksaan mencakup 19 kolom fakta detail, 15 kolom fakta kompleks per jam dan 14 kolom fitur. Masing-masing eksekusi lulus enam aturan akhir dengan nol pelanggaran.",
         "",
         "## Tiga pertanyaan untuk memilih jalur",
         "",
@@ -161,7 +165,7 @@ def report(output: Path, records: list[dict], summary: dict, repeats: int) -> No
         "",
         "### Di tahap mana waktu terpakai?",
         "",
-        "ETL membaca CSV terkompresi, melakukan join di Python, lalu memuat hasil Parquet ke PostgreSQL. "
+        "ETL baca mengukur pembacaan dan parsing CSV MTA. Transform mencakup pengolahan ERA5, pembacaan arsip GTFS, pencocokan jadwal dalam DuckDB dan fitur PyArrow. ETL muat mencakup COPY, indeks dan pemeriksaan di PostgreSQL. "
         "Pada ELT, pembacaan dan penyalinan data mentah memakai satu aliran `COPY` sehingga dicatat bersama. "
         "Pembuatan mart mencakup pemasangan dan validasi kunci. Waktu total juga mencakup biaya koordinasi antartahap.",
         "",
@@ -198,6 +202,15 @@ def report(output: Path, records: list[dict], summary: dict, repeats: int) -> No
 
     lines.extend([
         "",
+        "### Perubahan satu fitur",
+        "",
+        "Untuk menambah indikator jam komuter, [ETL](../../src/tubes_features.py) memakai satu baris ekspresi PyArrow "
+        "dan [ELT](../sql/elt_features.sql) satu baris SQL. Dua berkas bersama masing-masing menyumbang satu baris "
+        "pada DDL dan kontrak tipe. Total per jalur adalah tiga baris dalam tiga berkas. Hitungan ini terbatas "
+        "pada kode produksi dan kontrak. Jalankan `rg -n 'is_commute|local_hour IN' src/tubes_features.py "
+        "tubes/sql/{features,expected_types,elt_features}.sql`. Hasil seri untuk fitur sederhana ini tidak mengukur "
+        "biaya migrasi skema atau perubahan logika jadwal.",
+        "",
         "## Cara mengulang eksperimen",
         "",
         f"Siapkan [snapshot bersama](../README.md#memakai-snapshot) `{SNAPSHOT_ID}` di lokasi standar. "
@@ -205,8 +218,8 @@ def report(output: Path, records: list[dict], summary: dict, repeats: int) -> No
         "benchmark serta proses Python di luar container.",
         "",
         "```bash",
-        "docker pull postgres:16",
-        "run_dir=data/raw/tubes/benchmark",
+        "docker pull postgres:16.14",
+        "run_dir=data/raw/tubes/final-bench",
         f'uv run --locked --with psutil python src/tubes_benchmark.py run --directory "$run_dir" --repeats {repeats}',
         "uv run --locked --with psutil --with matplotlib python src/tubes_benchmark_report.py \\",
         f'  --directory "$run_dir" --repeats {repeats} --output "$run_dir/report"',
@@ -220,19 +233,19 @@ def report(output: Path, records: list[dict], summary: dict, repeats: int) -> No
         "",
         f"- **Sampel.** {len(SCALES)} skala × {repeats} pengulangan × 2 jalur menghasilkan {len(records)} eksekusi. "
         "Setiap skala mengambil baris awal sesuai urutan CSV di manifest, dibulatkan ke bawah. "
-        "Seluruh JSON ERA5 tetap dipakai. SHA-256 input harus sama untuk setiap pasangan dan pengulangan pada skala itu. "
+        "Seluruh JSON ERA5, jadwal dan peta tetap dipakai. Jurnal mengikuti tanggal subset dengan tambahan sehari di kedua batas. SHA-256 input harus sama untuk setiap pasangan dan pengulangan pada skala itu. "
         "Potongan awal dapat memiliki komposisi hari dan cuaca berbeda dari snapshot penuh.",
         "- **Lingkungan.** Kedua metode bergantian mendapat giliran pertama pada satu mesin. Setiap pasangan "
         "memakai database baru. PostgreSQL dimulai ulang di antara jalur, sementara cache sistem berkas dipertahankan. "
-        "PostgreSQL 16 dibatasi 4 CPU dan 3 GiB dengan `shared_buffers=128MB`, `work_mem=64MB` dan "
+        "PostgreSQL 16.14 memakai wal_level=minimal, autovacuum dan JIT nonaktif selama eksperimen. Container dibatasi 4 CPU dan 3 GiB dengan `shared_buffers=128MB`, `work_mem=64MB` dan "
         "`maintenance_work_mem=256MB`. Arrow memakai empat thread komputasi.",
         f"- **Versi pembuat laporan.** Python {platform.python_version()} dan PyArrow {pa.__version__}.",
         "- **Waktu.** Pengukuran dimulai saat membaca input lokal dan berakhir saat mart dikomit. "
-        "Unduhan API, persiapan subset, startup database dan verifikasi kesetaraan berada di luar interval.",
+        "Unduhan API, persiapan subset, startup database, verifikasi silang dan pembuatan view Superset berada di luar interval. Validasi kualitas masing-masing jalur termasuk dalam waktu.",
         "- **Memori.** Setiap sekitar 0,2 detik, pengukur menjumlahkan RSS Python dan memori anonim serta "
         "memori bersama container PostgreSQL. Nilai terbesar dari sampel gabungan menjadi puncak setiap eksekusi.",
         "- **Penyimpanan.** `pg_total_relation_size` menghitung tabel, indeks dan TOAST setelah commit. "
-        "Berkas sumber bersama, WAL dan berkas sementara PostgreSQL tidak dihitung. Parquet ETL dilaporkan terpisah.",
+        "Skema log bersama, berkas sumber, WAL dan berkas sementara PostgreSQL tidak dihitung. Parquet ETL dilaporkan terpisah.",
     ])
     (output / "README.md").write_text("\n".join(lines) + "\n")
 
@@ -255,7 +268,7 @@ def main() -> None:
         for (scale, method), values in summary.items() for metric, (avg, sd) in values.items()
     ]
     write_csv(args.output / "summary.csv", stats)
-    plot(args.output / "benchmark.png", summary)
+    plot(args.output / "benchmark.png", summary, {r["scale_pct"]: r for r in records})
     report(args.output, records, summary, args.repeats)
 
 

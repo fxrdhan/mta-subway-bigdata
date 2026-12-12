@@ -69,3 +69,16 @@ docker run --rm --network none -v "$PWD:/repo:ro" -w /repo postgres:16.14 bash c
 ```
 
 [Log sumber](extract.csv) memisahkan durasi pengambilan API yang tersimpan di manifest dari durasi baca dan parsing tiap anggota arsip GTFS lokal. Di PostgreSQL, [meta.load_log](../sql/metadata.sql) mencatat pemuatan berhasil dalam transaksi. Jika gagal, perubahan di-rollback dan pesan kegagalan tersedia di log proses. Ukuran sumber merujuk berkas MTA terkompresi, JSON utuh, atau anggota CSV dari arsip GTFS. Untuk dimensi, fakta dan fitur, ukuran yang direkam adalah relasi PostgreSQL saat pencatatan. Dua kolom audit pada raw menyimpan sumber dan waktu perintah COPY.
+
+## Bukti hasil penuh
+
+- [Delapan kueri SQL beserta cuplikan dan interpretasi](analysis/README.md) menjawab pertanyaan integritas, volume, pertumbuhan, peringkat dan perbandingan.
+- Pengulangan pertama skala penuh menghasilkan [199 log pemuatan](loads.csv), [profil jurnal ETL dan ELT](profile.csv) dan [validasi sebelum serta sesudah](quality.csv).
+- Semua pengulangan yang lulus tersedia dalam [1.614 catatan pemuatan](loads_all.csv), [profil 24 eksekusi](profile_all.csv), [288 hasil pemeriksaan](quality_all.csv) dan [waktu, memori, penyimpanan serta kesetaraan](../benchmark/runs.csv).
+- Satu percobaan skala 75% terhenti saat Docker lokal berhenti. Setelah pemulihan, kedua jalur pada pasangan itu dijalankan lagi dari awal. Tidak ada pengukuran parsial dalam rata-rata dan simpangan baku.
+
+Untuk menghitung ulang ringkasan log tanpa mengubah bukti versi acuan, gunakan perintah berikut sesudah seluruh pengulangan selesai.
+
+```bash
+uv run --locked python src/tubes_evidence.py --directory data/raw/tubes/final-bench --output data/raw/tubes/audit
+```
