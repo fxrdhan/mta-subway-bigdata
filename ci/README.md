@@ -1,142 +1,124 @@
-# Rilis MTA melalui Woodpecker
+# CI dan rilis · Dari pull request ke server
 
-Di GitHub, buka **Actions → Deploy MTA via Woodpecker → Run workflow**.
-Pilih branch `main`, satu target, lalu mode. Jalankan workflow sekali untuk setiap target yang ingin dirilis.
+[Aturan branch](https://github.com/fxrdhan/mta-subway-bigdata/rules) · [GitHub Actions](https://github.com/fxrdhan/mta-subway-bigdata/actions/workflows/deploy.yml) · [Pemeriksaan Woodpecker](../.woodpecker/check.yaml) · [Validasi rilis](../.woodpecker/deploy.yaml)
 
-| Target | Cakupan |
+Ada dua kegiatan terpisah. **Pull request (PR)** menguji perubahan sebelum masuk ke `main`. **Run workflow** menerbitkan satu komponen dari commit terbaru yang sudah lolos pemeriksaan. Menggabungkan dokumentasi tidak memulai deployment produksi.
+
+## Mengirim perubahan
+
+1. Buat branch dari `main` terbaru dan kerjakan satu perubahan yang jelas.
+2. Buka PR ke `main`. Jelaskan dampaknya, cara menguji dan berkas yang berubah.
+3. Tunggu status wajib `ci/woodpecker/pr/check`. Perbarui branch jika tertinggal dari `main`.
+4. Minta review pemilik yang ditentukan oleh [CODEOWNERS](../.github/CODEOWNERS). Perubahan baru setelah approval dapat membatalkan persetujuan sebelumnya.
+5. Setelah merge, periksa `ci/woodpecker/push/check` pada commit baru. Jika perlu merilis aplikasi, lanjutkan ke GitHub Actions.
+
+Aturan `main` mengharuskan PR dan CI lulus. Pemilik dapat menggabungkan PR sendiri melalui pengecualian khusus review. Kewajiban CI tetap berlaku. Push langsung dan force push ke `main` diblokir.
+
+### Pemeriksaan mana yang berjalan?
+
+| Perubahan atau pemicu | Pemeriksaan Woodpecker |
 | --- | --- |
-| `Superset` | Definisi dashboard, chart, dan filter MTA × ERA5. |
-| `Streamlit` | Aplikasi, komponen grafik, dan peta borough di `pipeline/app`. |
-| `Streaming` | Satu producer GTFS-RT dari Minggu 10 untuk kedua jalur, Spark ETL Minggu 10, Spark ELT dan transformasi GTFS Minggu 11. |
-| `Batch` | ELT harian dari SODA ke lake dan PostgreSQL, termasuk referensi halte GTFS. |
-| `Training` | Model penumpang per jam, cluster stasiun, dan ambang jam sibuk. |
+| PR atau push ke `main` hanya berisi `README.md` atau `README_Source_Code.md` di folder pengumpulan | `check-readmes` saja setelah checkout |
+| Ada berkas lain, termasuk satu perubahan kode di antara banyak README | Cek README, kompilasi Python, unit test, pemeriksaan paket dan shell, PostgreSQL sementara serta render konfigurasi Superset |
+| Daftar perubahan kosong, eksekusi manual atau event deployment | Pemeriksaan lengkap |
+| Deployment Batch atau Training dalam mode `verify` maupun `deploy` | Tambahan [uji integrasi kedua job](test-jobs.sh) |
+| Deployment produksi dengan mode `deploy` | Setelah pemeriksaan lulus, [validasi target, commit dan berkas](check-release.sh) |
 
-| Mode | Hasil |
-| --- | --- |
-| `verify` (bawaan) | Menguji kode dan mart dalam PostgreSQL sementara serta merender konfigurasi tanpa mengubah produksi. |
-| `deploy` | Menjalankan pemeriksaan yang sama dan mengantrekan rilis target dari commit yang diuji. |
+[Validator dokumentasi](check_readmes.py) memeriksa satu judul utama, penutup blok kode, tautan lokal, tujuan subjudul Markdown dan sintaks blok `bash` serta `sh`. Ia tidak menjalankan isi contoh dan tidak menghubungi situs eksternal. Perubahan panduan benchmark beserta generator Python otomatis memakai jalur lengkap.
 
-Push dan pull request ke `main` menjalankan pemeriksaan otomatis. Rilis produksi memerlukan
-**Run workflow** dengan mode `deploy`. Tunggu sampai rilis diterapkan sebelum memperbarui
-`main` lagi. Jika ada commit baru, jalankan workflow lagi pada versi terbaru.
+### Uji dari komputer pengembang
 
-## Jalur rilis
-
-1. [GitHub Actions](../.github/workflows/deploy.yml) memeriksa status Woodpecker untuk SHA
-   terbaru di `main`. Actions mencatat SHA, identitas run, percobaan, dan checksum SHA-256
-   file target pada GitHub Deployment.
-2. Webhook GitHub memicu [pemeriksaan](../.woodpecker/check.yaml) dan, untuk produksi,
-   [validasi rilis](../.woodpecker/deploy.yaml). Actions menunggu hasil dari Woodpecker.
-3. Untuk Streamlit, Streaming, Batch, dan Training, [penerbit rilis](releases.py) memeriksa GitHub setiap
-   150 detik. Hanya rilis produksi dari workflow yang berhasil pada revisi terbaru
-   yang diterima. Penerbit memeriksa SHA-256 [daftar file](release-files.json), lalu
-   mengganti paket secara atomik pada volume terpisah. Semua konsumen hanya dapat
-   membaca volume tersebut. Untuk layanan yang terus berjalan, [pengelola proses](launch.py) memeriksa paket setiap
-   10 detik dan hanya memulai ulang komponen yang kodenya berubah. Setiap proses
-   Spark dihentikan sebelum penggantinya mulai. Volume checkpoint tetap terpasang.
-4. Untuk Superset, [Proses sinkronisasi](../tubes/superset/k8s/sync_dashboard.py) di pod mengecek
-   rilis setiap 150 detik. Proses ini memeriksa run, branch, SHA, status deployment,
-   dan checksum [file dashboard](../tubes/superset/provision_dashboard.py) sebelum
-   menerapkannya. Versi terakhir yang berhasil disimpan di volume Superset agar dapat
-   dipakai saat pod dimulai ulang, termasuk ketika GitHub tidak tersedia.
-
-Status hijau di Actions membuktikan validasi dan pengiriman permintaan rilis.
-Untuk memastikan server sudah menerapkannya, cocokkan ID deployment dan SHA pada ringkasan
-Actions dengan log `Published` pada penerbit rilis atau `Superset dashboard applied` untuk Superset. Jika ada gangguan koneksi atau
-batas permintaan GitHub, proses akan mencoba lagi. GitHub tidak menerima konfirmasi balik dari pod.
-
-## Batch dan training
-
-Pilih **Batch** atau **Training** dengan mode **deploy** untuk mengganti kode pada
-eksekusi terjadwal berikutnya. Deploy tidak menjalankan job produksi saat tombol ditekan.
-Setiap target memiliki paket sendiri. Jika modul bersama atau `schema.sql` berubah,
-rilis kedua target dan periksa kompatibilitas skema dengan versi yang masih aktif.
-
-| Target | CronJob | Jadwal WIB |
-| --- | --- | --- |
-| Batch | `mta-batch-elt` | Setiap hari pukul 08.00 |
-| Training | `mta-train` | Senin pukul 10.00 dengan riwayat 365 hari |
-
-Saat pod mulai, [stage-release](stage.py) memeriksa checksum dan menyalin satu versi
-ke direktori terpisah. Job membaca kode itu hingga selesai, termasuk ketika rilis baru
-tiba. Jika paket hilang atau rusak, job berhenti sebelum menjalankan pipeline.
-Hanya pengelola tepercaya yang boleh mengubah `main` dan merilis kode. Proses produksi
-menggunakan hak akses database dan penyimpanan milik CronJob yang sudah ada.
-
-Untuk kedua mode, Woodpecker menjalankan [uji integrasi](test-jobs.sh) dengan 35 hari
-data sintetis, lake lokal, dan PostgreSQL sementara. Uji memeriksa hasil dua kali
-pemrosesan input yang sama, training, penyimpanan, pemuatan kembali, dan prediksi.
-Nilai metrik dari data uji ini tidak mengukur akurasi produksi.
-
-Operator bisa memeriksa kedua paket terpasang secara bersamaan dengan perintah berikut.
+Jalankan dari akar repositori dengan Python 3.13. Perintah pertama cukup untuk perubahan README. Dua perintah berikutnya memeriksa kode dan SQL menggunakan database sementara dalam Docker.
 
 ```bash
+python3 -B ci/check_readmes.py
+python3 -B -m unittest ci.test_dashboard_release ci.test_releases ci.test_scheduled
+docker run --rm --network none -v "$PWD:/repo:ro" -w /repo postgres:16.14 bash ci/test-mart.sh
+```
+
+Cari `0 problems`, `OK` dan `MTA and ERA5 mart checks passed`. Uji SQL memakai input sintetis. Untuk membandingkan jutaan baris asli, ikuti [verifikasi Tubes](../tubes/README.md#verifikasi).
+
+## Merilis satu komponen
+
+Buka [Deploy MTA via Woodpecker](https://github.com/fxrdhan/mta-subway-bigdata/actions/workflows/deploy.yml), pilih **Run workflow**, gunakan branch **main**, lalu pilih target dan mode.
+
+| Target | Cakupan perubahan | Kapan terlihat |
+| --- | --- | --- |
+| `Superset` | [Dataset, grafik, filter dan tata letak](../tubes/superset/provision_dashboard.py) | Setelah Superset menyinkronkan definisi dan lolos pemeriksaan kesehatan |
+| `Streamlit` | [Aplikasi, komponen grafik dan peta](../pipeline/app/) | Setelah proses aplikasi membaca paket baru |
+| `Streaming` | [Producer](../tugas_minggu10/streaming/producer.py), [Spark ETL](../tugas_minggu10/streaming/spark_etl.py) serta [Spark ELT](../tugas_minggu11/streaming/spark_elt.py) beserta aturan transformasi | Proses yang kodenya berubah dimulai ulang secara terkendali |
+| `Batch` | [Pengambilan dan pengolahan data harian](../pipeline/src/mta_pipeline/__main__.py) | Eksekusi `mta-batch-elt` berikutnya, setiap hari pukul 08.00 WIB |
+| `Training` | [Model penumpang, klaster dan ambang kepadatan](../pipeline/src/mta_pipeline/train.py) | Eksekusi `mta-train` berikutnya, Senin pukul 10.00 WIB |
+
+- **verify** adalah pilihan awal. Gunakan untuk menguji target tanpa memperbarui kode produksi.
+- **deploy** menjalankan pemeriksaan dan mengantrekan rilis ke server. Jalankan satu kali per target. Jika modul bersama atau `schema.sql` berubah, periksa [daftar berkas per target](release-files.json) dan kompatibilitas versi sebelum merilis Batch serta Training.
+
+[Workflow Actions](../.github/workflows/deploy.yml) memeriksa SHA terbaru, mencatat checksum paket pada GitHub Deployment dan menunggu hasil Woodpecker. Server memeriksa rilis secara berkala setiap 150 detik. Tunggu penerapan sebelum menambahkan commit baru ke `main` karena server memeriksa ulang SHA terbaru.
+
+## Memastikan hasil rilis
+
+Status sukses Actions mengonfirmasi permintaan rilis sudah lolos pemeriksaan. Konfirmasi penerapan dilakukan terpisah. Cocokkan **ID deployment** dan **SHA commit** dari run dengan bukti di bawah. Gunakan komputer dengan akses Kubernetes ke namespace proyek.
+
+### Streamlit dan Streaming
+
+[Penerbit](releases.py) memverifikasi SHA-256 dan menyimpan paket pada volume bersama. [Pengelola proses](launch.py) memeriksa versi tiap 10 detik dan mempertahankan proses yang berkasnya identik. Saat kode Spark berubah, proses sebelumnya berhenti sebelum penggantinya mulai. Checkpoint tetap dipakai.
+
+Isi `STREAMLIT_SHA` dan `STREAMING_SHA` dengan SHA lengkap dari masing-masing rilis. Jalankan pemeriksaan untuk target yang relevan.
+
+```bash
+kubectl -n mta-pipeline logs deployment/mta-release-sync --tail=20
+python3 ci/verify-runtime.py streamlit "$STREAMLIT_SHA"
+python3 ci/verify-runtime.py streaming "$STREAMING_SHA"
+```
+
+Cari `Published` pada log penerbit. [Pemeriksa runtime](verify-runtime.py) membandingkan berkas proses dengan paket yang disetujui. Untuk Streamlit, periksa kesehatan aplikasi. Untuk Streaming, tunggu batch dan offset Kafka maju pada ETL, ELT Load dan ELT Transform.
+
+### Batch dan Training
+
+[Persiapan Job](stage.py) memverifikasi paket dan menyalin satu versi ke direktori kerja. Rilis baru saat Job berjalan berlaku untuk eksekusi berikutnya. Jika paket rusak atau hilang, proses berhenti sebelum mengolah data.
+
+```bash
+python3 ci/verify-jobs.py
 python3 ci/verify-jobs.py --run
 ```
 
-Perintah tersebut membuat satu Job sementara dengan konfigurasi staging dan instalasi
-dependensi dari kedua CronJob. Job ini mengikuti aturan penempatan kedua CronJob.
-Jika `nodeSelector` atau `tolerations` keduanya berbeda, pemeriksaan berhenti sebelum
-Job dibuat. Pengujian memakai PostgreSQL lokal melalui soket Unix tanpa
-kredensial produksi. Periksa kedua baris `Staged` untuk ID dan SHA, lalu `PASS batch`
-dan `PASS training`. Kubernetes membersihkan Job setelah 15 menit. Untuk job terjadwal,
-periksa log kontainer `stage-release` dan hasil kontainer utama secara terpisah.
-Model aktif hanya diperbarui pada eksekusi training produksi.
+Tanpa `--run`, perintah memvalidasi manifest dengan dry-run. Dengan `--run`, [pemeriksa](verify-jobs.py) memakai aturan penempatan dua CronJob terpasang. Jika `nodeSelector` atau `tolerations` berbeda, proses berhenti sebelum membuat Job. Uji memakai 35 hari data sintetis, lake lokal dan PostgreSQL sementara melalui soket Unix. Cari dua baris `Staged`, `PASS batch` dan `PASS training`. Job dijadwalkan dibersihkan 15 menit setelah selesai.
 
-## Pemeriksaan operator
+Untuk eksekusi produksi, periksa log `stage-release` dan status container utama, lalu [periksa tanggal data dan model aktif](../pipeline/README.md#memeriksa-kesegaran-data). Merilis kode tidak memulai training produksi saat itu juga.
 
-Gunakan komputer yang memiliki akses Kubernetes ke namespace proyek. Salin SHA lengkap
-dari run masing-masing. Verifikasi streaming juga menggunakan akun baca Streamlit untuk
-memastikan batch dan offset Kafka terus bertambah pada ETL, ELT Load, dan ELT Transform.
+### Superset
+
+[Sinkronisasi Superset](../tubes/superset/k8s/sync_dashboard.py) memeriksa run, status deployment dan checksum sebelum memublikasikan definisi dashboard. Versi terakhir yang berhasil disimpan agar dapat dipulihkan saat proses dimulai ulang.
 
 ```bash
-python3 ci/verify-runtime.py streamlit "$STREAMLIT_SHA"
-python3 ci/verify-runtime.py streaming "$STREAMING_SHA"
-kubectl -n mta-pipeline logs deployment/mta-release-sync --tail=20
-```
-
-Jika server masih menyiapkan paket atau Spark baru mulai, tunggu hingga proses siap.
-Jika sinkronisasi gagal, periksa log penerbit, status workflow, dan apakah `main` sudah
-berubah. Untuk rollback, pulihkan file target melalui commit baru, lalu rilis kembali.
-Perubahan dependensi, skema database, image, dan konfigurasi Kubernetes memerlukan
-peninjauan terpisah. Perubahan format state Spark harus kompatibel dengan checkpoint.
-
-### Pemasangan sekali oleh operator
-
-`python3 ci/install-runtime.py cache` memvalidasi pemasangan dengan dry-run di cluster.
-Tambahkan `--apply` untuk memasang penerbit dan volume bersama pada kelas penyimpanan
-yang mendukung ReadWriteMany. Setelah kedua rilis pertama tersedia, jalankan
-`python3 ci/install-runtime.py ROLE --apply` untuk masing-masing `streamlit`, `producer`,
-`etl`, lalu `elt`. Periksa kesiapan setiap layanan dan kemajuan batch sebelum lanjut.
-Pemasangan mengganti pod satu kali. Jika manifest lama diterapkan ulang, periksa
-kembali pemasangan pengelola proses. Untuk CronJob yang sudah ada, tunggu sampai
-kedua paket tersedia, lalu jalankan `python3 ci/install-runtime.py batch --apply` dan
-`python3 ci/install-runtime.py training --apply`. Perintah ini hanya memperbarui cara
-pod menerima kode. Pemasangan awal dapat memakai manifest di `pipeline/k8s` setelah
-penerbit dan kedua rilis tersedia.
-
-### Pemeriksaan Superset
-
-```bash
-kubectl -n mta-pipeline logs deployment/mta-superset -c superset | rg 'Superset dashboard applied|Dashboard sync will retry'
-kubectl -n mta-pipeline exec deployment/mta-superset -c superset -- python -c 'import json,pathlib; r=json.loads(pathlib.Path("/state/superset/dashboard-release.json").read_text()); print(r["deployment"],r["sha"],r["sha256"])'
 kubectl -n mta-pipeline get deployment mta-superset
+kubectl -n mta-pipeline logs deployment/mta-superset -c superset --tail=100 \
+  | rg 'Superset dashboard applied|Dashboard sync will retry'
 ```
 
-Buka dashboard melalui Cloudflare Access, lalu uji filter dan chart cuaca.
-Untuk mengembalikan dashboard, buat commit di `main` yang memulihkan file dashboard
-ke versi yang diinginkan, tunggu pemeriksaan berhasil, lalu pilih `deploy`.
+Cocokkan ID dan SHA, lalu [uji ketiga filter](../tubes/superset/README.md#hasil-uji). Pemutakhiran mart, koneksi dan konfigurasi server dilakukan oleh operator secara terpisah.
 
-## Batas akses Superset
+## Jika hasil belum terlihat
 
-- Rilis ini memperbarui definisi dataset, chart, filter, dan susunan dashboard. Data mart,
-  snapshot, PostgreSQL, konfigurasi server, dan Streamlit berada di luar target Superset.
-- Hanya izinkan pengelola tepercaya mengubah `main` dan menjalankan rilis. File Python
-  yang disetujui dijalankan dengan hak proses Superset. Tinjau juga perubahan pada workflow.
-- GitHub Actions memakai token bawaan dengan izin terbatas. Woodpecker tidak memerlukan
-  kubeconfig. Akses baca HTTPS dari pod ke API dan file publik GitHub diperlukan.
-- Perubahan pada proses sinkronisasi atau konfigurasi server memerlukan pembaruan
-  terpisah oleh operator. Gunakan `bash ci/release-superset.sh dry-run` untuk meninjau
-  dan `bash ci/release-superset.sh deploy` untuk memperbarui instalasi yang sudah ada.
-  Perubahan konfigurasi ini dapat memulai ulang pod. Pemasangan awal memakai
-  [skrip instalasi](../tubes/superset/k8s/deploy.sh).
+| Gejala | Langkah berikutnya |
+| --- | --- |
+| PR belum bisa di-merge | Periksa status wajib, approval pemilik dan apakah branch sudah mengikuti `main` |
+| Actions mengatakan ada commit lebih baru | Periksa commit terbaru dan jalankan ulang pada `main` |
+| Actions sukses, log penerbit belum berubah | Tunggu siklus berikutnya dan periksa akses GitHub. Pembatasan permintaan API dapat menunda sinkronisasi |
+| Rilis aktif, dashboard menampilkan data lama | Periksa tanggal mart, penyegaran view, sumber dan jadwal [pipeline](../pipeline/README.md) |
+| Perlu mengembalikan versi | Pulihkan berkas target lewat PR baru, jalankan pemeriksaan dan rilis ulang. Pastikan format checkpoint dan skema kompatibel |
+
+<details>
+<summary>Pemasangan awal dan perubahan konfigurasi oleh operator</summary>
+
+Gunakan konteks Kubernetes yang sudah diverifikasi. Woodpecker menguji rilis tanpa akses langsung ke klaster. Server perlu akses HTTPS ke API dan berkas publik GitHub. Tinjau seluruh kode rilis karena proses produksi memakai hak layanan yang sudah ada.
+
+1. Jalankan `python3 ci/install-runtime.py cache` untuk validasi. Gunakan `--apply` setelah memastikan kelas penyimpanan mendukung ReadWriteMany.
+2. Terbitkan paket pertama dan tunggu `Published`. Gunakan `python3 ci/install-runtime.py ROLE` untuk memeriksa rencana setiap peran. Tambahkan `--apply` untuk menerapkan.
+3. Untuk layanan aktif, pasang `streamlit`, `producer`, `etl` dan `elt` satu per satu. Periksa kesiapan dan pergerakan offset setiap selesai satu langkah. Pemasangan dapat mengganti pod.
+4. Untuk CronJob, tunggu kedua paket tersedia dan Job aktif selesai. Pasang `batch` dan `training` lalu jalankan uji terisolasi di atas.
+5. Untuk Superset, ikuti [pemasangan server](../tubes/superset/README.md#pengoperasian-server). Perubahan komponen sinkronisasi dapat ditinjau dengan `bash ci/release-superset.sh dry-run` dan diterapkan menggunakan `bash ci/release-superset.sh deploy`. Pod dapat dimulai ulang.
+
+Perubahan dependensi, image, migrasi database dan manifes memerlukan peninjauan operator. Periksa pemasangan pengelola proses jika manifes lama pernah diterapkan kembali.
+
+</details>
