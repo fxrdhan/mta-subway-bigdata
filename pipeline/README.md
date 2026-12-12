@@ -23,10 +23,14 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public, etl, elt GRANT SELECT ON TABLES TO mt
 
 ## Run
 
+Use [Deploy MTA via Woodpecker](../ci/README.md) on GitHub Actions for routine releases.
+Select `Batch` or `Training` and choose `deploy`. The next scheduled job picks up that
+target's verified code. The manual job below runs against production immediately.
+
 In the cluster it runs as the CronJob `mta-batch-elt` (01:00 UTC daily) in the `mta-pipeline` namespace:
 
 ```bash
-sh k8s/deploy.sh                                   # publish the code (ConfigMaps), the CronJobs, and the app
+sh k8s/deploy.sh                                   # initial setup after publishing both releases
 kubectl -n mta-pipeline create job --from=cronjob/mta-batch-elt mta-batch-elt-manual
 kubectl -n mta-pipeline logs -f job/mta-batch-elt-manual
 ```
