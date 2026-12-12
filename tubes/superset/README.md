@@ -1,8 +1,8 @@
-# Superset · Membaca volume penumpang dan cuaca di New York
+# Superset · Membaca volume penumpang, keterlambatan dan cuaca di New York
 
 [Dashboard daring](https://superset.ismilelab-telu.com/superset/dashboard/mta-nyc-ridership/) · [Ekspor proyek](mta-nyc-superset.zip) · [Bukti visual](evidence/) · [Pipeline Tubes](../README.md)
 
-Dashboard ini membaca **mart ELT PostgreSQL** untuk 1 Januari sampai 28 Februari 2026. Tiga tab menjawab pertanyaan tentang volume harian, perubahan antarbulan, dan perbedaan volume saat hujan. Angka mengacu pada waktu New York. Streaming GTFS-RT ditampilkan terpisah di [Streamlit](../../pipeline/README.md).
+Dashboard ini membaca **mart ELT PostgreSQL** untuk 1 Januari sampai 28 Februari 2026. Empat tab menampilkan volume harian, perubahan antarbulan, perbedaan volume saat hujan dan hubungan keterlambatan dengan jumlah penumpang. Angka mengacu pada waktu New York. Streaming GTFS-RT ditampilkan terpisah di [Streamlit](../../pipeline/README.md).
 
 ## Demo singkat
 
@@ -10,6 +10,7 @@ Dashboard ini membaca **mart ELT PostgreSQL** untuk 1 Januari sampai 28 Februari
 2. Buka **Tren bulanan**. Januari mencatat 101.897.556 penumpang dan Februari 96.638.102. Bagikan tiap total dengan jumlah hari untuk membandingkan rata-rata harian.
 3. Atur **Periode** dari 1 Februari 2026 hingga sebelum 1 Maret 2026. Tambahkan **Borough** Manhattan dan **Metode bayar** OMNY. Pilih **Apply filters**. Total kini 52.730.522.
 4. Buka **Cuaca · ERA5**. Bandingkan dua batang pada jam yang sama dan lihat jumlah jam sampel di tabel. Hapus filter agar kembali ke seluruh snapshot.
+5. Buka **Keterlambatan · GTFS-RT**. Bandingkan volume pada jam dengan kereta terlambat dan acuan. Coba lagi tiga filter pada langkah 3.
 
 [Ringkasan harian](evidence/dashboard-overview.png) · [Tren bulanan](evidence/dashboard-monthly.png) · [Tiga filter aktif](evidence/dashboard-filters.png) · [Cuaca setelah filter](evidence/dashboard-weather-filters.png)
 
@@ -51,6 +52,23 @@ Kedua kondisi harus memiliki sampel agar muncul sebagai pasangan. Satu pasangan 
 | Februari + Manhattan + OMNY | 16 | 11 | 27 |
 | Staten Island + MetroCard | 19 | 23 | 42 |
 
+## Analisis keterlambatan
+
+![Perbandingan keterlambatan GTFS-RT dan acuan](evidence/dashboard-service.png)
+
+Sumbernya adalah [jurnal Subway Data NYC](https://subwaydata.nyc/), [jadwal dan pemetaan MTA](../README.md#dari-arsip-gtfs-rt-ke-fakta-per-jam), serta ERA5. Setiap observasi mewakili satu kompleks stasiun dalam satu jam. Sebuah jam masuk kelompok keterlambatan bila setidaknya satu estimasi kedatangan lebih dari lima menit di atas jadwal. Kelompok acuan memerlukan minimal satu pasangan jadwal dan tidak memiliki keterlambatan di atas ambang itu.
+
+Misalnya ada keterlambatan pada Selasa pukul 08.00 saat hujan di kompleks 602. Acuannya adalah rata-rata penumpang di kompleks 602 pukul 08.00 pada Senin–Jumat yang juga hujan dan tidak mencatat keterlambatan di atas lima menit. Jika kelompok acuan kosong, sampel dilewatkan. Setiap jam yang terlambat mendapat bobot sama. Sampel yang memiliki acuan dapat berbeda antara kondisi hujan dan kering.
+
+Filter periode memilih tanggal keterlambatan. Acuan tetap memakai Januari–Februari supaya bisa dibandingkan meski hanya satu hari dipilih. Filter metode bayar memilih volume pada kedua sisi. [SQL pembanding](service_source.sql) menyediakan kedua metode bayar, termasuk volume nol, agar jumlah sampel tetap konsisten. Kondisi salju tanpa hujan dikeluarkan sesuai definisi tab ERA5.
+
+| Filter | Stasiun × jam dengan pembanding | Rata-rata saat ada keterlambatan | Rata-rata acuan |
+| --- | ---: | ---: | ---: |
+| Tanpa filter | 248.158 | 394,4 | 373,3 |
+| [Februari, Manhattan, OMNY](evidence/dashboard-service-filters.png) | 37.591 | 711,6 | 653,4 |
+
+Rata-rata tanpa filter lebih tinggi 5,65% pada jam yang mengalami keterlambatan. Jam dengan lebih banyak kereta juga lebih berpeluang memiliki setidaknya satu kereta terlambat. Karena itu, selisih ini belum mengukur dampak kausal. Cuaca menggunakan satu titik di New York dan jadwal bersifat statis. Sebagian perjalanan yang dialihkan atau dibatalkan tidak bisa dinilai.
+
 ## Hasil uji
 
 Angka acuan ini berasal dari pengujian filter di browser terhadap agregasi SQL pada fakta ELT. Terapkan filter berurutan dan periksa perubahan semua visual terkait.
@@ -71,18 +89,19 @@ WHERE service_date >= DATE '2026-02-01' AND service_date < DATE '2026-03-01'
   AND borough = 'Manhattan' AND payment_method = 'omny';
 ```
 
-Pada pengujian server 12 Desember 2026, sebelas chart berhasil diperiksa. Pembandingan cuaca dengan SQL independen mencakup 255 kelompok kondisi. Pengujian juga mencakup penghapusan filter, respons saat satu kondisi tidak memiliki sampel, dan koneksi baca ke PostgreSQL. [Bukti konfigurasi koneksi](evidence/dashboard-connection.png)
+Pengujian awal mencakup sebelas chart penumpang dan cuaca. Enam visual tambahan untuk keterlambatan diperiksa dengan acuan di atas. Pembandingan cuaca dengan SQL independen mencakup 255 kelompok kondisi. Pengujian juga mencakup penghapusan filter, respons saat satu kondisi tidak memiliki sampel, dan koneksi baca ke PostgreSQL. [Bukti konfigurasi koneksi](evidence/dashboard-connection.png)
 
 ## Dari fakta ke dashboard
 
-Superset 6.1 menjalankan kueri melalui akun baca pada dua *materialized view*, yaitu hasil kueri yang disimpan PostgreSQL. Kedua view memakai `tubes_elt_mart.fact_ridership_detail` dan `dim_date`.
+Superset 6.1 menjalankan kueri melalui akun baca pada tiga *materialized view*, yaitu hasil kueri yang disimpan PostgreSQL. Dua view pertama memakai `tubes_elt_mart.fact_ridership_detail` dan `dim_date`.
 
 | View dalam `tubes_elt_mart` | Kegunaan |
 | --- | --- |
 | `dashboard_ridership_daily` | Meringkas fakta menjadi 5.811 baris untuk KPI, tren, distribusi dan perbandingan |
 | `dashboard_ridership_weather_hourly` | Menyimpan volume per jam, wilayah dan metode bayar beserta kondisi cuaca dan jenis hari |
+| `dashboard_ridership_service` | Menyimpan agregat 248.158 pasangan keterlambatan dan acuan menurut metode bayar, cuaca dan waktu |
 
-[Definisi dashboard](provision_dashboard.py) mengatur dua dataset, sebelas chart dan tiga filter. ZIP ekspor membawa konfigurasi Superset. Instance tujuan tetap membutuhkan database yang berisi kedua view.
+[Definisi dashboard](provision_dashboard.py) mengatur tiga dataset, 17 chart dan tiga filter. ZIP ekspor membawa konfigurasi Superset. Instance tujuan tetap membutuhkan database yang berisi ketiga view.
 
 ## Menjalankan dashboard lokal
 
@@ -102,17 +121,20 @@ docker exec -e SUPERSET_CONFIG_PATH=/opt/tubes-superset/superset_config.py \
 
 [Buka dashboard lokal](http://127.0.0.1:8088/superset/dashboard/mta-nyc-ridership/) dan ikuti demo di atas. Untuk ekspor baru, tambahkan `--export /tmp/tubes_mta_dashboard.zip` pada perintah publikasi, lalu salin dengan `docker cp mta-tubes-superset:/tmp/tubes_mta_dashboard.zip ./tubes_mta_dashboard.zip`.
 
-Jika fakta diperbarui, segarkan kedua view sebelum membandingkan angka.
+Jika fakta diperbarui, segarkan ketiga view sebelum membandingkan angka.
 
 ```bash
 docker exec mta-tubes-postgres psql -X -U postgres -d mta_tubes -v ON_ERROR_STOP=1 \
   -c 'REFRESH MATERIALIZED VIEW tubes_elt_mart.dashboard_ridership_daily' \
-  -c 'REFRESH MATERIALIZED VIEW tubes_elt_mart.dashboard_ridership_weather_hourly'
+  -c 'REFRESH MATERIALIZED VIEW tubes_elt_mart.dashboard_ridership_weather_hourly' \
+  -c 'REFRESH MATERIALIZED VIEW tubes_elt_mart.dashboard_ridership_service'
 ```
 
 ## Pengoperasian server
 
 Gunakan [target Superset di GitHub Actions](../../ci/README.md) untuk merilis definisi chart dan filter. Rilis ini memakai mart yang sudah tersedia. Penggantian snapshot dilakukan terpisah.
+
+Untuk memperluas instalasi dua sumber yang memakai snapshot identik, periksa konteks Kubernetes dan hasil perintah `verify` tiga sumber terlebih dahulu. Jalankan `bash tubes/superset/k8s/add_service.sh` **sekali** sebelum merilis dashboard. Skrip mencocokkan sidik data dasar, menyalin fakta per jam dari mart ELT lokal dan membangun view dalam satu transaksi. Tabel lama tetap tersedia. Skrip menolak menimpa fakta yang sudah ada. Pengujian ulang memakai [pemeriksaan mart](k8s/check_mart.sql).
 
 <details>
 <summary>Pemasangan awal oleh operator dan pemeriksaan kesamaan mart</summary>
@@ -124,7 +146,7 @@ bash tubes/superset/k8s/deploy.sh
 kubectl -n mta-pipeline get pods -l app=mta-superset
 ```
 
-Saat PostgreSQL siap, muat arsip mart yang sudah lulus verifikasi dan sudah memiliki kedua view. Skrip memeriksa SHA-256, memulihkan dalam satu transaksi dan berhenti jika skema sudah ada.
+Saat PostgreSQL siap, muat arsip mart yang sudah lulus verifikasi dan sudah memiliki ketiga view. Skrip memeriksa SHA-256, memulihkan dalam satu transaksi dan berhenti jika skema sudah ada.
 
 ```bash
 work=$(mktemp -d)

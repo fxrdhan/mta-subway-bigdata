@@ -1,4 +1,4 @@
-# Panduan Tubes · Dari dua sumber ke dua tabel fakta
+# Panduan Tubes · Tiga sumber dan dua tabel fakta per jalur
 
 [Ringkasan proyek](../README.md) · [Manifest](mta-weather-2026-01_02.manifest.json) · [Benchmark](benchmark/README.md) · [Superset](superset/README.md)
 
@@ -18,8 +18,11 @@ Tujuan eksperimen ini adalah memindahkan lokasi transformasi sambil menjaga inpu
 | --- | --- | --- |
 | [MTA Subway Hourly Ridership](https://data.ny.gov/d/5wq4-mkjj), NY Open Data | Jam lokal × kompleks stasiun × metode bayar × kelas tarif | 3.517.710 baris, 12 kolom, CSV harian terkompresi |
 | [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api), ERA5 | Satu jam UTC pada satu grid yang dipilih dari koordinat Central Park | Satu respons JSON dengan 1.440 jam suhu, kode cuaca, presipitasi, hujan dan salju |
+| [Subway Data NYC](https://subwaydata.nyc/data-schema) | Estimasi kedatangan di satu peron sepanjang perjalanan | 61 jurnal CSV terkompresi, 459.450 catatan perjalanan dan 12.392.022 catatan pemberhentian sebelum penyaringan |
 
-Kedua sumber dikumpulkan oleh [`extract_etl_source1()` dan `extract_etl_source2()`](../src/tubes_snapshot.py). Snapshot `mta-weather-2026-01_02` dibekukan pada 11 Desember 2026. Manifest mencatat waktu ekstraksi, sidik data harian, ukuran berkas, SHA-256 dan hasil pemeriksaan.
+**Referensi operasional.** [Jadwal MTA versi 5 Desember 2025](https://mobilitydatabase.org/feeds/gtfs/mdb-516) berlaku 8 Desember 2025–16 Mei 2026. [Peta kompleks MTA](https://data.ny.gov/d/5f5g-n3cz) menghubungkan kode peron ke ID kompleks. Referensi stasiun adalah salinan pada waktu ekstraksi, sehingga perubahan pemetaan historis mungkin memengaruhi cakupan. [Manifest GTFS-RT](gtfs-history-2026-01_02.manifest.json) mencatat SHA-256 setiap arsip dan terikat pada checksum manifest dasar.
+
+Data penumpang dan cuaca dikumpulkan oleh [`extract_etl_source1()` dan `extract_etl_source2()`](../src/tubes_snapshot.py). Snapshot `mta-weather-2026-01_02` dibekukan pada 11 Desember 2026. Manifest mencatat waktu ekstraksi, sidik data harian, ukuran berkas, SHA-256 dan hasil pemeriksaan.
 
 - Data penumpang disediakan Metropolitan Transportation Authority. Metadata yang direkam tidak mencantumkan lisensi eksplisit. Rujuk ketentuan NY Open Data saat menggunakan data.
 - Cuaca berasal dari [Copernicus Climate Change Service, ERA5](https://confluence.ecmwf.int/spaces/CKB/pages/76414402/ERA5+data+documentation) melalui [Open-Meteo](https://open-meteo.com/en/licence), dengan atribusi CC BY 4.0. Nilai satu grid mewakili konteks kota. Kondisi tiap stasiun dapat berbeda.
@@ -37,6 +40,16 @@ Misalkan MTA mencatat penumpang pada **12 Januari pukul 10.00–11.00 di New Yor
 Penggabungan memakai `LEFT JOIN` banyak-ke-satu pada `transit_hour_utc`. Banyak kategori tarif dan stasiun pada jam yang sama memperoleh satu kondisi cuaca. Gunakan satu nilai per jam untuk menghitung curah hujan. Menjumlahkan `rain_mm` di seluruh baris fakta akan menghitung jam yang sama berulang kali.
 
 Periode lokal dimulai 1 Januari 2026 dan berakhir sebelum 1 Maret 2026. Arsip UTC mencakup 1 Maret agar jam terakhir tetap punya pasangan akumulasi. Dari 1.440 jam arsip, 1.416 jam dipakai sebagai kunci. Periode ini tidak melewati pergantian waktu musim panas.
+
+## Dari arsip GTFS-RT ke fakta per jam
+
+1. Baca [jurnal perjalanan Subway Data NYC](https://subwaydata.nyc/how-it-works) dari 31 Desember sampai 1 Maret. Dua tanggal tambahan menangkap perjalanan di batas periode. Hanya kedatangan Januari–Februari di New York masuk mart. Ini adalah arsip historis yang diolah secara batch. Sistem Kafka dan Spark untuk feed langsung tetap berjalan terpisah.
+2. Ambil prediksi kedatangan terakhir jika selisihnya dengan waktu peron hilang dari feed maksimal 120 detik. Gabungkan duplikat perjalanan dan peron dengan waktu identik. Abaikan waktu yang saling bertentangan.
+3. Terapkan kalender layanan beserta pengecualian hari libur. Cocokkan rute, arah, waktu awal terjadwal dan peron. Hanya pasangan unik yang dihitung. Kunci waktu awal jurnal menggunakan jam dinding yang dikodekan relatif ke tengah malam UTC. Untuk kedatangan, jadwal dihitung dari tengah malam New York dan mendukung jam di atas 24.00.
+4. Hitung selisih kedatangan dengan jadwal dalam detik. Pertahankan selisih bertanda dalam rentang ±3 jam. Kedatangan lebih dari 300 detik setelah jadwal dihitung terlambat. Semua ini merupakan estimasi berbasis prediksi terakhir. [SQL bersama](sql/gtfs_staging.sql) dijalankan pada DuckDB melalui Python untuk ETL dan pada PostgreSQL sesudah COPY untuk ELT.
+5. Ringkas penumpang pada kunci kompleks dan jam, lalu gunakan LEFT JOIN ke ringkasan kereta. [Fakta stasiun per jam](sql/service_schema.sql) menyimpan volume, cuaca, jumlah kedatangan, jumlah pasangan jadwal, jumlah terlambat dan total selisih detik. Kunci primer gabungan serta FK tanggal dan kompleks menjaga integritas.
+
+Gunakan `fact_station_hour` untuk menghitung jumlah kedatangan. Gunakan `ridership_service_detail` untuk melihat 3.517.710 baris detail tarif dengan konteks layanan, total 23 kolom. Penjumlahan kedatangan pada view detail akan menghitung satu kereta beberapa kali. Dari 597.660 kombinasi stasiun dan jam, 6.053 tanpa kedatangan yang lolos saringan dan 26.819 lainnya tidak memiliki jadwal cocok. Keduanya tetap memiliki data penumpang. Nilai keterlambatan tetap NULL.
 
 ## Memakai snapshot
 
@@ -59,6 +72,9 @@ data/raw/tubes/
 ```bash
 uv sync --locked --python 3.13
 export TUBES_SNAPSHOT_DIR="$PWD/data/raw/tubes/mta-weather-2026-01_02"
+export TUBES_GTFS_DIR="$PWD/data/raw/tubes/history"
+uv run --locked python src/tubes_gtfs.py fetch --directory "$TUBES_GTFS_DIR"
+uv run --locked python src/tubes_gtfs.py verify --directory "$TUBES_GTFS_DIR"
 export TUBES_OUTPUT_DIR="$PWD/data/raw/tubes/notebook-output"
 mkdir -p "$TUBES_OUTPUT_DIR"
 cmp "$TUBES_SNAPSHOT_DIR/manifest.json" tubes/mta-weather-2026-01_02.manifest.json
@@ -77,7 +93,7 @@ uv run --locked python src/tubes_snapshot.py fetch --snapshot-dir data/raw/tubes
 uv run --locked python src/tubes_snapshot.py verify --snapshot-dir data/raw/tubes/recapture
 ```
 
-Hasil ini berguna untuk memeriksa proses ekstraksi. Waktu pengambilan, isi sumber dan metadata dapat berubah. [Pembaca snapshot](../src/tubes_notebook.py) mencocokkan seluruh manifest dengan acuan Git, sehingga tangkapan baru dengan manifest berbeda akan ditolak. Gunakan arsip tim untuk mengulang angka laporan. Untuk demonstrasi tanpa arsip, gunakan uji SQL kecil di README utama.
+Hasil ini berguna untuk memeriksa proses ekstraksi. Waktu pengambilan, isi sumber dan metadata dapat berubah. [Pembaca snapshot](../src/tubes_notebook.py) mencocokkan seluruh manifest dengan acuan Git, sehingga tangkapan baru dengan manifest berbeda akan ditolak. Gunakan arsip tim untuk mengulang angka laporan. Jika checksum jadwal, peta atau jurnal berubah, salin folder `history` tim dan jalankan `verify` kembali. Untuk demonstrasi tanpa arsip, gunakan uji SQL kecil di README utama.
 
 </details>
 
@@ -99,6 +115,8 @@ Untuk koneksi langsung, kosongkan `TUBES_PG_CONTAINER` dengan `unset TUBES_PG_CO
 
 ## Menjalankan notebook snapshot
 
+Pertahankan `TUBES_GTFS_DIR` dari langkah pertama agar kedua jalur membaca jurnal yang sama. Tanpa variabel tersebut, notebook hanya menjalankan eksperimen dasar penumpang dan cuaca. Keduanya memerlukan `TUBES_SNAPSHOT_DIR`.
+
 Kedua notebook dipakai juga untuk tugas mingguan. Di Jupyter, jalankan hanya dua sel kode pertama di bagian **snapshot Tubes**. Untuk eksekusi otomatis, perintah berikut menghapus sel bertag `mta-live` dari salinan yang dijalankan. File sumber tetap utuh.
 
 ```bash
@@ -112,14 +130,14 @@ done
 
 | Jalur | Yang terjadi | Keluaran |
 | --- | --- | --- |
-| [ETL](../tugas_minggu10/ETL_Pipeline.ipynb) | [PyArrow](../src/tubes_notebook.py) membaca CSV, menyesuaikan jam dan menggabungkan ERA5 | `$TUBES_OUTPUT_DIR/etl.parquet` berisi 18 kolom |
+| [ETL](../tugas_minggu10/ETL_Pipeline.ipynb) | [PyArrow](../src/tubes_notebook.py) membaca CSV, menyesuaikan jam dan menggabungkan ERA5 | `$TUBES_OUTPUT_DIR/etl.parquet` berisi 18 kolom serta `station_hour.parquet` berisi 15 kolom |
 | [ELT](../tugas_minggu11/ELT_Pipeline.ipynb) | [Pemuat](../src/tubes_warehouse.py) mengirim CSV dan JSON langsung ke PostgreSQL lewat `COPY` | Tiga skema ELT dan hasil verifikasi di notebook keluaran |
 
 ### Bagaimana ELT membangun mart?
 
 1. [Raw](sql/elt_raw.sql) menyimpan kolom CSV sebagai teks di `tubes_elt_raw.ridership` dan respons utuh di `weather_response`. Tabel `snapshot_run` mencatat identitas snapshot dan waktu pemuatan.
 2. [Staging](sql/elt_staging.sql) membentuk tipe data di `tubes_elt_staging.ridership`, mengubah JSON menjadi `weather_hourly` dan menyusun view `ridership_weather`.
-3. [Pemuatan fakta](sql/detail_load.sql) mengisi tiga dimensi dan `tubes_elt_mart.fact_ridership_detail` dalam transaksi yang sama. ELT dapat dijalankan sendiri dengan `uv run --locked python src/tubes_warehouse.py elt --container "$TUBES_PG_CONTAINER"`.
+3. [Pemuatan fakta](sql/detail_load.sql) mengisi tiga dimensi dan `tubes_elt_mart.fact_ridership_detail` dalam transaksi yang sama. ELT dapat dijalankan sendiri dengan `uv run --locked python src/tubes_warehouse.py elt --container "$TUBES_PG_CONTAINER" --gtfs-dir "$TUBES_GTFS_DIR"`.
 
 ## Tabel fakta detail PostgreSQL
 
@@ -127,10 +145,10 @@ Setelah notebook selesai, jalankan `load` untuk memuat ETL dan memeriksa ELT. Ji
 
 ```bash
 uv run --locked python src/tubes_warehouse.py load \
-  --container "$TUBES_PG_CONTAINER" --snapshot-dir "$TUBES_SNAPSHOT_DIR" \
+  --container "$TUBES_PG_CONTAINER" --gtfs-dir "$TUBES_GTFS_DIR" --snapshot-dir "$TUBES_SNAPSHOT_DIR" \
   --etl "$TUBES_OUTPUT_DIR/etl.parquet"
 uv run --locked python src/tubes_warehouse.py verify \
-  --container "$TUBES_PG_CONTAINER" --snapshot-dir "$TUBES_SNAPSHOT_DIR"
+  --container "$TUBES_PG_CONTAINER" --gtfs-dir "$TUBES_GTFS_DIR" --snapshot-dir "$TUBES_SNAPSHOT_DIR"
 ```
 
 ### Struktur fakta dan dimensi
@@ -176,11 +194,13 @@ GROUP BY table_schema;
 | [Pemeriksaan fakta](sql/detail_verify.sql) | Melewati ambang 200.000 baris dan 12 kolom, 1 PK, 3 FK, 0 baris yatim |
 | [Pemeriksaan ELT](sql/elt_verify.sql) | Provenans snapshot, jumlah baris dan cakupan cuaca tiap lapisan sesuai |
 | [Perbandingan berdasarkan PK](sql/elt_parity.sql) | `matched rows= 3517710` dan `differing rows= 0` untuk seluruh kolom |
+| [Perbandingan fakta stasiun per jam](sql/service_parity.sql) | 597.660 baris × 15 kolom, 0 perbedaan, 198.535.658 penumpang dan 10.560.069 transfer |
+| [Cakupan GTFS-RT](sql/service_verify.sql) | 591.607 stasiun × jam dengan kedatangan, 564.788 dengan jadwal cocok. 8.592.746 kedatangan dapat dibandingkan dengan jadwal |
 
 Jika hasil berbeda, periksa manifest dan lokasi `etl.parquet` sebelum menjalankan ulang. Data yang sudah tersimpan memiliki [catatan asal ETL](sql/etl_provenance.sql) dan identitas snapshot ELT. Gunakan database uji terpisah untuk eksperimen dengan versi input lain.
 
 Setelah keduanya cocok, lanjutkan ke [benchmark](benchmark/README.md) atau [publikasi dashboard Superset](superset/README.md). Untuk kembali ke tugas mingguan, hapus variabel mode snapshot di terminal yang sama.
 
 ```bash
-unset TUBES_SNAPSHOT_DIR TUBES_OUTPUT_DIR TUBES_PG_CONTAINER TUBES_PG_DATABASE
+unset TUBES_GTFS_DIR TUBES_SNAPSHOT_DIR TUBES_OUTPUT_DIR TUBES_PG_CONTAINER TUBES_PG_DATABASE
 ```

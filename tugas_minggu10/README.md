@@ -6,7 +6,7 @@
 
 Bagaimana memastikan data yang sampai ke PostgreSQL sudah bersih dan totalnya sesuai dengan hasil pengolahan? Minggu 10 menerapkan rancangan **Extract → Transform → Load** dari [Minggu 9](../docs/diagrams/pipeline_etl_elt/README.md). Ada dua jalur. Batch mengolah riwayat jumlah penumpang. Streaming menghitung keterlambatan dari pembaruan perjalanan kereta.
 
-> Untuk menilai tugas mingguan, buka bagian **Implementasi ETL Pipeline** di notebook dan mulai dari Bagian A. Blok **snapshot Tubes** di awal hanya dipakai dalam [eksperimen MTA dan ERA5](../tubes/README.md#menjalankan-notebook-snapshot).
+> Untuk menilai tugas mingguan, buka bagian **Implementasi ETL Pipeline** di notebook dan mulai dari Bagian A. Blok **snapshot Tubes** di awal hanya dipakai dalam [eksperimen MTA, ERA5 dan arsip GTFS-RT](../tubes/README.md#menjalankan-notebook-snapshot).
 
 ## Hasil eksekusi yang dikumpulkan
 
