@@ -1031,16 +1031,17 @@ def build_nyc_silhouette_map(
 # ---------------------------------------------------------------------------
 # DATA LAYER
 # ---------------------------------------------------------------------------
-@st.cache_resource
-def connection() -> psycopg.Connection:
-    return psycopg.connect(application_name="mta-app", autocommit=True)
+def read_frame(sql: str, params: tuple = ()) -> pd.DataFrame:
+    # Each query owns its connection. An idle session can be closed by PostgreSQL.
+    with psycopg.connect(application_name="mta-app", autocommit=True, connect_timeout=10) as db:
+        with db.cursor() as cur:
+            cur.execute(sql, params)
+            return pd.DataFrame(cur.fetchall(), columns=[c.name for c in cur.description])
 
 
 @st.cache_data(ttl=600, show_spinner=False)
 def query(sql: str, params: tuple = ()) -> pd.DataFrame:
-    with connection().cursor() as cur:
-        cur.execute(sql, params)
-        return pd.DataFrame(cur.fetchall(), columns=[c.name for c in cur.description])
+    return read_frame(sql, params)
 
 
 @st.cache_resource(ttl=3600, show_spinner=False)
@@ -1674,6 +1675,60 @@ def hourly_patterns(s: str) -> None:
 # ---------------------------------------------------------------------------
 # TAB 4: KETERLAMBATAN
 # ---------------------------------------------------------------------------
+def live_gtfs(all_tables: dict[str, set[str]]) -> None:
+    batch_tables = {"elt": "gtfs_transform_batch", "etl": "gtfs_stream_batch"}
+    enabled = [name for name in batch_tables if "gtfs_delay_minute" in all_tables.get(name, set())]
+    if not enabled:
+        st.info("Belum ada data GTFS-RT yang bisa dibaca.")
+        return
+    a, b, c = st.columns(3)
+    schema = a.selectbox("Jalur streaming", enabled, format_func=str.upper, key="live_schema")
+    minutes = b.selectbox("Rentang observasi", [15, 30, 60, 120], format_func=lambda n: f"{n} menit")
+    interval = c.selectbox("Perbarui setiap", [30, 60], index=int(schema == "elt"),
+                           format_func=lambda n: f"{n} detik", key=f"refresh_{schema}")
+
+    @st.fragment(run_every=interval)
+    def refresh():
+        rows = read_frame(
+            f"SELECT minute, route_id, sum(observations)::bigint AS observasi, "
+            f"sum(delay_observations)::bigint AS sampel, sum(sum_delay_s)::float8 AS detik "
+            f"FROM {schema}.gtfs_delay_minute WHERE minute > "
+            f"(SELECT max(minute) FROM {schema}.gtfs_delay_minute) - make_interval(mins => %s) "
+            "GROUP BY minute, route_id ORDER BY minute, route_id", (minutes,),
+        )
+        if rows.empty:
+            st.info("Belum ada observasi untuk jalur ini.")
+            return
+        latest = pd.Timestamp(rows.minute.max()).tz_convert(NY_TZ)
+        age = int((pd.Timestamp.now(tz=NY_TZ) - latest).total_seconds() // 60)
+        if age > 5:
+            st.warning(f"Data terakhir sudah berumur {age} menit.")
+        a, b, c = st.columns(3)
+        with a:
+            kpi_card("Observasi terakhir", latest.strftime("%H.%M"), latest.strftime("%d %b %Y · New York"))
+        with b:
+            kpi_card("Observasi", fmt(rows.observasi.sum()), f"{minutes} menit hingga observasi terakhir")
+        with c:
+            kpi_card("Jalur aktif", str(rows.route_id.nunique()), f"Pembaruan setiap {interval} detik")
+        series = rows.groupby("minute", as_index=False)[["observasi", "sampel", "detik"]].sum()
+        series["Rata-rata keterlambatan (detik)"] = series.detik / series.sampel.where(series.sampel > 0)
+        series["Jam New York"] = series.minute.dt.tz_convert(NY_TZ).dt.strftime("%H:%M")
+        st.line_chart(series, x="Jam New York", y="Rata-rata keterlambatan (detik)")
+        routes = rows.groupby("route_id")[["observasi", "sampel", "detik"]].sum()
+        routes["Rata-rata (detik)"] = (routes.pop("detik") / routes.sampel.where(routes.sampel > 0)).round(1)
+        st.dataframe(routes.sort_values("observasi", ascending=False), width="stretch")
+        table = batch_tables[schema]
+        if table in all_tables[schema]:
+            st.subheader(f"10 batch terakhir · {schema.upper()}")
+            batches = read_frame(
+                f"SELECT batch_id, processed_at, messages, minute_rows, arrivals, alerts, seconds "
+                f"FROM {schema}.{table} ORDER BY batch_id DESC LIMIT 10"
+            )
+            st.dataframe(batches, hide_index=True, width="stretch")
+
+    refresh()
+
+
 def delays(s: str, all_tables: dict[str, set[str]]) -> None:
     gtfs_s = resolve_gtfs_schema(s, all_tables)
     if gtfs_s is None:
@@ -2168,7 +2223,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-TAB_NAMES = ["Ringkasan", "Kawasan & Stasiun", "Pola Jam", "Keterlambatan", "Prediksi", "Status Sistem"]
+TAB_NAMES = ["Ringkasan", "Kawasan & Stasiun", "Pola Jam", "Keterlambatan", "Live GTFS", "Prediksi", "Status Sistem"]
 active_tab = st.pills(
     "Navigasi",
     TAB_NAMES,
@@ -2188,6 +2243,8 @@ elif active_tab == "Pola Jam":
     hourly_patterns(source)
 elif active_tab == "Keterlambatan":
     delays(source, tables)
+elif active_tab == "Live GTFS":
+    live_gtfs(tables)
 elif active_tab == "Prediksi":
     prediction(source, tables)
 else:
