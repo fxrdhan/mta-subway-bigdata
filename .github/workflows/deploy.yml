@@ -1,11 +1,17 @@
-name: Deploy Superset via Woodpecker
-run-name: Superset ${{ inputs.mode }} · ${{ github.ref_name }}
+name: Deploy MTA via Woodpecker
+run-name: ${{ inputs.target }} ${{ inputs.mode }} · ${{ github.ref_name }}
 
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: "Application (Streaming includes the producer, Spark ETL and Spark ELT)"
+        required: true
+        type: choice
+        default: Superset
+        options: [Superset, Streamlit, Streaming]
       mode:
-        description: "verify checks the release only. deploy queues a production dashboard sync."
+        description: "verify checks the release only. deploy queues a production release."
         required: true
         type: choice
         default: verify
@@ -17,7 +23,7 @@ permissions:
   statuses: read
 
 concurrency:
-  group: superset-release
+  group: mta-release-${{ inputs.target }}
   cancel-in-progress: false
 
 jobs:
@@ -26,6 +32,7 @@ jobs:
     timeout-minutes: 22
     env:
       GH_TOKEN: ${{ github.token }}
+      TARGET: ${{ inputs.target }}
       MODE: ${{ inputs.mode }}
     steps:
       - name: Require the current main commit and a passing Woodpecker check
@@ -34,6 +41,7 @@ jobs:
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "::error::Select main"; exit 1; }
           [[ "$MODE" == verify || "$MODE" == deploy ]]
+          [[ "$TARGET" == Superset || "$TARGET" == Streamlit || "$TARGET" == Streaming ]]
           repo="repos/$GITHUB_REPOSITORY"
           for attempt in {1..50}; do
             [[ "$(gh api "$repo/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] ||
@@ -53,20 +61,33 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          target=superset-verify
-          if [[ "$MODE" == deploy ]]; then target=superset-production; fi
+          component=${TARGET,,}
+          target="$component-verify"
+          if [[ "$MODE" == deploy ]]; then target="$component-production"; fi
           repo="repos/$GITHUB_REPOSITORY"
-          digest=$(gh api "$repo/contents/tubes/superset/provision_dashboard.py?ref=$GITHUB_SHA" \
-            --jq .content | base64 --decode | sha256sum | cut -d' ' -f1)
+          content() {
+            gh api "$repo/contents/$1?ref=$GITHUB_SHA" --jq .content | base64 --decode
+          }
+          if [[ "$TARGET" == Superset ]]; then
+            digest=$(content tubes/superset/provision_dashboard.py | sha256sum | cut -d' ' -f1)
+          else
+            paths=$(content ci/release-files.json | jq -er --arg component "$component" \
+              '.[$component] | add[]' | LC_ALL=C sort)
+            digest=$(while IFS= read -r path; do
+              [[ "$path" =~ ^(pipeline/app|tugas_minggu1[01]/streaming)/[A-Za-z0-9_]+\.(py|geojson)$ ]] || exit 1
+              hash=$(content "$path" | sha256sum | cut -d' ' -f1) || exit 1
+              printf '%s  %s\n' "$hash" "$path"
+            done <<<"$paths" | sha256sum | cut -d' ' -f1)
+          fi
           [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
           request=$(jq -n --arg sha "$GITHUB_SHA" --arg env "$target" \
             --arg digest "$digest" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" '{
             ref:$sha, environment:$env, task:"deploy", auto_merge:false,
             payload:{run_id:$run, attempt:$attempt, sha256:$digest},
             required_contexts:["ci/woodpecker/push/check"],
-            production_environment:($env=="superset-production"),
-            transient_environment:($env=="superset-verify"),
-            description:("Superset " + $env)
+            production_environment:($env | endswith("-production")),
+            transient_environment:($env | endswith("-verify")),
+            description:("MTA " + $env)
           }')
           id=$(gh api "$repo/deployments" --input - --jq .id <<<"$request")
           [[ "$id" =~ ^[0-9]+$ ]]
@@ -83,8 +104,8 @@ jobs:
                 [[ "$state" == success && "$url" == https://*/repos/*/pipeline/* ]] || exit 1
                 if [[ "$MODE" == deploy ]]; then
                   [[ "$(gh api "$repo/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
-                  echo "Dashboard queued. The server checks successful runs every 150 seconds." >> "$GITHUB_STEP_SUMMARY"
-                  echo "Confirm deployment $id and the commit in the Superset log." >> "$GITHUB_STEP_SUMMARY"
+                  echo "Release queued. The server checks successful runs every 150 seconds." >> "$GITHUB_STEP_SUMMARY"
+                  echo "Confirm deployment $id and the commit in the $TARGET runtime logs." >> "$GITHUB_STEP_SUMMARY"
                 fi
                 exit 0 ;;
             esac

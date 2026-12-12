@@ -1,15 +1,15 @@
 when:
   - event: deployment
     branch: main
-    evaluate: 'CI_PIPELINE_DEPLOY_TARGET == "superset-production" && CI_PIPELINE_DEPLOY_TASK == "deploy"'
+    evaluate: '(CI_PIPELINE_DEPLOY_TARGET == "superset-production" || CI_PIPELINE_DEPLOY_TARGET == "streamlit-production" || CI_PIPELINE_DEPLOY_TARGET == "streaming-production") && CI_PIPELINE_DEPLOY_TASK == "deploy"'
 
 depends_on: [check]
 concurrency:
   limit: 1
-  group: superset-production
+  group: mta-production
 
 steps:
-  - name: validate-dashboard-release
+  - name: validate-release
     image: alpine/k8s:1.34.1
     commands:
       - bash ci/check-release.sh

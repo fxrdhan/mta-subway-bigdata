@@ -9,8 +9,10 @@ steps:
   - name: check-source
     image: python:3.13-slim
     commands:
-      - python -m compileall -q src pipeline/src pipeline/app tubes/superset
-      - python -m unittest ci.test_dashboard_release
+      - python -m compileall -q src pipeline/src pipeline/app tubes/superset tugas_minggu10/streaming tugas_minggu11/streaming ci
+      - python -m unittest ci.test_dashboard_release ci.test_releases
+      - PYTHONPATH=tubes/superset/k8s python ci/releases.py check
+      - bash -n ci/check-release.sh
       - bash -n tubes/superset/k8s/deploy.sh
       - bash -n tubes/superset/k8s/load_mart.sh
       - sh -n tubes/superset/k8s/serve.sh
