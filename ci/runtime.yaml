@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mta-release-cache
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: STORAGE_CLASS
+  resources:
+    requests:
+      storage: 32Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mta-release-sync
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: mta-release-sync}
+  template:
+    metadata:
+      labels: {app: mta-release-sync}
+      annotations: {mta/release-tools: "TOOLS_VERSION"}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: publisher
+          image: python:3.13-slim
+          command: ["python", "-Bu", "/opt/mta/releases.py", "watch"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {cpu: 200m, memory: 96Mi}
+          volumeMounts:
+            - {name: tools, mountPath: /opt/mta, readOnly: true}
+            - {name: releases, mountPath: /releases}
+      volumes:
+        - name: tools
+          configMap: {name: mta-release-tools}
+        - name: releases
+          persistentVolumeClaim: {claimName: mta-release-cache}
