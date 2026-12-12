@@ -55,6 +55,16 @@ Gunakan `fact_station_hour` untuk menghitung jumlah kedatangan. Gunakan `ridersh
 
 Jalankan semua perintah dari **akar repositori**, tempat `pyproject.toml` dan `uv.lock` berada. Gunakan Bash, [uv](https://docs.astral.sh/uv/), Python 3.13 dan Docker. Untuk PostgreSQL yang sudah tersedia, gunakan opsi koneksi langsung di bawah.
 
+### Uji lengkap satu perintah
+
+Dari clone baru dengan Docker aktif, uv dan dua arsip pada bagian berikut di satu folder, jalankan perintah ini. Siapkan ruang kosong sekitar 10 GiB untuk database sementara dan file kerja. Ganti folder unduhan sesuai tempat penyimpanan.
+
+```bash
+bash ci/replay-tubes.sh "$HOME/Downloads"
+```
+
+[Skrip uji](../ci/replay-tubes.sh) membuka dua arsip terverifikasi, menjalankan bagian snapshot kedua notebook, memuat dua jalur, menguji kesamaan, menjalankan delapan kueri dan menghitung ulang KPI tanpa filter serta kombinasi tiga filter. Container pengujian dihapus saat selesai. Notebook, hasil kueri dan log pemuatan tersimpan di `data/raw/tubes/replay-<nomor proses>/`. Simpan pengukuran waktu melalui prosedur benchmark terpisah. Gunakan langkah manual di bawah bila perlu menyimpan PostgreSQL untuk Superset.
+
 ### 1. Siapkan data asli
 
 Unduh **MTA_ERA5_2026-01_02.zip** dan **GTFS_2026-01_02.zip** dari lampiran LMS yang menyertai proyek. Letakkan keduanya di satu folder. Snapshot ini dibagikan secara terpisah agar data mentah tetap di luar Git. Di bawah ini, ganti nilai `arsip` dengan lokasi kedua ZIP.
@@ -76,7 +86,7 @@ uv run --locked python src/tubes_gtfs.py verify --directory "$TUBES_GTFS_DIR"
 
 Hasil verifikasi dasar mencakup 3.517.710 baris dengan cuaca, 1.416 jam berbeda dan nol duplikat kunci tarif. Pada sumber GTFS, analisis [nilai kosong](evidence/missing.csv) dan [log ekstraksi](evidence/extract.csv) membedakan pengunduhan asli dari pembacaan arsip lokal. Waktu unduh awal GTFS tidak tersedia. Verifikasi berkas menggunakan [manifest dasar](mta-weather-2026-01_02.manifest.json) dan [inventaris GTFS](gtfs-history-2026-01_02.manifest.json).
 
-Untuk **pengumpulan data baru**, gunakan `uv run --locked python src/tubes_snapshot.py` dengan opsi dari `--help` dan `uv run --locked python src/tubes_gtfs.py fetch --directory "$TUBES_GTFS_DIR"`. Revisi API dapat mengubah checksum. Gunakan dua ZIP untuk mereplikasi hasil yang dilaporkan dan basis data baru khusus pengujian. Jangan memakai ulang skema dari eksperimen versi lama.
+Untuk **pengumpulan data baru**, gunakan `uv run --locked python src/tubes_snapshot.py fetch --snapshot-dir data/raw/tubes/new-snapshot` dan `uv run --locked python src/tubes_gtfs.py fetch --directory "$TUBES_GTFS_DIR"`. Revisi API dapat mengubah checksum. Gunakan dua ZIP untuk mereplikasi hasil yang dilaporkan dan basis data baru khusus pengujian. Jangan memakai ulang skema dari eksperimen versi lama.
 
 ### 2. Siapkan PostgreSQL 16
 
@@ -111,7 +121,7 @@ done
 
 | Jalur | Yang terjadi | Keluaran |
 | --- | --- | --- |
-| [ETL](../tugas_minggu10/ETL_Pipeline.ipynb) | [PyArrow](../src/tubes_notebook.py) membaca CSV, menyesuaikan jam dan menggabungkan ERA5 | `$TUBES_OUTPUT_DIR/etl.parquet` berisi 18 kolom serta `station_hour.parquet` berisi 15 kolom |
+| [ETL](../tugas_minggu10/ETL_Pipeline.ipynb) | [PyArrow](../src/tubes_notebook.py) membaca CSV, menyesuaikan jam dan menggabungkan ERA5 | `$TUBES_OUTPUT_DIR/etl.parquet` berisi 18 kolom serta `station_hour.parquet` berisi 15 kolom, `features.parquet` berisi 14 kolom dan `profile.json` memuat statistik jurnal |
 | [ELT](../tugas_minggu11/ELT_Pipeline.ipynb) | [Pemuat](../src/tubes_warehouse.py) mengirim CSV dan JSON langsung ke PostgreSQL lewat `COPY` | Tiga skema ELT dan hasil verifikasi di notebook keluaran |
 
 ### Bagaimana ELT membangun mart?
