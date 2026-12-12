@@ -1,0 +1,61 @@
+tabel,kolom,tipe_postgresql,deskripsi,contoh,sumber
+dim_date,service_date,date,"Tanggal awal interval lokal, kunci kalender",2026-01-02,MTA
+dim_date,calendar_year,smallint,Tahun kalender,2026,Kalender
+dim_date,calendar_month,smallint,Bulan kalender antara 1 dan 12,1,Kalender
+dim_date,iso_day_of_week,smallint,"Senin bernilai 1, Minggu bernilai 7",5,Kalender
+dim_date,is_weekend,boolean,Sabtu atau Minggu sesuai kalender lokal,false,Kalender
+dim_station,station_complex_id,text,"ID kompleks, teks agar kode tram tetap valid",611,MTA
+dim_station,station_complex,text,Nama kompleks dan jalur yang dilayani,"Times Sq-42 St/Port Authority Bus Terminal (1,2,3,7,A,C,E,N,Q,R,W,S)",MTA
+dim_station,borough,text,Wilayah administratif kompleks,Manhattan,MTA
+dim_station,latitude,double precision,Lintang dalam derajat desimal,40.755745,MTA
+dim_station,longitude,double precision,Bujur dalam derajat desimal,-73.98758,MTA
+dim_fare,payment_method,text,Media pembayaran,metrocard,MTA
+dim_fare,fare_class_category,text,Kategori tarif menurut media pembayaran,Metrocard - Fair Fare,MTA
+fact_ridership_detail,transit_timestamp,timestamp,Awal jam perjalanan di New York,2026-01-02 08:00:00,MTA
+fact_ridership_detail,transit_mode,text,Moda transportasi dari sumber,subway,MTA
+fact_ridership_detail,station_complex_id,text,"ID kompleks, teks agar kode tram tetap valid",611,MTA
+fact_ridership_detail,station_complex,text,Nama kompleks dan jalur yang dilayani,"Times Sq-42 St/Port Authority Bus Terminal (1,2,3,7,A,C,E,N,Q,R,W,S)",MTA
+fact_ridership_detail,borough,text,Wilayah administratif kompleks,Manhattan,MTA
+fact_ridership_detail,payment_method,text,Media pembayaran,metrocard,MTA
+fact_ridership_detail,fare_class_category,text,Kategori tarif menurut media pembayaran,Metrocard - Fair Fare,MTA
+fact_ridership_detail,ridership,bigint,Volume perjalanan pada kombinasi tarif dan jam,2,MTA
+fact_ridership_detail,transfers,bigint,Perjalanan transfer yang termasuk dalam volume,0,MTA
+fact_ridership_detail,latitude,double precision,Lintang dalam derajat desimal,40.755745,MTA
+fact_ridership_detail,longitude,double precision,Bujur dalam derajat desimal,-73.98758,MTA
+fact_ridership_detail,georeference,text,"Posisi kompleks dalam format WKT, bujur lalu lintang",POINT (-73.98758 40.755745),MTA
+fact_ridership_detail,transit_hour_utc,timestamptz,"Jam absolut dalam UTC, kunci pencocokan",2026-01-02 13:00:00+00,MTA
+fact_ridership_detail,temperature_2m_c,double precision,"Suhu udara dua meter pada awal jam, derajat Celsius",-5.4,ERA5
+fact_ridership_detail,weather_code,smallint,Kode kondisi cuaca WMO pada awal jam,1,ERA5
+fact_ridership_detail,precipitation_mm,double precision,Total presipitasi selama satu jam dalam mm,0,ERA5
+fact_ridership_detail,rain_mm,double precision,Hujan selama satu jam dalam mm,0,ERA5
+fact_ridership_detail,snowfall_cm,double precision,Salju selama satu jam dalam cm,0,ERA5
+fact_ridership_detail,service_date,date,"Tanggal awal interval lokal, kunci kalender",2026-01-02,MTA
+fact_station_hour,transit_hour_utc,timestamptz,"Jam absolut dalam UTC, kunci pencocokan",2026-01-02 13:00:00+00,MTA
+fact_station_hour,station_complex_id,text,"ID kompleks, teks agar kode tram tetap valid",611,MTA
+fact_station_hour,service_date,date,"Tanggal awal interval lokal, kunci kalender",2026-01-02,MTA
+fact_station_hour,local_hour,smallint,Jam lokal New York antara 0 dan 23,8,MTA
+fact_station_hour,ridership,bigint,Total perjalanan per kompleks dan jam,5607,MTA
+fact_station_hour,transfers,bigint,Total transfer per kompleks dan jam,115,MTA
+fact_station_hour,temperature_2m_c,double precision,"Suhu udara dua meter pada awal jam, derajat Celsius",-5.4,ERA5
+fact_station_hour,weather_code,smallint,Kode kondisi cuaca WMO pada awal jam,1,ERA5
+fact_station_hour,precipitation_mm,double precision,Total presipitasi selama satu jam dalam mm,0,ERA5
+fact_station_hour,rain_mm,double precision,Hujan selama satu jam dalam mm,0,ERA5
+fact_station_hour,snowfall_cm,double precision,Salju selama satu jam dalam cm,0,ERA5
+fact_station_hour,arrivals,integer,"Jumlah kedatangan teramati, kosong tanpa pengamatan",256,GTFS-RT
+fact_station_hour,scheduled_matches,integer,Kedatangan dengan satu jadwal cocok dan selisih maksimal tiga jam,231,GTFS + GTFS-RT
+fact_station_hour,late_arrivals,integer,Kedatangan cocok lebih dari 300 detik sesudah jadwal,9,GTFS + GTFS-RT
+fact_station_hour,sum_delay_s,bigint,"Total selisih bertanda dalam detik, kosong jika tidak ada pasangan",-3910,GTFS + GTFS-RT
+station_features,transit_hour_utc,timestamptz,"Jam absolut dalam UTC, kunci pencocokan",2026-01-02 13:00:00+00,MTA
+station_features,station_complex_id,text,"ID kompleks, teks agar kode tram tetap valid",611,MTA
+station_features,ridership_norm,double precision,Volume kompleks per jam pada skala min-max,0.246374,MTA
+station_features,transfers_norm,double precision,Transfer kompleks per jam pada skala min-max,0.036358,MTA
+station_features,is_outlier,boolean,Volume di luar pagar IQR,true,MTA
+station_features,is_weekend,boolean,Sabtu atau Minggu sesuai kalender lokal,false,Kalender
+station_features,is_commute,boolean,Awal jam antara 07 dan 09 atau 16 dan 18 inklusif,true,Kalender
+station_features,weather_rain,boolean,"Hujan positif, termasuk bila bersamaan dengan salju",false,ERA5
+station_features,weather_snow_only,boolean,Salju positif tanpa hujan,false,ERA5
+station_features,weather_other,boolean,Hujan dan salju bernilai nol,true,ERA5
+station_features,transfer_share,double precision,"Proporsi transfer terhadap volume, kosong jika penyebut nol",0.020510,MTA
+station_features,late_share,double precision,"Proporsi terlambat dari kedatangan cocok, kosong tanpa pasangan",0.038961,GTFS + GTFS-RT
+station_features,has_arrival,boolean,Ada pengamatan kedatangan yang valid,true,GTFS-RT
+station_features,has_schedule,boolean,Sedikitnya satu pasangan jadwal valid,true,GTFS + GTFS-RT

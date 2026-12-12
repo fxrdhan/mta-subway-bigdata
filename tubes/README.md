@@ -57,45 +57,26 @@ Jalankan semua perintah dari **akar repositori**, tempat `pyproject.toml` dan `u
 
 ### 1. Siapkan data asli
 
-Git menyimpan manifest dan bukti hasil. Salin folder snapshot tim yang sudah dibekukan ke `data/raw/tubes/`. Jika menerima arsip `mta-weather-2026-01_02.tar`, periksa dulu susunan direktorinya dengan `tar -tf` dan ekstrak agar struktur akhirnya seperti ini.
-
-```text
-data/raw/tubes/
-└── mta-weather-2026-01_02/
-    ├── manifest.json
-    ├── mta_ridership/
-    │   └── berkas CSV harian terkompresi
-    └── open_meteo/
-        └── era5_hourly.json
-```
+Unduh **MTA_ERA5_2026-01_02.zip** dan **GTFS_2026-01_02.zip** dari lampiran LMS yang menyertai proyek. Letakkan keduanya di satu folder. Snapshot ini dibagikan secara terpisah agar data mentah tetap di luar Git. Di bawah ini, ganti nilai `arsip` dengan lokasi kedua ZIP.
 
 ```bash
+arsip="$HOME/Downloads"
 uv sync --locked --python 3.13
-export TUBES_SNAPSHOT_DIR="$PWD/data/raw/tubes/mta-weather-2026-01_02"
-export TUBES_GTFS_DIR="$PWD/data/raw/tubes/history"
-uv run --locked python src/tubes_gtfs.py fetch --directory "$TUBES_GTFS_DIR"
-uv run --locked python src/tubes_gtfs.py verify --directory "$TUBES_GTFS_DIR"
-export TUBES_OUTPUT_DIR="$PWD/data/raw/tubes/notebook-output"
+uv run --locked python src/tubes_archive.py restore \
+  "$arsip/MTA_ERA5_2026-01_02.zip" "$arsip/GTFS_2026-01_02.zip"
+set -a
+source .env.example
+set +a
 mkdir -p "$TUBES_OUTPUT_DIR"
-cmp "$TUBES_SNAPSHOT_DIR/manifest.json" tubes/mta-weather-2026-01_02.manifest.json
 uv run --locked python src/tubes_snapshot.py verify --snapshot-dir "$TUBES_SNAPSHOT_DIR"
+uv run --locked python src/tubes_gtfs.py verify --directory "$TUBES_GTFS_DIR"
 ```
 
-`cmp` tidak mencetak perbedaan jika manifest identik. `verify` menghitung ulang checksum dan profil. Periksa `matched_ridership_rows = 3517710`, `ridership_distinct_hours = 1416` dan `ridership_duplicate_key_rows = 0`. Pada arsip acuan, seluruh baris memperoleh pasangan cuaca tanpa penggandaan. Pemeriksaan sumber juga menemukan nol nilai kosong.
+[Pemulih arsip](../src/tubes_archive.py) mencocokkan 125 berkas dengan kedua manifest sebelum mengaktifkan folder data. SHA-256 untuk ZIP pertama adalah `2fed56f56076a5ca2d7de7c7a2d2785f13004be134ba4531d91ab6ac33e539d3`, untuk ZIP kedua `67fb8e178740bd591d126534e8131bba29e0fee9a08bb5a5173a5419859fb068`. Salin [.env.example](../.env.example) ke `.env` bila perlu mengganti lokasi. Jangan memasukkan kredensial ke Git.
 
-<details>
-<summary>Bagaimana jika saya hanya memiliki akses ke API?</summary>
+Hasil verifikasi dasar mencakup 3.517.710 baris dengan cuaca, 1.416 jam berbeda dan nol duplikat kunci tarif. Pada sumber GTFS, analisis [nilai kosong](evidence/missing.csv) dan [log ekstraksi](evidence/extract.csv) membedakan pengunduhan asli dari pembacaan arsip lokal. Waktu unduh awal GTFS tidak tersedia. Verifikasi berkas menggunakan [manifest dasar](mta-weather-2026-01_02.manifest.json) dan [inventaris GTFS](gtfs-history-2026-01_02.manifest.json).
 
-Gunakan direktori baru untuk mencoba ekstraksi. Perintah berikut memerlukan internet dan dapat memakan waktu. `fetch` menolak direktori yang sudah ada.
-
-```bash
-uv run --locked python src/tubes_snapshot.py fetch --snapshot-dir data/raw/tubes/recapture
-uv run --locked python src/tubes_snapshot.py verify --snapshot-dir data/raw/tubes/recapture
-```
-
-Hasil ini berguna untuk memeriksa proses ekstraksi. Waktu pengambilan, isi sumber dan metadata dapat berubah. [Pembaca snapshot](../src/tubes_notebook.py) mencocokkan seluruh manifest dengan acuan Git, sehingga tangkapan baru dengan manifest berbeda akan ditolak. Gunakan arsip tim untuk mengulang angka laporan. Jika checksum jadwal, peta atau jurnal berubah, salin folder `history` tim dan jalankan `verify` kembali. Untuk demonstrasi tanpa arsip, gunakan uji SQL kecil di README utama.
-
-</details>
+Untuk **pengumpulan data baru**, gunakan `uv run --locked python src/tubes_snapshot.py` dengan opsi dari `--help` dan `uv run --locked python src/tubes_gtfs.py fetch --directory "$TUBES_GTFS_DIR"`. Revisi API dapat mengubah checksum. Gunakan dua ZIP untuk mereplikasi hasil yang dilaporkan dan basis data baru khusus pengujian. Jangan memakai ulang skema dari eksperimen versi lama.
 
 ### 2. Siapkan PostgreSQL 16
 
@@ -153,6 +134,10 @@ uv run --locked python src/tubes_warehouse.py verify \
 
 ### Struktur fakta dan dimensi
 
+[Kamus data](data_dictionary.csv) mendokumentasikan 60 kolom dari tiga dimensi, dua fakta dan satu tabel fitur. [Definisi tipe yang diuji](sql/expected_types.sql) harus selalu selaras. Contoh membandingkan kompleks 611 pada 2 Januari 2026 pukul 08.00 di New York. Satu kategori tarif memiliki volume 2, sementara agregat seluruh tarif memiliki volume 5.607. Empat rasio pada contoh dibulatkan ke enam desimal.
+
+`station_features` memiliki 14 kolom termasuk kunci gabungan yang juga menjadi FK ke `fact_station_hour`. [DDL fitur](sql/features.sql) mencegah indikator cuaca ganda dan rasio tak valid. [Pengolahan dan bukti validasi](evidence/README.md) menjelaskan semua fitur. Jalankan kueri eksplorasi dari folder [SQL analitik](sql/analysis/) terhadap mart baru.
+
 [DDL yang sama](sql/detail_schema.sql) dipakai untuk `tubes_etl` dan `tubes_elt_mart`. Kunci primer `fact_detail_pk` menggabungkan `transit_hour_utc`, `station_complex_id`, `payment_method` dan `fare_class_category`. PostgreSQL menurunkan kolom ke-19, `service_date`, dari tanggal lokal perjalanan.
 
 ```mermaid
@@ -160,6 +145,9 @@ erDiagram
     dim_date ||--o{ fact_ridership_detail : service_date
     dim_station ||--o{ fact_ridership_detail : station_complex_id
     dim_fare ||--o{ fact_ridership_detail : payment_and_fare
+    dim_date ||--o{ fact_station_hour : service_date
+    dim_station ||--o{ fact_station_hour : station_complex_id
+    fact_station_hour ||--|| station_features : hour_and_station
 ```
 
 | Kelompok | Kolom fakta | Arti dan hubungan |
