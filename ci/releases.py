@@ -24,6 +24,9 @@ def digest(files):
             raise ValueError("Invalid source size")
         if name.endswith(".py"):
             compile(text, name, "exec")
+        elif name == "pipeline/src/mta_pipeline/schema.sql":
+            if not text.strip():
+                raise ValueError("Empty pipeline schema")
         elif name.endswith(".geojson"):
             if not json.loads(text)["features"]:
                 raise ValueError("Empty borough map")

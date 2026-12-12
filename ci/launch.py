@@ -21,7 +21,7 @@ def stop(*_):
 
 
 def read(role):
-    target = "streamlit" if role == "streamlit" else "streaming"
+    target, = (name for name, roles in releases.FILES.items() if role in roles)
     bundle = json.loads((releases.ROOT / (target + ".json")).read_text())
     releases.verify(target, bundle)
     files = {Path(p).name: bundle["files"][p] for p in releases.FILES[target][role]}

@@ -10,5 +10,31 @@
     "producer": ["tugas_minggu10/streaming/producer.py"],
     "etl": ["tugas_minggu10/streaming/spark_etl.py"],
     "elt": ["tugas_minggu11/streaming/spark_elt.py", "tugas_minggu11/streaming/gtfs_transform.py"]
+  },
+  "batch": {
+    "batch": [
+      "pipeline/src/mta_pipeline/__init__.py",
+      "pipeline/src/mta_pipeline/__main__.py",
+      "pipeline/src/mta_pipeline/config.py",
+      "pipeline/src/mta_pipeline/db.py",
+      "pipeline/src/mta_pipeline/ingest.py",
+      "pipeline/src/mta_pipeline/lake.py",
+      "pipeline/src/mta_pipeline/load.py",
+      "pipeline/src/mta_pipeline/quality.py",
+      "pipeline/src/mta_pipeline/schema.sql",
+      "pipeline/src/mta_pipeline/soda.py",
+      "pipeline/src/mta_pipeline/transform.py"
+    ]
+  },
+  "training": {
+    "training": [
+      "pipeline/src/mta_pipeline/__init__.py",
+      "pipeline/src/mta_pipeline/config.py",
+      "pipeline/src/mta_pipeline/db.py",
+      "pipeline/src/mta_pipeline/lake.py",
+      "pipeline/src/mta_pipeline/schema.sql",
+      "pipeline/src/mta_pipeline/soda.py",
+      "pipeline/src/mta_pipeline/train.py"
+    ]
   }
 }
