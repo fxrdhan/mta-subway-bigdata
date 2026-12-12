@@ -1,133 +1,186 @@
-# Snapshot bersama ETL dan ELT
+# Panduan Tubes · Dari dua sumber ke dua tabel fakta
 
-Snapshot `mta-weather-2026-01_02` berisi data ridership MTA pada 1 Januari sampai 28 Februari 2026, waktu New York, serta cuaca ERA5 untuk seluruh jam pada rentang tersebut. Dua bulan kalender menyediakan perbandingan bulanan dan ruang untuk eksperimen pada pecahan data. Periode ini berada di musim dingin.
+[Ringkasan proyek](../README.md) · [Manifest](mta-weather-2026-01_02.manifest.json) · [Benchmark](benchmark/README.md) · [Superset](superset/README.md)
 
-## Sumber dan kunci join
+Tujuan eksperimen ini adalah memindahkan lokasi transformasi sambil menjaga input dan hasil akhir tetap sama. ETL menggabungkan data di Python sebelum memuatnya ke PostgreSQL. ELT memuat data mentah terlebih dahulu, kemudian menjalankan SQL di PostgreSQL.
 
-| Sumber | Isi | Granularitas |
+| Jika ingin… | Mulai di sini |
+| --- | --- |
+| Memahami contoh join MTA dengan ERA5 | [Penyelarasan waktu](#penyelarasan-waktu) |
+| Menjalankan ulang dari awal | [Memakai snapshot](#memakai-snapshot) |
+| Memahami output yang dinilai | [Struktur fakta dan dimensi](#struktur-fakta-dan-dimensi) |
+| Membuktikan kedua hasil sama | [Verifikasi](#verifikasi) |
+| Mencoba SQL tanpa arsip lengkap | [Uji kecil di README utama](../README.md#saya-ingin-memeriksa-proyek-tanpa-mengunduh-jutaan-baris) |
+
+## Sumber dan atribusi
+
+| Sumber | Unit satu rekaman | Data yang dipakai |
 | --- | --- | --- |
-| [MTA Subway Hourly Ridership](https://data.ny.gov/d/5wq4-mkjj) melalui NY Open Data | 12 kolom asli, termasuk waktu, kompleks stasiun, metode pembayaran, kelas tarif, jumlah penumpang, dan transfer | Jam lokal × kompleks stasiun × metode pembayaran × kategori tarif |
-| [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api), model ERA5 dari Copernicus | Suhu, presipitasi, hujan, salju, dan kode cuaca untuk satu grid di NYC yang dipilih dari koordinat Central Park | Satu rekaman per jam UTC |
+| [MTA Subway Hourly Ridership](https://data.ny.gov/d/5wq4-mkjj), NY Open Data | Jam lokal × kompleks stasiun × metode bayar × kelas tarif | 3.517.710 baris, 12 kolom, CSV harian terkompresi |
+| [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api), ERA5 | Satu jam UTC pada satu grid yang dipilih dari koordinat Central Park | Satu respons JSON dengan 1.440 jam suhu, kode cuaca, presipitasi, hujan dan salju |
 
-Cuaca memberi konteks yang berubah tiap jam untuk analisis variasi penumpang. Satu grid kota memberi cakupan bagi seluruh kompleks di snapshot. Kondisi setempat bisa berbeda antarkawasan. Cakupan dua bulan musim dingin membatasi generalisasi ke musim lain. [MTA Subway Stations](https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f) berisi metadata stasiun pada kondisi saat ini. [NOAA GHCNh](https://www.ncei.noaa.gov/products/global-historical-climatology-network-hourly) menyediakan observasi per stasiun dengan kelengkapan variabel yang bergantung pada stasiun dan sumber pengamatan.
+Kedua sumber dikumpulkan oleh [`extract_etl_source1()` dan `extract_etl_source2()`](../src/tubes_snapshot.py). Snapshot `mta-weather-2026-01_02` dibekukan pada 11 Desember 2026. Manifest mencatat waktu ekstraksi, sidik data harian, ukuran berkas, SHA-256 dan hasil pemeriksaan.
 
-Konversikan timestamp ridership lokal ke UTC memakai zona `America/New_York`. Untuk baris ridership dengan awal jam **H**, ambil suhu dan kode cuaca di **H**, lalu presipitasi, hujan, dan salju berlabel **H + 1 jam** karena nilai akumulasi Open-Meteo merujuk jam sebelumnya. Contoh: ridership berlabel 10.00 New York pada Januari berpadanan dengan suhu pukul 15.00 UTC dan hujan pukul 16.00 UTC untuk interval 15.00–16.00 UTC.
+- Data penumpang disediakan Metropolitan Transportation Authority. Metadata yang direkam tidak mencantumkan lisensi eksplisit. Rujuk ketentuan NY Open Data saat menggunakan data.
+- Cuaca berasal dari [Copernicus Climate Change Service, ERA5](https://confluence.ecmwf.int/spaces/CKB/pages/76414402/ERA5+data+documentation) melalui [Open-Meteo](https://open-meteo.com/en/licence), dengan atribusi CC BY 4.0. Nilai satu grid mewakili konteks kota. Kondisi tiap stasiun dapat berbeda.
 
-ETL meratakan JSON dan melakukan `LEFT JOIN` banyak-ke-satu di Python sebelum menyimpan Parquet dan memuat fakta. ELT menyalin CSV dan JSON ke raw PostgreSQL, lalu SQL membentuk staging, menyelaraskan cuaca, dan menulis mart. Fakta kedua jalur mempunyai kolom `transit_hour_utc`, `temperature_2m_c`, `weather_code`, `precipitation_mm`, `rain_mm`, dan `snowfall_cm` dari join.
+## Penyelarasan waktu
 
-Unduhan cuaca mencakup 1 Januari hingga 1 Maret UTC secara inklusif agar jam awal dan akhir yang dibutuhkan tersedia. Periode ridership yang dipilih tidak melintasi pergantian DST.
+Misalkan MTA mencatat penumpang pada **12 Januari pukul 10.00–11.00 di New York**. Awal interval itu sama dengan 15.00 UTC.
 
-## Hasil validasi
+| Langkah | Kunci contoh | Alasan |
+| --- | --- | --- |
+| Ubah waktu lokal ke UTC | 15.00 UTC | Satu acuan untuk dua zona waktu |
+| Ambil suhu dan kode cuaca | 15.00 UTC | Variabel dibaca pada awal jam |
+| Ambil presipitasi, hujan dan salju | 16.00 UTC | Akumulasi berlabel akhir jam merangkum interval 15.00–16.00 UTC |
 
-Snapshot dibekukan pada 11 Desember 2026. Rincian waktu pengambilan, jumlah baris dan ukuran tiap berkas, fingerprint harian SODA, serta SHA-256 tercatat di [manifest snapshot](mta-weather-2026-01_02.manifest.json).
+Penggabungan memakai `LEFT JOIN` banyak-ke-satu pada `transit_hour_utc`. Banyak kategori tarif dan stasiun pada jam yang sama memperoleh satu kondisi cuaca. Gunakan satu nilai per jam untuk menghitung curah hujan. Menjumlahkan `rain_mm` di seluruh baris fakta akan menghitung jam yang sama berulang kali.
 
-| Pemeriksaan | Hasil |
-| --- | ---: |
-| Ridership mentah | 3.517.710 baris × 12 kolom |
-| Hari / jam ridership lokal | 59 / 1.416 |
-| Jam cuaca UTC pada arsip | 1.440 |
-| Jam cuaca yang dipakai sebagai kunci join | 1.416 |
-| Baris ridership yang cocok dengan cuaca | 3.517.710 (100%) |
-| Baris ridership tanpa pasangan atau dengan penggandaan akibat join | 0 |
-| Null pada kedua sumber / duplikat kunci ridership | 0 / 0 |
-
-Pada sampel mentah ini tidak ditemukan null atau duplikat kunci alami. Jika diperlukan untuk menunjukkan penanganan kedua kondisi, gunakan salinan turunan untuk eksperimen kualitas data dan dokumentasikan injeksinya.
+Periode lokal dimulai 1 Januari 2026 dan berakhir sebelum 1 Maret 2026. Arsip UTC mencakup 1 Maret agar jam terakhir tetap punya pasangan akumulasi. Dari 1.440 jam arsip, 1.416 jam dipakai sebagai kunci. Periode ini tidak melewati pergantian waktu musim panas.
 
 ## Memakai snapshot
 
-Gunakan folder yang sama untuk kedua pipeline. Folder berisi halaman CSV ridership harian di `mta_ridership/`, respons asli di `open_meteo/era5_hourly.json`, dan `manifest.json`. Gzip hanya mengompresi respons CSV yang sudah diunduh. Ekstraksi mempertahankan kolom dan nilai sumber.
+Jalankan semua perintah dari **akar repositori**, tempat `pyproject.toml` dan `uv.lock` berada. Gunakan Bash, [uv](https://docs.astral.sh/uv/), Python 3.13 dan Docker. Untuk PostgreSQL yang sudah tersedia, gunakan opsi koneksi langsung di bawah.
 
-```bash
-uv sync --locked
-tubes_snapshot_dir=data/raw/tubes/mta-weather-2026-01_02
-cmp "$tubes_snapshot_dir/manifest.json" tubes/mta-weather-2026-01_02.manifest.json
-uv run --locked python src/tubes_snapshot.py verify --snapshot-dir "$tubes_snapshot_dir"
+### 1. Siapkan data asli
+
+Git menyimpan manifest dan bukti hasil. Salin folder snapshot tim yang sudah dibekukan ke `data/raw/tubes/`. Jika menerima arsip `mta-weather-2026-01_02.tar`, periksa dulu susunan direktorinya dengan `tar -tf` dan ekstrak agar struktur akhirnya seperti ini.
+
+```text
+data/raw/tubes/
+└── mta-weather-2026-01_02/
+    ├── manifest.json
+    ├── mta_ridership/
+    │   └── berkas CSV harian terkompresi
+    └── open_meteo/
+        └── era5_hourly.json
 ```
 
-`verify` memeriksa ukuran dan SHA-256 setiap berkas, memprofilkan null dan duplikat kunci, lalu menghitung kecocokan jam pada seluruh baris. Kedua notebook juga memeriksa salinan manifest terhadap versi yang ada di repo sebelum membaca berkas. Untuk memindahkan snapshot yang sudah dibekukan, salin folder beserta manifestnya atau ekstrak arsip lokal `data/raw/tubes/mta-weather-2026-01_02.tar`.
+```bash
+uv sync --locked --python 3.13
+export TUBES_SNAPSHOT_DIR="$PWD/data/raw/tubes/mta-weather-2026-01_02"
+export TUBES_OUTPUT_DIR="$PWD/data/raw/tubes/notebook-output"
+mkdir -p "$TUBES_OUTPUT_DIR"
+cmp "$TUBES_SNAPSHOT_DIR/manifest.json" tubes/mta-weather-2026-01_02.manifest.json
+uv run --locked python src/tubes_snapshot.py verify --snapshot-dir "$TUBES_SNAPSHOT_DIR"
+```
 
-Untuk mengambil salinan baru dari API, jalankan `uv run --locked python src/tubes_snapshot.py fetch --snapshot-dir data/raw/tubes/recapture`. SODA dapat merevisi baris historis dan Open-Meteo dapat mengubah metadata respons. Untuk mengulang eksperimen dengan input persis sama, gunakan salinan folder yang sudah dibekukan.
+`cmp` tidak mencetak perbedaan jika manifest identik. `verify` menghitung ulang checksum dan profil. Periksa `matched_ridership_rows = 3517710`, `ridership_distinct_hours = 1416` dan `ridership_duplicate_key_rows = 0`. Pada arsip acuan, seluruh baris memperoleh pasangan cuaca tanpa penggandaan. Pemeriksaan sumber juga menemukan nol nilai kosong.
+
+<details>
+<summary>Bagaimana jika saya hanya memiliki akses ke API?</summary>
+
+Gunakan direktori baru untuk mencoba ekstraksi. Perintah berikut memerlukan internet dan dapat memakan waktu. `fetch` menolak direktori yang sudah ada.
+
+```bash
+uv run --locked python src/tubes_snapshot.py fetch --snapshot-dir data/raw/tubes/recapture
+uv run --locked python src/tubes_snapshot.py verify --snapshot-dir data/raw/tubes/recapture
+```
+
+Hasil ini berguna untuk memeriksa proses ekstraksi. Waktu pengambilan, isi sumber dan metadata dapat berubah. [Pembaca snapshot](../src/tubes_notebook.py) mencocokkan seluruh manifest dengan acuan Git, sehingga tangkapan baru dengan manifest berbeda akan ditolak. Gunakan arsip tim untuk mengulang angka laporan. Untuk demonstrasi tanpa arsip, gunakan uji SQL kecil di README utama.
+
+</details>
+
+### 2. Siapkan PostgreSQL 16
+
+Contoh ini membuat database lokal khusus. Container memakai jaringan terisolasi, tanpa port host, dan menerima koneksi lokal untuk pengujian. Gunakan nama volume berikut agar skrip Superset dapat mengenalinya. Hindari menjalankan konfigurasi autentikasi uji pada jaringan terbuka.
+
+```bash
+export TUBES_PG_CONTAINER=mta-tubes-postgres
+docker run --detach --name "$TUBES_PG_CONTAINER" --network none \
+  --mount type=volume,src=mta-tubes-postgres-data,dst=/var/lib/postgresql/data \
+  -e POSTGRES_DB=mta_tubes -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16
+docker exec "$TUBES_PG_CONTAINER" pg_isready -U postgres -d mta_tubes
+```
+
+Tunggu `accepting connections`. Bila container sebelumnya sudah ada, jalankan `docker start mta-tubes-postgres` dan ulangi pemeriksaan kesiapan. Gunakan terminal yang sama untuk mempertahankan variabel lingkungan.
+
+Untuk koneksi langsung, kosongkan `TUBES_PG_CONTAINER` dengan `unset TUBES_PG_CONTAINER`, siapkan `psql` dengan koneksi libpq ke database uji, dan hilangkan argumen `--container`. Bila nama database berbeda, gunakan `TUBES_PG_DATABASE` untuk notebook serta `--database` untuk pemuat.
 
 ## Menjalankan notebook snapshot
 
-Jalankan dari root repo. Notebook ELT memakai PostgreSQL lokal Tubes melalui `TUBES_PG_CONTAINER`. Untuk koneksi `psql` langsung, gunakan variabel koneksi PostgreSQL standar dan set `TUBES_PG_DATABASE` jika nama database berbeda.
+Kedua notebook dipakai juga untuk tugas mingguan. Di Jupyter, jalankan hanya dua sel kode pertama di bagian **snapshot Tubes**. Untuk eksekusi otomatis, perintah berikut menghapus sel bertag `mta-live` dari salinan yang dijalankan. File sumber tetap utuh.
 
 ```bash
-export TUBES_SNAPSHOT_DIR="$PWD/data/raw/tubes/mta-weather-2026-01_02"
-export TUBES_OUTPUT_DIR="$PWD/data/raw/tubes/notebook-output"
-export TUBES_PG_CONTAINER=mta-tubes-postgres
-
-uv run --locked --with nbconvert --with ipykernel jupyter nbconvert \
-  --to notebook --execute --ExecutePreprocessor.skip_cells_with_tag=mta-live \
-  --TagRemovePreprocessor.enabled=True --TagRemovePreprocessor.remove_cell_tags=mta-live \
-  --ExecutePreprocessor.timeout=300 --output-dir "$TUBES_OUTPUT_DIR" \
-  --output ETL_Tubes_executed tugas_minggu10/ETL_Pipeline.ipynb
-
-uv run --locked --with nbconvert --with ipykernel jupyter nbconvert \
-  --to notebook --execute --ExecutePreprocessor.skip_cells_with_tag=mta-live \
-  --TagRemovePreprocessor.enabled=True --TagRemovePreprocessor.remove_cell_tags=mta-live \
-  --ExecutePreprocessor.timeout=300 --output-dir "$TUBES_OUTPUT_DIR" \
-  --output ELT_Tubes_executed tugas_minggu11/ELT_Pipeline.ipynb
+for notebook in tugas_minggu10/ETL_Pipeline.ipynb tugas_minggu11/ELT_Pipeline.ipynb; do
+  uv run --locked --with nbconvert --with ipykernel jupyter nbconvert \
+    --to notebook --execute --ExecutePreprocessor.skip_cells_with_tag=mta-live \
+    --TagRemovePreprocessor.enabled=True --TagRemovePreprocessor.remove_cell_tags=mta-live \
+    --ExecutePreprocessor.timeout=900 --output-dir "$TUBES_OUTPUT_DIR" "$notebook" || exit 1
+done
 ```
 
-Notebook ETL menyimpan `etl.parquet`. Notebook ELT memublikasikan mart PostgreSQL dan menampilkan hasil verifikasi lapisan. Di Jupyter, jalankan dua sel kode di bagian awal **Snapshot Tubes** dengan variabel lingkungan tersebut tersedia di kernel. Eksekusi lewat konfigurasi klaster reguler mengaktifkan bagian batch historis dan streaming saat `TUBES_SNAPSHOT_DIR` kosong.
-
-## Lapisan ELT di PostgreSQL
-
-| Lapisan | Isi | Bukti pemuatan snapshot |
+| Jalur | Yang terjadi | Keluaran |
 | --- | --- | --- |
-| [Raw](sql/elt_raw.sql) · `tubes_elt_raw` | `ridership` berisi kolom sumber bertipe teks dan `weather_response` berisi JSON ERA5 utuh. `snapshot_run` mencatat checksum manifest dan waktu tiap tahap. | 3.517.710 baris ridership dan satu respons JSON berisi 1.440 jam UTC. Payload JSON sama byte demi byte dengan arsip. |
-| [Staging](sql/elt_staging.sql) · `tubes_elt_staging` | `ridership` bertipe PostgreSQL, `weather_hourly` berkunci jam UTC, dan view `ridership_weather` menggabungkan keduanya | 3.517.710 baris ridership dan 1.416 jam cuaca dalam periode snapshot. |
-| [Mart](sql/detail_schema.sql) · `tubes_elt_mart` | Fakta detail dan dimensi tanggal, stasiun, dan tarif | 3.517.710 baris × 19 kolom, 1 PK, 3 FK, 0 baris yatim. |
+| [ETL](../tugas_minggu10/ETL_Pipeline.ipynb) | [PyArrow](../src/tubes_notebook.py) membaca CSV, menyesuaikan jam dan menggabungkan ERA5 | `$TUBES_OUTPUT_DIR/etl.parquet` berisi 18 kolom |
+| [ELT](../tugas_minggu11/ELT_Pipeline.ipynb) | [Pemuat](../src/tubes_warehouse.py) mengirim CSV dan JSON langsung ke PostgreSQL lewat `COPY` | Tiga skema ELT dan hasil verifikasi di notebook keluaran |
 
-Transaksi ELT mencakup ketiga lapisan. Jika manifest sudah dimuat, pemanggilan berikutnya memeriksa data yang tersimpan. Jalur ini menerima langsung arsip CSV dan JSON serta menulis mart lewat SQL.
+### Bagaimana ELT membangun mart?
+
+1. [Raw](sql/elt_raw.sql) menyimpan kolom CSV sebagai teks di `tubes_elt_raw.ridership` dan respons utuh di `weather_response`. Tabel `snapshot_run` mencatat identitas snapshot dan waktu pemuatan.
+2. [Staging](sql/elt_staging.sql) membentuk tipe data di `tubes_elt_staging.ridership`, mengubah JSON menjadi `weather_hourly` dan menyusun view `ridership_weather`.
+3. [Pemuatan fakta](sql/detail_load.sql) mengisi tiga dimensi dan `tubes_elt_mart.fact_ridership_detail` dalam transaksi yang sama. ELT dapat dijalankan sendiri dengan `uv run --locked python src/tubes_warehouse.py elt --container "$TUBES_PG_CONTAINER"`.
 
 ## Tabel fakta detail PostgreSQL
 
-`tubes_etl.fact_ridership_detail` memuat hasil join Python. `tubes_elt_mart.fact_ridership_detail` berasal dari staging PostgreSQL. Grain keduanya adalah satu jam UTC × kompleks stasiun × metode pembayaran × kelas tarif. Delapan belas kolom dari hasil join dipertahankan dan PostgreSQL menghasilkan kolom ke-19, `service_date`, dari tanggal lokal New York. Ukuran penumpang dan transfer disimpan sebagai `bigint`. Nilai cuaca merujuk jam yang sama untuk seluruh kompleks dan kategori.
+Setelah notebook selesai, jalankan `load` untuk memuat ETL dan memeriksa ELT. Jika ELT belum dimuat, perintah ini juga membangunnya dari snapshot. Perintah `verify` hanya membaca dan memeriksa hasil yang tersimpan.
 
-| Constraint | Kolom pada fakta | Referensi dalam masing-masing skema |
+```bash
+uv run --locked python src/tubes_warehouse.py load \
+  --container "$TUBES_PG_CONTAINER" --snapshot-dir "$TUBES_SNAPSHOT_DIR" \
+  --etl "$TUBES_OUTPUT_DIR/etl.parquet"
+uv run --locked python src/tubes_warehouse.py verify \
+  --container "$TUBES_PG_CONTAINER" --snapshot-dir "$TUBES_SNAPSHOT_DIR"
+```
+
+### Struktur fakta dan dimensi
+
+[DDL yang sama](sql/detail_schema.sql) dipakai untuk `tubes_etl` dan `tubes_elt_mart`. Kunci primer `fact_detail_pk` menggabungkan `transit_hour_utc`, `station_complex_id`, `payment_method` dan `fare_class_category`. PostgreSQL menurunkan kolom ke-19, `service_date`, dari tanggal lokal perjalanan.
+
+```mermaid
+erDiagram
+    dim_date ||--o{ fact_ridership_detail : service_date
+    dim_station ||--o{ fact_ridership_detail : station_complex_id
+    dim_fare ||--o{ fact_ridership_detail : payment_and_fare
+```
+
+| Kelompok | Kolom fakta | Arti dan hubungan |
 | --- | --- | --- |
-| `fact_detail_pk` | `transit_hour_utc`, `station_complex_id`, `payment_method`, `fare_class_category` | Primary key gabungan |
-| `fact_detail_date_fk` | `service_date` | `dim_date.service_date` |
-| `fact_detail_station_fk` | `station_complex_id` | `dim_station.station_complex_id` |
-| `fact_detail_fare_fk` | `payment_method`, `fare_class_category` | Primary key gabungan di `dim_fare` |
+| Waktu | `transit_timestamp`, `transit_hour_utc`, `service_date` | Waktu lokal, jam absolut, FK ke 59 tanggal di `dim_date` |
+| Lokasi | `station_complex_id`, `station_complex`, `borough`, `latitude`, `longitude`, `georeference` | ID teks sebagai FK ke 428 kompleks di `dim_station`, nama, wilayah dan koordinat |
+| Layanan | `transit_mode`, `payment_method`, `fare_class_category` | Moda serta FK gabungan ke 12 pasangan pembayaran dan tarif di `dim_fare` |
+| Ukuran | `ridership`, `transfers` | Volume dan transfer bertipe `bigint`, dapat dijumlahkan lintas kategori |
+| Cuaca | `temperature_2m_c`, `weather_code`, `precipitation_mm`, `rain_mm`, `snowfall_cm` | Suhu pada 2 m, kode kondisi, presipitasi dan hujan dalam mm, salju dalam cm |
 
-PostgreSQL lokal untuk Tubes berjalan di container `mta-tubes-postgres`, database `mta_tubes`, dengan volume persisten dan akses melalui `docker exec`. Gunakan [DDL detail](sql/detail_schema.sql) dan pemuat berikut dari root repo.
+## Verifikasi
 
-```bash
-uv run --locked python src/tubes_warehouse.py load --container mta-tubes-postgres
-uv run --locked python src/tubes_warehouse.py elt --container mta-tubes-postgres
-uv run --locked python src/tubes_warehouse.py verify --container mta-tubes-postgres
+Buka terminal SQL dengan `docker exec -it mta-tubes-postgres psql -X -U postgres -d mta_tubes`. Jalankan dua kueri ini untuk memeriksa volume dan lebar tabel.
 
-docker exec -it mta-tubes-postgres psql -X -U postgres -d mta_tubes
+```sql
+SELECT 'ETL' AS jalur, count(*) AS baris, sum(ridership) AS penumpang, sum(transfers) AS transfer
+FROM tubes_etl.fact_ridership_detail
+UNION ALL
+SELECT 'ELT', count(*), sum(ridership), sum(transfers)
+FROM tubes_elt_mart.fact_ridership_detail;
+
+SELECT table_schema, count(*) AS kolom
+FROM information_schema.columns
+WHERE table_schema IN ('tubes_etl', 'tubes_elt_mart')
+  AND table_name = 'fact_ridership_detail'
+GROUP BY table_schema;
 ```
 
-`load` memuat fakta ETL dari `data/raw/tubes/notebook-output/etl.parquet`, menjalankan ELT dari snapshot, lalu membandingkan hasilnya. Gunakan `--etl` jika Parquet ETL berada di folder lain. `elt` menjalankan jalur ELT secara mandiri. `verify` menjalankan pemeriksaan lapisan, ambang baris dan kolom, PK/FK, baris yatim, serta [perbandingan seluruh nilai berdasarkan PK](sql/elt_parity.sql) di PostgreSQL.
+| Bukti | Hasil acuan per jalur |
+| --- | --- |
+| Dua kueri di atas | 3.517.710 baris, 19 kolom, 198.535.658 penumpang dan 10.560.069 transfer |
+| [Pemeriksaan fakta](sql/detail_verify.sql) | Melewati ambang 200.000 baris dan 12 kolom, 1 PK, 3 FK, 0 baris yatim |
+| [Pemeriksaan ELT](sql/elt_verify.sql) | Provenans snapshot, jumlah baris dan cakupan cuaca tiap lapisan sesuai |
+| [Perbandingan berdasarkan PK](sql/elt_parity.sql) | `matched rows= 3517710` dan `differing rows= 0` untuk seluruh kolom |
 
-| Tabel | Baris | Kolom | PK | FK tervalidasi | Baris yatim |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `tubes_etl.fact_ridership_detail` | 3.517.710 | 19 | 1 | 3 | 0 |
-| `tubes_elt_mart.fact_ridership_detail` | 3.517.710 | 19 | 1 | 3 | 0 |
+Jika hasil berbeda, periksa manifest dan lokasi `etl.parquet` sebelum menjalankan ulang. Data yang sudah tersimpan memiliki [catatan asal ETL](sql/etl_provenance.sql) dan identitas snapshot ELT. Gunakan database uji terpisah untuk eksperimen dengan versi input lain.
 
-Masing-masing skema memiliki 59 tanggal, 428 kompleks stasiun, dan 12 pasangan metode pembayaran dan kelas tarif. Perbandingan kedua tabel melalui PK menemukan **3.517.710 pasangan dan 0 baris berbeda**. Total penumpang **198.535.658** dan transfer **10.560.069** cocok di kedua fakta.
-
-## Benchmark ETL dan ELT
-
-[Laporan benchmark](benchmark/README.md) memuat waktu, memori, storage, dan hasil uji pada skala 25%, 50%, 75%, dan 100%. Skrip benchmark membuat database PostgreSQL temporer untuk tiap pasangan dan memakai subset snapshot yang identik untuk ETL dan ELT. Jalankan dari root repo dengan image lokal `postgres:16`.
+Setelah keduanya cocok, lanjutkan ke [benchmark](benchmark/README.md) atau [publikasi dashboard Superset](superset/README.md). Untuk kembali ke tugas mingguan, hapus variabel mode snapshot di terminal yang sama.
 
 ```bash
-uv run --locked --with psutil python src/tubes_benchmark.py run --repeats 3
-uv run --locked --with psutil --with matplotlib python src/tubes_benchmark_report.py
+unset TUBES_SNAPSHOT_DIR TUBES_OUTPUT_DIR TUBES_PG_CONTAINER TUBES_PG_DATABASE
 ```
-
-Skrip melanjutkan dari pasangan yang sudah lulus di `data/raw/tubes/benchmark`. Untuk eksperimen baru, gunakan `--directory` dengan folder lain pada kedua perintah.
-
-## Dashboard Superset
-
-[Panduan dashboard](superset/README.md) memuat cara menjalankan Superset dari mart ELT, ekspor dashboard, dan hasil uji filter terhadap SQL. Dasbor menyajikan snapshot Januari–Februari 2026 dalam tab **Ringkasan · Harian**, **Tren bulanan**, dan **Cuaca · ERA5**.
-
-## Atribusi
-
-- Ridership disediakan oleh Metropolitan Transportation Authority melalui NY Open Data. Metadata dataset tidak mencantumkan lisensi eksplisit. [Dataset MTA](https://data.ny.gov/d/5wq4-mkjj)
-- Cuaca memakai data reanalisis Copernicus Climate Change Service (C3S) ERA5, disajikan oleh Open-Meteo. Respons JSON disimpan sebagaimana diterima dan Open-Meteo menyatakan API data tersedia dengan lisensi CC BY 4.0. [Lisensi Open-Meteo](https://open-meteo.com/en/licence) · [Dokumentasi ERA5 dan atribusi](https://confluence.ecmwf.int/spaces/CKB/pages/76414402/ERA5+data+documentation)

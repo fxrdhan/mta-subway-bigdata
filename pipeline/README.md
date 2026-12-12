@@ -1,47 +1,99 @@
-# Batch ELT pipeline (MTA Subway Hourly Ridership)
+# Pipeline operasional · Data harian, model mingguan dan Streamlit
 
-Implements the batch path of the week 9 design: SODA API → MinIO (`bronze` → `silver` → `gold`, Parquet)
-→ PostgreSQL, with DuckDB as the transformation engine.
+[Panduan Tubes](../tubes/README.md) · [Alur rilis](../ci/README.md) · [Kode batch](src/mta_pipeline/__main__.py) · [Training](src/mta_pipeline/train.py) · [Aplikasi](app/streamlit_app.py)
 
-| Step | Module | What it does |
-|---|---|---|
-| Extract and load | `ingest.py` | Compares each day's server fingerprint (`count(*)`, `sum(ridership)`, `sum(transfers)`, `max(:updated_at)`) with `ingest_day` and copies changed days as they are to `bronze/ridership/YYYY-MM/YYYY-MM-DD.parquet`. |
-| Transform | `transform.py`, `quality.py` | Checks the 12 quality rules per month (a blocking violation stops the run before anything is written), repairs station mode and negative transfers, flags DST hours, and writes `silver` per month and the `gold` marts. |
-| Load | `load.py` | Replaces each changed month in the `fact_*` tables in one transaction (safe to rerun), reloads `dim_station`, `dim_date`, and `mart_station_hour_profile`, and refreshes the GTFS stop-to-complex bridge `dim_gtfs_stop` from `5f5g-n3cz`. |
-| Bookkeeping | `db.py` | `pipeline_run` (one row per run), `ingest_day`, `silver_month`, `quality_month`. |
-| Check | `verify.py` | Daily ridership in PostgreSQL must equal the server totals stored in `ingest_day`. |
-| Model | `train.py` | Weekly (CronJob `mta-train`): trains a HistGradientBoosting (Poisson) model of hourly ridership per station from the last 365 days of silver, computes per-station K-Means clusters (`k=3`) and 80th-percentile peak thresholds, and stores them in MinIO (`models/ridership/`), `ml_model`, and `mart_station_cluster`. |
-| App | `app/streamlit_app.py` | Streamlit dashboard and prediction (Deployment `mta-app`), reading PostgreSQL with the read-only account in the Secret `mta-app-db`. Includes ridership overview, station map with K-Means clusters, hourly heatmap, real-time GTFS-RT delays and ridership correlation (via `dim_gtfs_stop`), hourly prediction with peak-hour status, and pipeline status. The viewer picks the data source: `public`, `etl`, or `elt` (`?sumber=etl` or `?sumber=elt`). |
+Folder ini menjalankan pemantauan operasional MTA. Riwayat penumpang diperbarui dari NY Open Data, model dilatih berkala dan Streamlit menampilkan hasilnya bersama data kereta dari pipeline streaming. Untuk mengulang perbandingan ETL dan ELT pada snapshot tetap bersama cuaca ERA5, gunakan [panduan eksperimen](../tubes/README.md).
 
-The read-only account also needs access to the new `public` tables (`dim_gtfs_stop`, `mart_station_cluster`) and the notebook schemas, granted once by their owner (role `mta`):
+## Dari mana angka di layar berasal?
+
+| Yang ingin diketahui | Sumber | Kapan berubah |
+| --- | --- | --- |
+| Berapa volume penumpang pada tanggal tertentu? | Tabel fakta PostgreSQL dari [MTA Subway Hourly Ridership](https://data.ny.gov/d/5wq4-mkjj) | [Batch](k8s/batch-elt.yaml) setiap hari pukul 08.00 WIB, bila sumber berubah |
+| Kapan sebuah stasiun diperkirakan padat? | Model aktif di `ml_model` dan profil stasiun | [Training](k8s/train.yaml) setiap Senin pukul 10.00 WIB |
+| Apakah kereta mengalami keterlambatan? | GTFS-RT dari [Spark ETL](../tugas_minggu10/streaming/spark_etl.py) dan [Spark ELT](../tugas_minggu11/streaming/spark_elt.py) | Saat pesan dan hasil pemrosesan baru tersedia |
+
+Tanggal layanan di fakta mengikuti waktu New York. Jadwal di atas memakai WIB. Waktu eksekusi terakhir, tanggal data terakhir dan waktu model dilatih adalah tiga hal yang berbeda.
+
+## Bagaimana pembaruan harian bekerja?
+
+1. [Ingest](src/mta_pipeline/ingest.py) membandingkan jumlah baris, volume, transfer dan waktu revisi terakhir setiap hari dengan `ingest_day`. Proses mengunduh hari baru atau berubah ke `bronze/ridership/`.
+2. [Transform](src/mta_pipeline/transform.py) membaca bulan yang terdampak dengan DuckDB. [Aturan kualitas](src/mta_pipeline/quality.py) memeriksa data, termasuk transfer negatif, konsistensi moda dan jam transisi musim panas. Hasil bersih masuk ke `silver/` dan ringkasan masuk ke `gold/`.
+3. [Load](src/mta_pipeline/load.py) memperbarui fakta bulanan dalam transaksi, dimensi serta profil jam stasiun. [Skema PostgreSQL](src/mta_pipeline/schema.sql) juga menyimpan catatan eksekusi dan pemeriksaan kualitas.
+4. [Referensi kompleks stasiun](https://data.ny.gov/d/5f5g-n3cz) menghubungkan `stop_id` GTFS dengan `station_complex_id` di `dim_gtfs_stop`. Bila pembaruan referensi gagal, periksa peringatan di log. Proses dapat mempertahankan referensi sebelumnya.
+5. [Verifikasi](src/mta_pipeline/verify.py) mencocokkan total harian dengan `ingest_day` serta jumlah baris silver dengan bulan sumber.
+
+Contoh kasus, jika MTA memperbaiki tanggal 12 Januari, proses mengambil ulang hari itu dan membangun kembali ringkasan bulan Januari. Bila seluruh sidik data masih sama, eksekusi sukses dapat mencatat `days_fetched = 0`.
+
+## Model dan status jam padat
+
+[Training](src/mta_pipeline/train.py) membentuk deret per kompleks stasiun dan per jam dari silver. Proses terjadwal meminta riwayat 365 hari. Penilaian memakai periode terakhir sebagai data uji, maksimal 28 hari dan disesuaikan untuk riwayat pendek. Setelah evaluasi, model dilatih kembali pada seluruh periode yang dipilih.
+
+| Hasil | Cara membaca |
+| --- | --- |
+| Regresi `HistGradientBoostingRegressor` | Prediksi penumpang per jam berdasarkan rata-rata stasiun, profil jam, kalender dan hari libur. Bandingkan MAE dengan profil pembanding |
+| Ambang P80 | Jam ditandai padat jika prediksi mencapai persentil ke-80 volume per jam di stasiun itu. F1 menilai kecocokan status padat dengan data aktual |
+| K-Means | Pola 24 jam hari kerja dan 24 jam akhir pekan dipakai untuk mengelompokkan stasiun. Label komersial, campuran dan permukiman merupakan interpretasi pola |
+
+Model tersimpan di `models/ridership/` dan `ml_model`. Baris `is_current` menentukan model yang dibaca Streamlit. Tabel `mart_station_cluster` menyimpan kelompok dan ambang. Bila tabel belum tersedia, aplikasi dapat menghitung kelompok dari profil jam dan memperkirakan ambang dari profil model.
+
+## Menjalankan di lingkungan uji
+
+### Uji terisolasi tanpa akun produksi
+
+Dari **akar repositori**, gunakan Docker untuk menjalankan dua kali batch dan satu kali training dengan 35 hari data sintetis. Uji ini membutuhkan internet untuk memasang dependensi. Database dan data uji berada di dalam container sementara.
+
+```bash
+docker run --rm -v "$PWD:/repo:ro" -w /repo postgres:16.14 bash ci/test-jobs.sh
+```
+
+Cari `PASS batch` dan `PASS training`. [Skenario pengujian](../ci/test-jobs.py) memeriksa 3.360 baris masukan, 840 agregat jam, nol pengambilan ulang, model yang dapat dimuat kembali, prediksi yang valid dan tiga kelompok stasiun. Metrik sintetis dipakai untuk menguji fungsi perangkat lunak.
+
+### Uji lokal dengan sumber MTA
+
+Gunakan database PostgreSQL 16 kosong khusus eksperimen dan koneksi libpq yang sudah dikonfigurasi. Pastikan akun aplikasi dapat membuat tabel pada database uji. Siapkan uv dan Python 3.13. Gunakan direktori lokal untuk menyimpan data agar pengujian tidak memerlukan MinIO.
+
+```bash
+cd pipeline
+uv sync --locked --extra ml --extra app
+export LAKE="$(mktemp -d)"
+export DUCKDB_TEMP="$LAKE/tmp"
+mkdir -p "$DUCKDB_TEMP"
+uv run --locked --extra ml --extra app python -m mta_pipeline --limit-days 35
+uv run --locked --extra ml --extra app python -m mta_pipeline.verify
+```
+
+`--limit-days 35` mengambil paling banyak 35 hari terbaru yang berubah. Pada database yang sudah berisi data, periode hasilnya bisa berbeda. Simpan nilai `LAKE` untuk penggunaan berikutnya. Opsi `--rebuild` memproses kembali seluruh bulan bronze setelah perubahan aturan.
+
+Jalankan training hanya pada database uji yang datanya sudah siap. Perintah ini **mengganti model aktif pada database tujuan**. Untuk Streamlit, gunakan koneksi baca ke database uji yang sama. Paket ML dan aplikasi memakai versi pustaka yang dikunci di [konfigurasi proyek](pyproject.toml).
+
+```bash
+uv run --locked --extra ml --extra app python -m mta_pipeline.train --days 35
+uv run --locked --extra ml --extra app streamlit run app/streamlit_app.py --server.address 127.0.0.1
+```
+
+Buka [Streamlit lokal](http://127.0.0.1:8501). Pilih sumber yang sesuai. Sumber Minggu 10 dan 11 memerlukan tabel masing-masing di skema `etl` dan `elt`. Tampilan GTFS membutuhkan data streaming.
+
+## Memeriksa kesegaran data
+
+Jalankan pada PostgreSQL operasional dengan akses baca.
 
 ```sql
-GRANT USAGE ON SCHEMA public, etl, elt TO mta_grafana;
-GRANT SELECT ON ALL TABLES IN SCHEMA public, etl, elt TO mta_grafana;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public, etl, elt GRANT SELECT ON TABLES TO mta_grafana;
+SELECT status, started_at, finished_at, days_fetched, rows_fetched, months_built
+FROM public.pipeline_run ORDER BY started_at DESC LIMIT 5;
+
+SELECT max(day) AS tanggal_data_terakhir, max(fetched_at) AS pengambilan_terakhir
+FROM public.ingest_day;
+
+SELECT name, trained_at, data_start, data_end, metrics
+FROM public.ml_model WHERE is_current;
 ```
 
-## Run
+| Gejala | Periksa lebih dahulu |
+| --- | --- |
+| Batch sukses, angka tetap | Bandingkan `ingest_day` dan tanggal terakhir `fact_ridership_daily_station`. Lihat apakah sumber sudah menambah hari |
+| Prediksi belum berubah setelah deploy | Cocokkan `trained_at`, `data_end` dan waktu sukses CronJob Training |
+| Tab Keterlambatan kosong | Periksa ketersediaan `gtfs_delay_minute` dan `gtfs_delay_hourly`. Pemetaan nama stasiun juga memerlukan `dim_gtfs_stop` |
+| Tab Live GTFS tidak bergerak | Periksa offset pada [ETL](../tugas_minggu10/README.md) dan kedua tahap [ELT](../tugas_minggu11/README.md) |
+| Data baru ada di database tetapi tampilan berbeda | Periksa sumber yang dipilih di Streamlit, rentang tanggal dan filter aktif |
 
-Use [Deploy MTA via Woodpecker](../ci/README.md) on GitHub Actions for routine releases.
-Select `Batch` or `Training` and choose `deploy`. The next scheduled job picks up that
-target's verified code. The manual job below runs against production immediately.
-
-In the cluster it runs as the CronJob `mta-batch-elt` (01:00 UTC daily) in the `mta-pipeline` namespace:
-
-```bash
-sh k8s/deploy.sh                                   # initial setup after publishing both releases
-kubectl -n mta-pipeline create job --from=cronjob/mta-batch-elt mta-batch-elt-manual
-kubectl -n mta-pipeline logs -f job/mta-batch-elt-manual
-```
-
-Options: `--limit-days N` fetches only the N most recent changed days (tests); `--rebuild` rebuilds every month
-from bronze, for example after a rule change.
-
-Locally, against a local directory instead of MinIO:
-
-```bash
-LAKE=/tmp/lake PGHOST=127.0.0.1 PGUSER=mta PGDATABASE=mta PGPASSWORD=... uv run python -m mta_pipeline --limit-days 3
-```
-
-Credentials come from the Kubernetes Secrets `mta-minio` and `mta-postgres`; they are never stored in this repository.
+Gunakan [panduan rilis](../ci/README.md) untuk memperbarui kode. Pilih `Batch` dan `Training` secara terpisah bila modul bersama berubah. Penerapan kode terjadwal tidak langsung menulis ulang fakta atau melatih model produksi.
