@@ -6,8 +6,20 @@ when:
     branch: main
 
 steps:
+  # Keep the required PR status even when the entire diff is documentation.
+  - name: check-readmes
+    image: python:3.13-slim
+    commands:
+      - python -B ci/check_readmes.py
+
   - name: check-source
     image: python:3.13-slim
+    when: &full-checks
+      - event: [push, pull_request]
+        path:
+          exclude: ["README.md", "**/README.md", "**/README_Source_Code.md"]
+          on_empty: true
+      - event: [manual, deployment]
     commands:
       - python -m compileall -q src pipeline/src pipeline/app tubes/superset tugas_minggu10/streaming tugas_minggu11/streaming ci
       - python -m unittest ci.test_dashboard_release ci.test_releases ci.test_scheduled
@@ -21,11 +33,13 @@ steps:
 
   - name: test-elt
     image: postgres:16.14
+    when: *full-checks
     commands:
       - bash ci/test-mart.sh
 
   - name: render-superset
     image: alpine/k8s:1.34.1
+    when: *full-checks
     commands:
       - bash ci/release-superset.sh plan
 
