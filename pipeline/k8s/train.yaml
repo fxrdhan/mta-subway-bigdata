@@ -24,6 +24,22 @@ spec:
           restartPolicy: Never
           nodeSelector: { workload: jupyter }
           tolerations: [{ key: workload, operator: Equal, value: jupyter, effect: NoSchedule }]
+          automountServiceAccountToken: false
+          initContainers:
+          - name: stage-release
+            image: python:3.13-slim
+            command: ["python", "-Bu", "/opt/mta/stage.py", "training"]
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: [ALL]}
+            resources:
+              requests: {cpu: 10m, memory: 24Mi}
+              limits: {cpu: 250m, memory: 96Mi}
+            volumeMounts:
+            - {name: mta-tools, mountPath: /opt/mta, readOnly: true}
+            - {name: mta-releases, mountPath: /releases, readOnly: true}
+            - {name: code, mountPath: /package}
           containers:
           - name: train
             image: python:3.13-slim
@@ -62,6 +78,10 @@ spec:
             - { name: scratch, mountPath: /scratch }
           volumes:
           - name: code
-            configMap: { name: mta-pipeline-code }
+            emptyDir: {sizeLimit: 4Mi}
+          - name: mta-tools
+            configMap: {name: mta-release-tools}
+          - name: mta-releases
+            persistentVolumeClaim: {claimName: mta-release-cache, readOnly: true}
           - name: scratch
             emptyDir: { sizeLimit: 4Gi }

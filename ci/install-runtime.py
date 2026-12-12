@@ -10,7 +10,8 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 APPS = {"streamlit": "mta-app", "producer": "mta-gtfs-producer",
         "etl": "mta-spark-streaming", "elt": "mta-spark-elt"}
-TOOLS = ["ci/launch.py", "ci/releases.py", "ci/release-files.json", "tubes/superset/k8s/sync_dashboard.py"]
+SCHEDULED = {"batch": "batch-elt", "training": "train"}
+TOOLS = ["ci/stage.py", "ci/launch.py", "ci/releases.py", "ci/release-files.json", "tubes/superset/k8s/sync_dashboard.py"]
 
 
 def kube(*args, data=None):
@@ -34,6 +35,31 @@ def install_cache(dry):
     manifest = manifest.replace("STORAGE_CLASS", storage).replace("TOOLS_VERSION", version)
     for resource in (config, manifest):
         print(kube("apply", "-f", "-", *dry, "-o", "name", data=resource))
+
+
+def install_job(role, dry):
+    manifest = ROOT / "pipeline/k8s" / (SCHEDULED[role] + ".yaml")
+    name = "mta-" + SCHEDULED[role]
+    if not dry:
+        kube("exec", "deployment/mta-release-sync", "--", "python", "-Bc",
+             "import sys; sys.path.insert(0,'/opt/mta'); import stage; "
+             f"stage.launch.read('{role}')")
+        require(not kube("get", "cronjob", name, "-o", "jsonpath={.status.active[*].name}"),
+                "Wait for the active job to finish")
+    # Keep the live schedule, command, resource allocations, credentials and scratch space.
+    selector = ".spec.jobTemplate.spec.template.spec."
+    def desired(field):
+        return json.loads(kube("create", "-f", str(manifest), "--dry-run=client",
+                               "-o", "jsonpath={" + selector + field + "}"))
+    volumes = [v for v in desired("volumes") if v["name"] in ("code", "mta-tools", "mta-releases")]
+    for v in volumes:
+        if v["name"] == "code":
+            v["configMap"] = None
+    updates = {"volumes": volumes, "initContainers": desired("initContainers"),
+               "automountServiceAccountToken": False}
+    patch = {"spec": {"jobTemplate": {"spec": {"template": {"spec": updates}}}}}
+    print(kube("patch", "cronjob", name, "--type=strategic", "--patch-file=/dev/stdin",
+               *dry, "-o", "name", data=json.dumps(patch)))
 
 
 def install_worker(role, dry):
@@ -86,11 +112,13 @@ def install_worker(role, dry):
 if __name__ == "__main__":
     require(not (os.getenv("CI_PIPELINE_EVENT") or os.getenv("GITHUB_ACTIONS")), "Operator use only")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("role", choices=["cache", *APPS])
+    parser.add_argument("role", choices=["cache", *APPS, *SCHEDULED])
     parser.add_argument("--apply", action="store_true", help="Apply to the active kubectl context")
     opts = parser.parse_args()
     flags = [] if opts.apply else ["--dry-run=server"]
     if opts.role == "cache":
         install_cache(flags)
+    elif opts.role in SCHEDULED:
+        install_job(opts.role, flags)
     else:
         install_worker(opts.role, flags)

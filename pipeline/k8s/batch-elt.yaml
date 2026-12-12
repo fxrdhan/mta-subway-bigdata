@@ -1,5 +1,5 @@
 # Daily batch ELT (SODA API -> MinIO bronze/silver/gold -> PostgreSQL) as a Kubernetes CronJob.
-# The code comes from the ConfigMap mta-pipeline-code (see deploy.sh); dependencies are installed at start.
+# The scheduled job pins one verified release before its application container starts.
 # Backfill or a manual run: kubectl -n mta-pipeline create job --from=cronjob/mta-batch-elt mta-batch-elt-manual
 apiVersion: batch/v1
 kind: CronJob
@@ -26,6 +26,22 @@ spec:
           restartPolicy: Never
           nodeSelector: { workload: jupyter }
           tolerations: [{ key: workload, operator: Equal, value: jupyter, effect: NoSchedule }]
+          automountServiceAccountToken: false
+          initContainers:
+          - name: stage-release
+            image: python:3.13-slim
+            command: ["python", "-Bu", "/opt/mta/stage.py", "batch"]
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: [ALL]}
+            resources:
+              requests: {cpu: 10m, memory: 24Mi}
+              limits: {cpu: 250m, memory: 96Mi}
+            volumeMounts:
+            - {name: mta-tools, mountPath: /opt/mta, readOnly: true}
+            - {name: mta-releases, mountPath: /releases, readOnly: true}
+            - {name: code, mountPath: /package}
           containers:
           - name: batch-elt
             image: python:3.13-slim
@@ -64,6 +80,10 @@ spec:
             - { name: scratch, mountPath: /scratch }
           volumes:
           - name: code
-            configMap: { name: mta-pipeline-code }
+            emptyDir: {sizeLimit: 4Mi}
+          - name: mta-tools
+            configMap: {name: mta-release-tools}
+          - name: mta-releases
+            persistentVolumeClaim: {claimName: mta-release-cache, readOnly: true}
           - name: scratch
             emptyDir: { sizeLimit: 4Gi }
