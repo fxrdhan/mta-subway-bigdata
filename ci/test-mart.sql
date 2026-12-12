@@ -24,6 +24,7 @@ WHERE extract(hour FROM ts AT TIME ZONE 'UTC') IN (13,14);
 \ir ../tubes/sql/elt_staging.sql
 \ir ../tubes/sql/detail_schema.sql
 \ir ../tubes/sql/detail_load.sql
+\ir test-gtfs.sql
 \ir ../tubes/superset/dashboard_source.sql
 SET search_path = tubes_elt_mart, pg_catalog;
 DO $$

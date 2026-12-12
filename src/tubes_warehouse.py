@@ -203,15 +203,26 @@ def main() -> None:
     parser.add_argument("--database", default="mta_tubes")
     parser.add_argument("--snapshot-dir", type=Path, default=DEFAULT_PATH)
     parser.add_argument("--etl", type=Path, default=DEFAULT_ETL)
+    parser.add_argument("--gtfs-dir", type=Path, help="Tambahkan fakta stasiun per jam dari jurnal GTFS-RT.")
     args = parser.parse_args()
     snapshot = open_snapshot(args.snapshot_dir)
     command = psql_command(args.container, args.database)
+    if args.gtfs_dir:
+        from tubes_gtfs import verified_files
+        from tubes_service import add_service, verify_service
+        files = verified_files(args.gtfs_dir)
     if args.action == "load":
         load_etl(command, snapshot, args.etl)
+        if args.gtfs_dir:
+            add_service(command, snapshot, "tubes_etl", files, args.etl.with_name("station_hour.parquet"))
     if args.action in ("load", "elt"):
         run_elt(snapshot, args.container, args.database)
+        if args.gtfs_dir:
+            add_service(command, snapshot, ELT_SCHEMA, files)
     if args.action in ("load", "verify"):
         verify(command, snapshot)
+        if args.gtfs_dir:
+            verify_service(command, snapshot, files)
 
 
 if __name__ == "__main__":
