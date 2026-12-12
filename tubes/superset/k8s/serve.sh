@@ -35,5 +35,6 @@ while True:
 PY
 superset db upgrade
 superset init
-python /opt/tubes/provision_dashboard.py
+python /opt/tubes/sync_dashboard.py restore
+python -u /opt/tubes/sync_dashboard.py watch &
 exec gunicorn --bind 0.0.0.0:8088 --workers 1 --threads 4 --timeout 60 'superset.app:create_app()'
