@@ -1,0 +1,14 @@
+{
+  "streamlit": {
+    "streamlit": [
+      "pipeline/app/streamlit_app.py",
+      "pipeline/app/smooth_charts.py",
+      "pipeline/app/nyc_boroughs.geojson"
+    ]
+  },
+  "streaming": {
+    "producer": ["tugas_minggu10/streaming/producer.py"],
+    "etl": ["tugas_minggu10/streaming/spark_etl.py"],
+    "elt": ["tugas_minggu11/streaming/spark_elt.py", "tugas_minggu11/streaming/gtfs_transform.py"]
+  }
+}

@@ -42,38 +42,46 @@ def checked_source(record):
     return source
 
 
+def approved(item, target, previous_id):
+    """Require the precise successful Actions attempt and its Woodpecker deployment."""
+    deployment, sha = int(item["id"]), item["sha"]
+    if deployment <= previous_id or not re.fullmatch("[0-9a-f]{40}", sha):
+        return False
+    if not (item["environment"] == f"{target}-production" and item["production_environment"]
+            and item["task"] == "deploy" and item["ref"] == sha
+            and item["creator"]["login"] == "github-actions[bot]"):
+        return False
+
+    if github("/git/ref/heads/main")["object"]["sha"] != sha:
+        return False
+    payload = item["payload"]
+    run_id, attempt = int(payload["run_id"]), int(payload["attempt"])
+    run = github(f"/actions/runs/{run_id}/attempts/{attempt}")
+    if not (run["event"] == "workflow_dispatch" and run["conclusion"] == "success"
+            and run["path"] == ".github/workflows/deploy.yml"
+            and run["display_title"] == f"{target.capitalize()} deploy · main"
+            and run["head_repository"]["full_name"] == REPO
+            and run["head_branch"] == "main" and run["head_sha"] == sha
+            and run["id"] == run_id and run["run_attempt"] == attempt):
+        return False
+    statuses = github(f"/deployments/{deployment}/statuses?per_page=1")
+    if not statuses or statuses[0]["state"] != "success":
+        return False
+    if not re.fullmatch(r"https://[^/]+/repos/\d+/pipeline/\d+(?:/\d+)?", statuses[0]["log_url"]):
+        return False
+
+    return True
+
+
 def candidate(previous_id):
     # Only the newest production request may advance this installation.
     requests = github(f"/deployments?environment={ENV}&per_page=1")
     if not requests:
         return None
     item = requests[0]
-    deployment, sha = int(item["id"]), item["sha"]
-    if deployment <= previous_id or not re.fullmatch("[0-9a-f]{40}", sha):
+    if not approved(item, "superset", previous_id):
         return None
-    if not (item["environment"] == ENV and item["production_environment"]
-            and item["task"] == "deploy" and item["ref"] == sha
-            and item["creator"]["login"] == "github-actions[bot]"):
-        return None
-
-    if github("/git/ref/heads/main")["object"]["sha"] != sha:
-        return None
-    payload = item["payload"]
-    run_id, attempt = int(payload["run_id"]), int(payload["attempt"])
-    run = github(f"/actions/runs/{run_id}/attempts/{attempt}")
-    if not (run["event"] == "workflow_dispatch" and run["conclusion"] == "success"
-            and run["path"] == ".github/workflows/deploy.yml"
-            and run["display_title"] == "Superset deploy · main"
-            and run["head_repository"]["full_name"] == REPO
-            and run["head_branch"] == "main" and run["head_sha"] == sha
-            and run["id"] == run_id and run["run_attempt"] == attempt):
-        return None
-    statuses = github(f"/deployments/{deployment}/statuses?per_page=1")
-    if not statuses or statuses[0]["state"] != "success":
-        return None
-    if not re.fullmatch(r"https://[^/]+/repos/\d+/pipeline/\d+(?:/\d+)?", statuses[0]["log_url"]):
-        return None
-
+    deployment, sha, payload = int(item["id"]), item["sha"], item["payload"]
     # The URL never comes from the event. Only this repository and file are eligible.
     url = f"https://raw.githubusercontent.com/{REPO}/{sha}/tubes/superset/provision_dashboard.py"
     return {"deployment": deployment, "sha": sha, "sha256": payload["sha256"],
