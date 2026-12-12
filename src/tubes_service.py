@@ -15,7 +15,7 @@ import pyarrow.parquet as pq
 
 from tubes_features import build_features
 from tubes_gtfs import COLUMNS, MANIFEST, read_csvs
-from tubes_warehouse import CSV_OPTIONS, SQL, script, sql, transaction
+from tubes_warehouse import CSV_OPTIONS, SQL, log_load, script, sql, start_load, transaction
 
 SERVICE_COLUMNS = (
     "transit_hour_utc", "station_complex_id", "service_date", "local_hour", "ridership", "transfers",
@@ -32,14 +32,18 @@ def raw_ddl():
 
 def stream_journal(stream, files):
     for statement in raw_ddl():
-        sql(stream, statement)
+        sql(stream, statement[:-2] + ", _source_file text NOT NULL DEFAULT current_setting('mta.source_file'), "
+            "_loaded_at timestamptz NOT NULL DEFAULT statement_timestamp());")
     for path in files:
         for table, raw in read_csvs(path):
-            sql(stream, f'COPY tubes_elt_raw.gtfs_{table} FROM STDIN WITH (FORMAT csv, HEADER MATCH);')
+            start_load(stream, path.name)
+            names = ",".join(COLUMNS[table].split())
+            sql(stream, f'COPY tubes_elt_raw.gtfs_{table} ({names}) FROM STDIN WITH (FORMAT csv, HEADER MATCH);')
             stream.write(raw)
             if not raw.endswith(b"\n"):
                 stream.write(b"\n")
             sql(stream, r"\.")
+            log_load(stream, "tubes_elt_raw.gtfs_" + table, "CSV", len(raw))
 
 
 def stage_journal(stream):
@@ -115,6 +119,7 @@ def etl_service(files, detail: Path, output: Path):
 def load_service(stream, schema, parquet=None):
     sql(stream, f"\\set warehouse_schema {schema}")
     script(stream, "service_schema.sql")
+    start_load(stream, "gtfs_hourly + fact_ridership_detail" if parquet is None else parquet.name)
     if parquet is None:
         script(stream, "service_load.sql")
     else:
@@ -127,7 +132,9 @@ def load_service(stream, schema, parquet=None):
             pacsv.write_csv(batch, buffer, write_options=CSV_OPTIONS)
             stream.write(memoryview(buffer.getvalue()))
         sql(stream, r"\.")
+    log_load(stream, schema + ".fact_station_hour", "SQL" if parquet is None else "Parquet")
     script(stream, "features.sql")
+    start_load(stream, "fact_station_hour" if parquet is None else "features.parquet")
     if parquet is None:
         script(stream, "elt_features.sql")
     else:
@@ -138,6 +145,7 @@ def load_service(stream, schema, parquet=None):
             pacsv.write_csv(batch, buffer, write_options=CSV_OPTIONS)
             stream.write(memoryview(buffer.getvalue()))
         sql(stream, r"\.")
+    log_load(stream, schema + ".station_features", "SQL" if parquet is None else "Parquet")
     sql(stream, f"ANALYZE {schema}.fact_station_hour;")
     if parquet is None:
         sql(stream, r"\set profile_prefix 'CREATE TABLE tubes_elt_mart.journal_profile AS'")

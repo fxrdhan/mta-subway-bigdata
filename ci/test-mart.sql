@@ -5,6 +5,8 @@
 \set warehouse_schema tubes_elt_mart
 \set detail_input tubes_elt_staging.ridership_weather
 \set input_columns 'transit_timestamp,transit_mode,station_complex_id,station_complex,borough,payment_method,fare_class_category,ridership,transfers,latitude,longitude,georeference,transit_hour_utc,temperature_2m_c,weather_code,precipitation_mm,rain_mm,snowfall_cm'
+\ir ../tubes/sql/metadata.sql
+SET mta.source_file='fixture.csv';
 \ir ../tubes/sql/elt_raw.sql
 INSERT INTO tubes_elt_raw.snapshot_run VALUES ('ci','test',now());
 INSERT INTO tubes_elt_raw.ridership

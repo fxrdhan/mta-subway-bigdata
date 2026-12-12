@@ -69,6 +69,8 @@ def transaction(command: list[str], snapshot: Snapshot, *, write: bool = False):
             sql(stream, f"\\set expected_raw_weather_hours {snapshot.raw_weather_hours}")
             sql(stream, f"\\set expected_staging_weather_hours {snapshot.staging_weather_hours}")
             sql(stream, f"\\set input_columns '{INPUT_COLUMNS}'")
+            if write:
+                script(stream, "metadata.sql")
             yield stream
             sql(stream, "COMMIT;")
         except BrokenPipeError:
@@ -134,9 +136,21 @@ def load_etl(command: list[str], snapshot: Snapshot, path: Path) -> None:
         script(stream, "detail_verify.sql")
 
 
+def start_load(stream, source):
+    name = source.replace("'", "''")
+    sql(stream, f"SET LOCAL mta.source_file = '{name}';")
+    sql(stream, r"SELECT clock_timestamp() AS load_started \gset")
+
+
+def log_load(stream, table, fmt, size="NULL"):
+    sql(stream, f"""SELECT meta.log_load(:'snapshot_id','{table}',current_setting('mta.source_file'),
+        '{fmt}',:ROW_COUNT,{size},:'load_started') AS logged \\gset""")
+
+
 def stream_raw(stream: BinaryIO, snapshot: Snapshot) -> None:
     raw_columns = ", ".join(soda.COLUMNS)
     for path in snapshot.ridership_paths:
+        start_load(stream, path.name)
         sql(stream, f"COPY tubes_elt_raw.ridership ({raw_columns}) FROM STDIN WITH (FORMAT csv, HEADER true);")
         ends_with_newline = False
         with gzip.open(path, "rb") as source:
@@ -147,6 +161,9 @@ def stream_raw(stream: BinaryIO, snapshot: Snapshot) -> None:
             stream.write(b"\n")
         sql(stream, r"\.")
 
+        log_load(stream, "tubes_elt_raw.ridership", "CSV.gz", path.stat().st_size)
+
+    start_load(stream, snapshot.weather_path.name)
     payload = io.StringIO(newline="")
     csv.writer(payload, lineterminator="\n", quoting=csv.QUOTE_ALL).writerow(
         [snapshot.weather_path.read_bytes().decode("utf-8")]
@@ -154,6 +171,7 @@ def stream_raw(stream: BinaryIO, snapshot: Snapshot) -> None:
     sql(stream, "COPY tubes_elt_raw.weather_response (payload) FROM STDIN WITH (FORMAT csv);")
     stream.write(payload.getvalue().encode("utf-8"))
     sql(stream, r"\.")
+    log_load(stream, "tubes_elt_raw.weather_response", "JSON", snapshot.weather_path.stat().st_size)
     sql(stream, """
         INSERT INTO tubes_elt_raw.snapshot_run (snapshot_id, manifest_sha256, raw_loaded_at)
         VALUES (:'snapshot_id', :'manifest_sha256', clock_timestamp());
