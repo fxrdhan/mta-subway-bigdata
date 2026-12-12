@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mta-superset-ci
+  namespace: mta-pipeline
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mta-superset-ci
+  namespace: mta-pipeline
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["mta-superset-code"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["mta-superset"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mta-superset-ci
+  namespace: mta-pipeline
+subjects:
+  - kind: ServiceAccount
+    name: mta-superset-ci
+    namespace: mta-pipeline
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mta-superset-ci
