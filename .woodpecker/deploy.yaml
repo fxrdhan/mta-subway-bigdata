@@ -1,7 +1,7 @@
 when:
   - event: deployment
     branch: main
-    evaluate: '(CI_PIPELINE_DEPLOY_TARGET == "superset-production" || CI_PIPELINE_DEPLOY_TARGET == "streamlit-production" || CI_PIPELINE_DEPLOY_TARGET == "streaming-production") && CI_PIPELINE_DEPLOY_TASK == "deploy"'
+    evaluate: '(CI_PIPELINE_DEPLOY_TARGET == "superset-production" || CI_PIPELINE_DEPLOY_TARGET == "streamlit-production" || CI_PIPELINE_DEPLOY_TARGET == "streaming-production" || CI_PIPELINE_DEPLOY_TARGET == "batch-production" || CI_PIPELINE_DEPLOY_TARGET == "training-production") && CI_PIPELINE_DEPLOY_TASK == "deploy"'
 
 depends_on: [check]
 concurrency:

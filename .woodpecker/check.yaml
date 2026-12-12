@@ -10,8 +10,9 @@ steps:
     image: python:3.13-slim
     commands:
       - python -m compileall -q src pipeline/src pipeline/app tubes/superset tugas_minggu10/streaming tugas_minggu11/streaming ci
-      - python -m unittest ci.test_dashboard_release ci.test_releases
+      - python -m unittest ci.test_dashboard_release ci.test_releases ci.test_scheduled
       - PYTHONPATH=tubes/superset/k8s python ci/releases.py check
+      - bash -n ci/test-jobs.sh
       - bash -n ci/check-release.sh
       - bash -n tubes/superset/k8s/deploy.sh
       - bash -n tubes/superset/k8s/load_mart.sh
@@ -27,3 +28,11 @@ steps:
     image: alpine/k8s:1.34.1
     commands:
       - bash ci/release-superset.sh plan
+
+  - name: test-batch-training
+    image: postgres:16.14
+    when:
+      - event: deployment
+        evaluate: 'CI_PIPELINE_DEPLOY_TARGET in ["batch-verify", "batch-production", "training-verify", "training-production"]'
+    commands:
+      - bash ci/test-jobs.sh

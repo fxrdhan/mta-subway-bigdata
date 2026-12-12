@@ -2,7 +2,7 @@
 # Only a GitHub deployment for the current main revision may release a component.
 set -euo pipefail
 [[ $CI_PIPELINE_EVENT == deployment && $CI_COMMIT_BRANCH == main &&
-   $CI_PIPELINE_DEPLOY_TARGET =~ ^(superset|streaming|streamlit)-production$ && $CI_PIPELINE_DEPLOY_TASK == deploy ]] ||
+   $CI_PIPELINE_DEPLOY_TARGET =~ ^(superset|streaming|streamlit|batch|training)-production$ && $CI_PIPELINE_DEPLOY_TASK == deploy ]] ||
     { echo 'Unexpected deployment event.' >&2; exit 1; }
 [[ $CI_COMMIT_SHA =~ ^[0-9a-f]{40}$ && $CI_REPO == fxrdhan/mta-subway-bigdata ]]
 [[ $(git rev-parse HEAD) == "$CI_COMMIT_SHA" &&

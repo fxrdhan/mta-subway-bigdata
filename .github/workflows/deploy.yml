@@ -5,11 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Application (Streaming includes the producer, Spark ETL and Spark ELT)"
+        description: "Release target. Batch and Training update the next scheduled job."
         required: true
         type: choice
         default: Superset
-        options: [Superset, Streamlit, Streaming]
+        options: [Superset, Streamlit, Streaming, Batch, Training]
       mode:
         description: "verify checks the release only. deploy queues a production release."
         required: true
@@ -41,7 +41,7 @@ jobs:
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/main ]] || { echo "::error::Select main"; exit 1; }
           [[ "$MODE" == verify || "$MODE" == deploy ]]
-          [[ "$TARGET" == Superset || "$TARGET" == Streamlit || "$TARGET" == Streaming ]]
+          [[ "$TARGET" == Superset || "$TARGET" == Streamlit || "$TARGET" == Streaming || "$TARGET" == Batch || "$TARGET" == Training ]]
           repo="repos/$GITHUB_REPOSITORY"
           for attempt in {1..50}; do
             [[ "$(gh api "$repo/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] ||
@@ -74,7 +74,7 @@ jobs:
             paths=$(content ci/release-files.json | jq -er --arg component "$component" \
               '.[$component] | add[]' | LC_ALL=C sort)
             digest=$(while IFS= read -r path; do
-              [[ "$path" =~ ^(pipeline/app|tugas_minggu1[01]/streaming)/[A-Za-z0-9_]+\.(py|geojson)$ ]] || exit 1
+              [[ "$path" =~ ^((pipeline/app|tugas_minggu1[01]/streaming|pipeline/src/mta_pipeline)/[A-Za-z0-9_]+\.(py|geojson)|pipeline/src/mta_pipeline/schema\.sql)$ ]] || exit 1
               hash=$(content "$path" | sha256sum | cut -d' ' -f1) || exit 1
               printf '%s  %s\n' "$hash" "$path"
             done <<<"$paths" | sha256sum | cut -d' ' -f1)
@@ -105,7 +105,12 @@ jobs:
                 if [[ "$MODE" == deploy ]]; then
                   [[ "$(gh api "$repo/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
                   echo "Release queued. The server checks successful runs every 150 seconds." >> "$GITHUB_STEP_SUMMARY"
-                  echo "Confirm deployment $id and the commit in the $TARGET runtime logs." >> "$GITHUB_STEP_SUMMARY"
+                  if [[ "$TARGET" == Batch || "$TARGET" == Training ]]; then
+                    echo "The next scheduled job uses this release after sync. No immediate production run." >> "$GITHUB_STEP_SUMMARY"
+                    echo "Confirm deployment $id in the release publisher and stage-release logs." >> "$GITHUB_STEP_SUMMARY"
+                  else
+                    echo "Confirm deployment $id and the commit in the $TARGET runtime logs." >> "$GITHUB_STEP_SUMMARY"
+                  fi
                 fi
                 exit 0 ;;
             esac
