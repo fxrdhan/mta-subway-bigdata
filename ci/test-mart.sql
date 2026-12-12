@@ -27,6 +27,14 @@ WHERE extract(hour FROM ts AT TIME ZONE 'UTC') IN (13,14);
 \ir ../tubes/sql/detail_schema.sql
 \ir ../tubes/sql/detail_load.sql
 \ir test-gtfs.sql
+\ir ../tubes/sql/analysis/01_counts.sql
+\ir ../tubes/sql/analysis/02_orphans.sql
+\ir ../tubes/sql/analysis/03_monthly.sql
+\ir ../tubes/sql/analysis/04_top.sql
+\ir ../tubes/sql/analysis/05_growth.sql
+\ir ../tubes/sql/analysis/06_rank.sql
+\ir ../tubes/sql/analysis/07_moving.sql
+\ir ../tubes/sql/analysis/08_cross.sql
 \ir ../tubes/superset/dashboard_source.sql
 \ir ../tubes/superset/service_source.sql
 SET search_path = tubes_elt_mart, pg_catalog;
