@@ -1,5 +1,5 @@
 -- A holiday override, a train from the previous service day, duplicate
--- observations, missing schedules, implausible arrivals and two fares.
+-- observations, missing schedules, implausible arrivals.
 CREATE TEMP TABLE gtfs_period AS SELECT date '2026-01-01' AS start_day, date '2026-01-04' AS end_day;
 CREATE TABLE tubes_elt_raw.gtfs_complexes (complex_id text, gtfs_stop_ids text);
 INSERT INTO tubes_elt_raw.gtfs_complexes VALUES ('1', '101; R52');

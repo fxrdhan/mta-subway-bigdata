@@ -23,4 +23,8 @@ SELECT 'reader', has_table_privilege('mta_dashboard','dashboard_ridership_daily'
        has_table_privilege('mta_dashboard','dashboard_ridership_weather_hourly','SELECT'),
        has_table_privilege('mta_dashboard','fact_ridership_detail','SELECT'),
        has_schema_privilege('mta_dashboard','tubes_elt_mart','CREATE');
+SELECT 'service', count(*), sum(ridership), sum(scheduled_matches), sum(late_arrivals),
+       sum(hashtextextended(s::text,0)) FROM fact_station_hour s;
+SELECT 'pairs', count(*), sum(samples), sum(rides), sum(hashtextextended(d::text,0))
+FROM dashboard_ridership_service d;
 COMMIT;

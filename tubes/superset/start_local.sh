@@ -60,6 +60,9 @@ esac
 docker exec -i "$tubes_database" psql -X -U postgres -d mta_tubes -v ON_ERROR_STOP=1 \
     < "$tubes_superset_dir/dashboard_source.sql"
 
+docker exec -i "$tubes_database" psql -X -U postgres -d mta_tubes -v ON_ERROR_STOP=1 -1 -f - \
+    < "$tubes_superset_dir/service_source.sql"
+
 if docker container inspect "$tubes_superset" >/dev/null 2>&1; then
     docker start "$tubes_superset" >/dev/null
 else
