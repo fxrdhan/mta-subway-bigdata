@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="354" viewBox="0 0 1200 354">
+<title>Jejak audit ELT</title>
+<rect x="0" y="0" width="1200" height="354" fill="#fff" stroke="none" stroke-width="0"/>
+<g>
+<rect x="15.25" y="13.25" width="337.5" height="136.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="184" y="56.61" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Raw</text>
+<text x="184" y="93.95" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Berkas asal dan</text>
+<text x="184" y="126.95" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">waktu pemuatan</text>
+</g>
+<polyline points="354,81 418,81" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="413,89 430,81 413,73" fill="#111"/>
+<polyline points="184,151 184,216" fill="none" stroke="#111" stroke-width="2.7" stroke-dasharray="10 8"/>
+<polygon points="176,211 184,228 192,211" fill="#111"/>
+<g>
+<rect x="431.25" y="13.25" width="337.5" height="136.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="600" y="56.61" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Staging</text>
+<text x="600" y="93.95" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Pembersihan dan</text>
+<text x="600" y="126.95" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">pencocokan</text>
+</g>
+<polyline points="770,81 834,81" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="829,89 846,81 829,73" fill="#111"/>
+<polyline points="600,151 600,216" fill="none" stroke="#111" stroke-width="2.7" stroke-dasharray="10 8"/>
+<polygon points="592,211 600,228 608,211" fill="#111"/>
+<g>
+<rect x="847.25" y="13.25" width="337.5" height="136.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="1016" y="56.61" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Mart</text>
+<text x="1016" y="93.95" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Dimensi, fakta,</text>
+<text x="1016" y="126.95" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">dan fitur</text>
+</g>
+<polyline points="1016,151 1016,216" fill="none" stroke="#111" stroke-width="2.7" stroke-dasharray="10 8"/>
+<polygon points="1008,211 1016,228 1024,211" fill="#111"/>
+<g>
+<rect x="15.25" y="229.25" width="1169.5" height="102.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="600" y="272.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">meta.load_log</text>
+<text x="600" y="309.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Sumber, tabel tujuan, jumlah baris, ukuran data, durasi, dan status</text>
+</g>
+</svg>

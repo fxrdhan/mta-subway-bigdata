@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="771" viewBox="0 0 1200 771">
+<title>Kriteria pencocokan jadwal</title>
+<rect x="0" y="0" width="1200" height="771" fill="#fff" stroke="none" stroke-width="0"/>
+<g>
+<rect x="13.25" y="17.25" width="567.5" height="137.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="297" y="61.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Jurnal GTFS-RT</text>
+<text x="297" y="98.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Estimasi tiba terakhir dan penanda akhir</text>
+<text x="297" y="131.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">berselisih paling lama 120 detik.</text>
+</g>
+<g>
+<rect x="619.25" y="17.25" width="567.5" height="137.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="903" y="61.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Jadwal GTFS Static</text>
+<text x="903" y="98.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Terapkan kalender layanan beserta</text>
+<text x="903" y="131.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">pengecualian pada tanggal perjalanan.</text>
+</g>
+<polyline points="297,156 297,196" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="289,191 297,208 305,191" fill="#111"/>
+<polyline points="903,156 903,196" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="895,191 903,208 911,191" fill="#111"/>
+<g>
+<rect x="101.25" y="209.25" width="997.5" height="114.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="600" y="241.61" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Cocokkan perjalanan dan peron</text>
+<text x="600" y="278.95" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Rute, arah, dan waktu mulai harus merujuk ke satu perjalanan.</text>
+<text x="600" y="311.95" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Waktu tiba terjadwal harus unik untuk peron tersebut.</text>
+</g>
+<polyline points="600,325 600,365" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="592,360 600,377 608,360" fill="#111"/>
+<g>
+<rect x="101.25" y="378.25" width="997.5" height="91.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="600" y="415.61" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Hitung selisih waktu tiba</text>
+<text x="600" y="452.95" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Δt = waktu tiba estimasi − waktu tiba terjadwal</text>
+</g>
+<polyline points="600,471 600,531" fill="none" stroke="#111" stroke-width="2.6"/>
+<polyline points="199,531 1001,531" fill="none" stroke="#111" stroke-width="2.6"/>
+<circle cx="600" cy="531" r="5" fill="#111"/>
+<polyline points="199,531 199,573" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="191,568 199,585 207,568" fill="#111"/>
+<g>
+<rect x="13.25" y="586.25" width="371.5" height="147.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="199" y="635.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Tidak dinilai</text>
+<text x="199" y="672.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Jadwal tidak cocok</text>
+<text x="199" y="705.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">atau |Δt| &gt; 3 jam</text>
+</g>
+<polyline points="600,531 600,573" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="592,568 600,585 608,568" fill="#111"/>
+<g>
+<rect x="414.25" y="586.25" width="371.5" height="147.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="600" y="635.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Tanpa keterlambatan</text>
+<text x="600" y="672.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">−3 jam ≤ Δt</text>
+<text x="600" y="705.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">dan Δt ≤ 5 menit</text>
+</g>
+<polyline points="1001,531 1001,573" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="993,568 1001,585 1009,568" fill="#111"/>
+<g>
+<rect x="815.25" y="586.25" width="371.5" height="147.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="1001" y="635.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Terlambat</text>
+<text x="1001" y="672.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">5 menit &lt; Δt</text>
+<text x="1001" y="705.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">dan Δt ≤ 3 jam</text>
+</g>
+</svg>

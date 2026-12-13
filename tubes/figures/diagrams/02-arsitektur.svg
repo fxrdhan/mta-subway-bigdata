@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="950" viewBox="0 0 1200 950">
+<title>Arsitektur ETL dan ELT</title>
+<rect x="0" y="0" width="1200" height="950" fill="#fff" stroke="none" stroke-width="0"/>
+<g>
+<rect x="13.25" y="11.25" width="297.5" height="102.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="162" y="54.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">MTA</text>
+<text x="162" y="91.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Volume per jam</text>
+</g>
+<polyline points="162,115 162,148" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="154,143 162,160 170,143" fill="#111"/>
+<g>
+<rect x="348.25" y="11.25" width="309.5" height="102.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="503" y="54.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">ERA5</text>
+<text x="503" y="91.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Cuaca per jam</text>
+</g>
+<polyline points="503,115 503,148" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="495,143 503,160 511,143" fill="#111"/>
+<g>
+<rect x="695.25" y="11.25" width="491.5" height="102.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="941" y="54.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">GTFS-RT dan GTFS Static</text>
+<text x="941" y="91.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Jurnal, jadwal, dan peta stasiun</text>
+</g>
+<polyline points="941,115 941,148" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="933,143 941,160 949,143" fill="#111"/>
+<g>
+<rect x="13.25" y="161.25" width="1173.5" height="67.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="600" y="205.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Snapshot bersama dan pemeriksaan manifes SHA-256</text>
+</g>
+<rect x="14" y="281" width="561" height="483" fill="none" stroke="#111" stroke-width="2" stroke-dasharray="12 9"/>
+<polyline points="294.5,230 294.5,268" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="286.5,263 294.5,280 302.5,263" fill="#111"/>
+<text x="294.5" y="321.43" font-family="Times New Roman" font-size="32" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">(a) ETL</text>
+<text x="294.5" y="357.45" font-family="Times New Roman" font-size="29" font-style="italic" font-weight="400" text-anchor="middle" fill="#101010">Transformasi sebelum pemuatan</text>
+<g>
+<rect x="46.25" y="385.25" width="496.5" height="90.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="294.5" y="422.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Python, DuckDB, PyArrow</text>
+<text x="294.5" y="459.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Pembersihan dan penggabungan</text>
+</g>
+<polyline points="294.5,477 294.5,504" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="286.5,499 294.5,516 302.5,499" fill="#111"/>
+<g>
+<rect x="46.25" y="517.25" width="496.5" height="90.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="294.5" y="554.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Parquet</text>
+<text x="294.5" y="591.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Hasil transformasi sementara</text>
+</g>
+<polyline points="294.5,609 294.5,636" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="286.5,631 294.5,648 302.5,631" fill="#111"/>
+<g>
+<rect x="46.25" y="649.25" width="496.5" height="90.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="294.5" y="686.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">PostgreSQL</text>
+<text x="294.5" y="723.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">COPY ke tubes_etl</text>
+</g>
+<rect x="625" y="281" width="561" height="483" fill="none" stroke="#111" stroke-width="2" stroke-dasharray="12 9"/>
+<polyline points="905.5,230 905.5,268" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="897.5,263 905.5,280 913.5,263" fill="#111"/>
+<text x="905.5" y="321.43" font-family="Times New Roman" font-size="32" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">(b) ELT</text>
+<text x="905.5" y="357.45" font-family="Times New Roman" font-size="29" font-style="italic" font-weight="400" text-anchor="middle" fill="#101010">Transformasi setelah pemuatan</text>
+<g>
+<rect x="657.25" y="385.25" width="496.5" height="90.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="905.5" y="422.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">PostgreSQL</text>
+<text x="905.5" y="459.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">COPY ke tubes_elt_raw</text>
+</g>
+<polyline points="905.5,477 905.5,504" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="897.5,499 905.5,516 913.5,499" fill="#111"/>
+<g>
+<rect x="657.25" y="517.25" width="496.5" height="90.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="905.5" y="554.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">SQL di PostgreSQL</text>
+<text x="905.5" y="591.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">tubes_elt_staging</text>
+</g>
+<polyline points="905.5,609 905.5,636" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="897.5,631 905.5,648 913.5,631" fill="#111"/>
+<g>
+<rect x="657.25" y="649.25" width="496.5" height="90.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="905.5" y="686.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Pembentukan mart</text>
+<text x="905.5" y="723.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">tubes_elt_mart</text>
+</g>
+<polyline points="294.5,741 294.5,819" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="286.5,814 294.5,831 302.5,814" fill="#111"/>
+<polyline points="905.5,741 905.5,795 545,795 545,819" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="537,814 545,831 553,814" fill="#111"/>
+<circle cx="905.5" cy="795" r="5" fill="#111"/>
+<polyline points="905.5,795 905.5,819" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="897.5,814 905.5,831 913.5,814" fill="#111"/>
+<g>
+<rect x="14.25" y="832.25" width="560.5" height="102.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="294.5" y="875.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Pemeriksaan silang</text>
+<text x="294.5" y="912.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Kunci primer dan nilai setiap kolom</text>
+</g>
+<g>
+<rect x="625.25" y="832.25" width="560.5" height="102.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="905.5" y="875.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Apache Superset</text>
+<text x="905.5" y="912.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Tiga tampilan agregat dari mart ELT</text>
+</g>
+</svg>

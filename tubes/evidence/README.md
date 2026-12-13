@@ -56,7 +56,7 @@ Tiga indikator cuaca membentuk one-hot karena kategorinya sedikit dan tidak beru
 
 ![Dua boxplot volume stasiun sebelum dan sesudah penandaan](../figures/04-iqr.png)
 
-[Boxplot keluaran skrip](iqr.png) · [Angka dasar](iqr.json)
+[Boxplot keluaran skrip](iqr.png) · [Statistik IQR](iqr.json) · [Frekuensi volume yang dipakai Matplotlib](ridership_frequency.csv)
 
 [Statistik IQR](iqr.json) menghasilkan Q1 35, median 125, Q3 345 dan batas atas 810. Ada 56.619 jam di atas pagar dari 597.660 jam. Karena kepadatan tinggi dapat terjadi secara wajar di pusat transit, indikator dipertahankan bersama nilai asli. Dua boxplot identik merupakan hasil yang diharapkan.
 

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="416" viewBox="0 0 1200 416">
+<title>Cakupan layanan pada fakta per jam</title>
+<rect x="0" y="0" width="1200" height="416" fill="#fff" stroke="none" stroke-width="0"/>
+<g>
+<rect x="14.25" y="13.25" width="545.5" height="93.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="287" y="51.61" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">MTA dan ERA5</text>
+<text x="287" y="88.95" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Perjalanan per kompleks dan jam</text>
+</g>
+<g>
+<rect x="640.25" y="13.25" width="545.5" height="93.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="913" y="51.61" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">GTFS</text>
+<text x="913" y="88.95" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Kedatangan per kompleks dan jam</text>
+</g>
+<polyline points="287,108 287,139" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="279,134 287,151 295,134" fill="#111"/>
+<polyline points="913,108 913,139" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="905,134 913,151 921,134" fill="#111"/>
+<g>
+<rect x="121.25" y="152.25" width="957.5" height="64.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="600" y="194.61" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">LEFT JOIN pada station_complex_id dan transit_hour_utc</text>
+</g>
+<polyline points="600,218 600,258" fill="none" stroke="#111" stroke-width="2.6"/>
+<polyline points="196,258 1004,258" fill="none" stroke="#111" stroke-width="2.6"/>
+<circle cx="600" cy="258" r="5" fill="#111"/>
+<polyline points="196,258 196,291" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="188,286 196,303 204,286" fill="#111"/>
+<g>
+<rect x="14.25" y="304.25" width="363.5" height="92.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="196" y="342.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Jadwal cocok</text>
+<text x="196" y="379.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Rasio dihitung</text>
+</g>
+<polyline points="600,258 600,291" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="592,286 600,303 608,286" fill="#111"/>
+<g>
+<rect x="418.25" y="304.25" width="363.5" height="92.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="600" y="342.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Jadwal tidak cocok</text>
+<text x="600" y="379.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Rasio kosong</text>
+</g>
+<polyline points="1004,258 1004,291" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="996,286 1004,303 1012,286" fill="#111"/>
+<g>
+<rect x="822.25" y="304.25" width="363.5" height="92.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="1004" y="342.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Tanpa kedatangan</text>
+<text x="1004" y="379.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Rasio kosong</text>
+</g>
+</svg>
