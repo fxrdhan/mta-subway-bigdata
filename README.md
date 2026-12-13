@@ -8,7 +8,7 @@ Apakah jumlah penumpang subway berbeda saat kereta terlambat? Apakah polanya sam
 
 Dashboard daring memerlukan akun yang diizinkan melalui Cloudflare Access. [Tangkapan layar dan hasil uji filter](tubes/superset/README.md#hasil-uji) bisa dibaca langsung dari repositori.
 
-[Laporan PDF](output/pdf/TUBES_BIGDATA_101032330094_101032300131.pdf) · [Bukti kualitas](tubes/evidence/README.md) · [Kamus data](tubes/data_dictionary.csv) · [Delapan kueri dan interpretasi](tubes/evidence/analysis/README.md)
+[Laporan PDF](output/pdf/TUBES_BIGDATA_101032330094_101032300131.pdf) · [Laporan Word](output/docx/TUBES_BIGDATA_101032330094_101032300131.docx) · [Bukti kualitas](tubes/evidence/README.md) · [Kamus data](tubes/data_dictionary.csv) · [Delapan kueri dan interpretasi](tubes/evidence/analysis/README.md)
 
 ## Hasil utama
 
@@ -133,12 +133,17 @@ Untuk menyimpan database dan mengulang pengukuran dari snapshot identik, ikuti p
 
 ## Membaca bukti dan menyusun ulang laporan
 
-Jalankan dari akar repositori setelah benchmark lengkap tersimpan di `data/raw/tubes/final-bench/`. Pembuatan PDF saja cukup dengan perintah terakhir bila menggunakan bukti di Git. Narasi membahas snapshot Januari–Februari 2026 dan perlu diperiksa kembali jika data atau pengukuran berubah.
+Laporan memuat enam bab dan dua lampiran. [Versi Word](output/docx/TUBES_BIGDATA_101032330094_101032300131.docx) memakai sampul, gaya paragraf, dan penomoran dari [laporan Minggu 11](docs/TugasMinggu11_BIG-DATA_TK47G06_101032330094-101032300131.docx). [Versi PDF](output/pdf/TUBES_BIGDATA_101032330094_101032300131.pdf) siap dibaca dengan tata letak tetap. Daftar isi memuat tautan ke setiap bab dan subbab utama.
+
+Untuk membuat ulang kedua berkas dari bukti yang tersimpan di Git, siapkan LibreOffice (`soffice`), Poppler (`pdftoppm`), font Times New Roman dan Courier New, serta uv. Jalankan dari akar repositori.
 
 ```bash
-uv run --locked python src/tubes_evidence.py
-uv run --locked --with reportlab==4.4.9 python src/tubes_report.py
+uv run --locked --with python-docx==1.2.0 --with pypdf==6.21.4 --with reportlab==4.4.9 python src/tubes_report.py
 ```
+
+Program menulis ke `output/docx/` dan `output/pdf/`. Untuk mempertahankan berkas yang sudah kamu edit, tambahkan `--output data/raw/tubes/pratinjau.pdf`. Salinan Word akan dibuat di samping PDF tersebut. Program menghitung nomor halaman setelah konversi dan memeriksa tujuan tautan daftar isi serta posisi tabel dan gambar.
+
+Jika pengukuran berubah, jalankan `uv run --locked python src/tubes_evidence.py` setelah seluruh hasil benchmark tersedia di `data/raw/tubes/final-bench/`. Tinjau kembali narasi dan angka yang merujuk pada Januari dan Februari 2026 sebelum membuat ulang laporan.
 
 [Bukti per tahap](tubes/evidence/README.md) mencakup masalah yang ditemukan, aturan cleaning, boxplot, log dan hasil verifikasi. Laporan memakai keluaran nyata pipeline. OpenAI Codex membantu implementasi, pengujian, audit dan penyusunan naskah.
 
@@ -166,4 +171,4 @@ Jurnal perjalanan historis bersumber dari [Subway Data NYC](https://subwaydata.n
 
 ### Pustaka dan perangkat
 
-Pengambilan data menggunakan [Requests](https://requests.readthedocs.io/). [PyArrow](https://arrow.apache.org/docs/python/) dan [DuckDB](https://duckdb.org/docs/) mengolah ETL. [PostgreSQL](https://www.postgresql.org/docs/16/) menjadi warehouse, sedangkan [Superset](https://superset.apache.org/docs/intro/) menyajikan hasilnya. Eksekusi memakai [Python](https://docs.python.org/3.13/), [uv](https://docs.astral.sh/uv/), [Jupyter nbconvert](https://nbconvert.readthedocs.io/) dan [Docker](https://docs.docker.com/). Benchmark serta laporan memakai [psutil](https://psutil.readthedocs.io/), [Matplotlib](https://matplotlib.org/stable/) dan [ReportLab](https://docs.reportlab.com/).
+Pengambilan data menggunakan [Requests](https://requests.readthedocs.io/). [PyArrow](https://arrow.apache.org/docs/python/) dan [DuckDB](https://duckdb.org/docs/) mengolah ETL. [PostgreSQL](https://www.postgresql.org/docs/16/) menjadi warehouse, sedangkan [Superset](https://superset.apache.org/docs/intro/) menyajikan hasilnya. Eksekusi memakai [Python](https://docs.python.org/3.13/), [uv](https://docs.astral.sh/uv/), [Jupyter nbconvert](https://nbconvert.readthedocs.io/) dan [Docker](https://docs.docker.com/). Benchmark serta laporan memakai [psutil](https://psutil.readthedocs.io/), [Matplotlib](https://matplotlib.org/stable/) [ReportLab](https://docs.reportlab.com/), [python-docx](https://python-docx.readthedocs.io/), [pypdf](https://pypdf.readthedocs.io/), dan [LibreOffice](https://www.libreoffice.org/).
