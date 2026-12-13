@@ -288,7 +288,9 @@ class Manuscript:
                         "--headless",
                         "-env:UserInstallation=" + (folder / "profile").as_uri(),
                         "--convert-to",
-                        "pdf",
+                        # Keep fine rules and text at the source resolution in the final PDF.
+                        'pdf:writer_pdf_Export:{"ReduceImageResolution":{"type":"boolean","value":"false"},'
+                        '"UseLosslessCompression":{"type":"boolean","value":"true"}}',
                         "--outdir",
                         str(folder),
                         str(manuscript),

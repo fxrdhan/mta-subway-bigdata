@@ -4,8 +4,10 @@ import argparse
 import csv
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from tubes_document import Manuscript, NAME, ROOT, link, rich
+from tubes_plots import render as render_plots
 
 BASE = ROOT / "tubes"
 EVIDENCE = BASE / "evidence"
@@ -154,7 +156,7 @@ def sources(d):
     )
 
 
-def pipelines(d):
+def pipelines(d, plots):
     d.chapter(3, "IMPLEMENTASI ETL DAN ELT")
     d.sub("3.1 Ekstraksi dan Pemeriksaan Berkas")
     log = rows(EVIDENCE / "extract.csv")[:2]
@@ -274,9 +276,9 @@ def pipelines(d):
     d.para(
         "Sebanyak 56.619 pengamatan melampaui batas atas. Kami memberi tanda pada kolom ~is_outlier~ dan mempertahankan nilai asli. Menghapus pengamatan tersebut akan mengurangi bobot kompleks yang paling ramai dalam perbandingan antarwilayah."
     )
-    d.picture(FIG / "04-iqr.png", "Sebaran volume sebelum dan sesudah penandaan pencilan")
+    d.picture(plots / "04-iqr.png", "Sebaran volume sebelum dan sesudah penandaan pencilan")
     d.para(
-        "Gambar 3.2 memakai skala logaritmik. Kotak membentang dari 35 sampai 345 perjalanan, dengan median 125. Garis jingga menunjukkan rentang nilai yang ditandai. Rata-rata tetap 332,19 perjalanan per kompleks per jam dan total tetap 198.535.658 perjalanan."
+        "Gambar 3.2 memakai skala logaritmik. Kotak membentang dari 35 sampai 345 perjalanan, dengan median 125. Garis putus-putus menandai batas atas 810 perjalanan. Titik di sebelah kanannya menunjukkan pencilan. Rata-rata tetap 332,19 perjalanan per kompleks per jam dan total tetap 198.535.658 perjalanan."
     )
 
     d.sub("3.3 Penggabungan dan Pembentukan Fitur", new=True)
@@ -285,7 +287,7 @@ def pipelines(d):
     )
     d.picture(FIG / "05-cakupan.png", "Cakupan jadwal pada fakta kompleks per jam")
     d.para(
-        "Dari 597.660 kombinasi kompleks dan jam, 591.607 memiliki pengamatan kedatangan dan 564.788 memiliki pasangan jadwal yang dapat dinilai. Untuk 32.872 kombinasi lainnya, rasio keterlambatan dibiarkan kosong. Nilai nol hanya diberikan bila jadwal dapat dibandingkan dan tidak ada kereta yang terlambat."
+        "Dari 597.660 kombinasi kompleks dan jam, 591.607 memiliki pengamatan kedatangan dan 564.788 memiliki pasangan jadwal yang dapat dinilai. Sebanyak 6.053 kombinasi tanpa kedatangan dan 26.819 tanpa jadwal yang cocok memiliki rasio kosong. Nilai nol berarti jadwal dapat dinilai dan tidak ada kereta terlambat."
     )
     d.table(
         "Dua belas fitur pada tingkat kompleks dan jam",
@@ -367,7 +369,7 @@ def pipelines(d):
     )
     d.picture(FIG / "07-audit.png", "Pencatatan pemuatan lapisan ELT di PostgreSQL")
     d.para(
-        "Tabel ~meta.load_log~ juga merekam format, skema kolom, ukuran data, waktu mulai dan waktu selesai. Seluruh pengulangan yang sah menghasilkan 1.614 entri."
+        "Garis putus-putus pada Gambar 3.5 menunjukkan pencatatan ke ~meta.load_log~. Satu pasangan uji skala penuh menghasilkan 199 entri. Seluruh pengulangan yang sah menghasilkan 1.614 entri."
     )
     d.para(
         "Jika transaksi gagal, PostgreSQL membatalkan perubahan beserta catatan pemuatan dalam transaksi tersebut. Pesan kegagalan tersedia pada log proses. Pemisahan ini menjaga agar tabel audit hanya memuat hasil yang berhasil disimpan."
@@ -414,7 +416,7 @@ def pipelines(d):
     )
 
 
-def analysis(d):
+def analysis(d, plots):
     def query(number):
         (path,) = (EVIDENCE / "analysis").glob(f"{number:02d}_*.csv")
         return rows(path)
@@ -484,7 +486,7 @@ def analysis(d):
         ],
         (1, 2, 3),
     )
-    d.picture(FIG / "08-bulanan.png", "Perubahan total dan rata-rata harian terhadap Januari")
+    d.picture(plots / "08-bulanan.png", "Perubahan total dan rata-rata harian terhadap Januari")
     diff = int(by_month[0]["rides"]) - int(by_month[1]["rides"])
     avg = round(float(by_month[1]["daily_mean"]) - float(by_month[0]["daily_mean"]))
     d.para(
@@ -508,7 +510,7 @@ def analysis(d):
     d.para(
         "Kueri 04 mengurutkan kompleks berdasarkan jumlah perjalanan selama dua bulan. Times Sq-42 St dan Port Authority Bus Terminal memimpin dengan 7.051.566 perjalanan. Di 34 St-Penn Station, kode 164 dan 318 membedakan dua kelompok jalur yang memakai nama sama."
     )
-    d.picture(FIG / "09-peringkat.png", "Sepuluh kompleks dengan perjalanan terbanyak")
+    d.picture(plots / "09-peringkat.png", "Sepuluh kompleks dengan perjalanan terbanyak")
     d.para(
         "Delapan posisi teratas berada di Manhattan. Kueri 06 menghitung ulang peringkat di setiap wilayah dengan ~ROW_NUMBER~. Pembagian ini memperlihatkan kompleks yang penting bagi wilayahnya meski tidak termasuk sepuluh besar kota."
     )
@@ -528,7 +530,7 @@ def analysis(d):
     d.para(
         "Kueri 07 menjumlahkan perjalanan setiap hari, lalu menghitung rata-rata bergerak dari hari tersebut dan enam hari sebelumnya. Cara ini memberi acuan untuk membedakan perubahan sehari dari pola selama satu minggu."
     )
-    d.picture(FIG / "10-harian.png", "Volume harian dan rata-rata bergerak, 19–28 Februari")
+    d.picture(plots / "10-harian.png", "Volume harian dan rata-rata bergerak, 19–28 Februari")
     d.table(
         "Volume harian dan rata-rata bergerak tujuh hari",
         [34, 30, 36],
@@ -557,7 +559,7 @@ def analysis(d):
         ],
         (1, 2),
     )
-    d.picture(FIG / "11-wilayah.png", "Penurunan relatif perjalanan harian pada akhir pekan")
+    d.picture(plots / "11-wilayah.png", "Penurunan relatif perjalanan harian pada akhir pekan")
     d.para(
         "Kueri 08 menggabungkan dimensi tanggal dan kompleks. Di seluruh wilayah, rata-rata dari 42 hari Senin sampai Jumat melampaui rata-rata dari 17 hari akhir pekan. Hari libur yang jatuh pada Senin sampai Jumat tetap masuk kelompok hari kerja menurut definisi kalender ini."
     )
@@ -612,7 +614,7 @@ def dashboard(d):
     d.sub("4.6 Hubungan Cuaca dan Keterlambatan dengan Volume", new=True)
     d.part("4.6.1 Pemilihan Jam Pembanding")
     d.para(
-        "Gambar 4.8 membandingkan volume per jam di seluruh jaringan untuk analisis cuaca dan volume per kompleks per jam untuk analisis keterlambatan."
+        "Gambar 4.8 memperlihatkan cara memilih jam pembanding. Analisis cuaca memakai volume per jam di seluruh jaringan. Analisis layanan memakai volume per kompleks per jam."
     )
     d.picture(FIG / "12-pembanding.png", "Pemilihan acuan untuk cuaca dan keterlambatan")
     d.para(
@@ -622,7 +624,7 @@ def dashboard(d):
         "Untuk layanan, kedua sisi harus memiliki jadwal yang dapat dinilai. Setiap jam dengan keterlambatan mendapat satu nilai acuan dari rata-rata jam yang sebanding tanpa keterlambatan. Kami menghitungnya per metode pembayaran agar filter yang sama berlaku pada kedua sisi."
     )
     d.para(
-        "Persentase pada kolom cuaca dihitung terhadap jam kering. Pada kolom layanan, acuannya adalah jam tanpa keterlambatan teramati."
+        "Kami menghitung selisih relatif dengan membagi selisih kedua rata-rata dengan nilai acuan. Untuk cuaca, acuannya adalah jam kering. Untuk layanan, acuannya adalah jam tanpa keterlambatan teramati."
     )
     d.part("4.6.2 Perbandingan Jam Hujan dan Kering", new=True)
     d.para(
@@ -664,7 +666,7 @@ def dashboard(d):
     )
 
 
-def benchmark(d):
+def benchmark(d, plots):
     runs = rows(BENCH / "runs.csv")
     summary = {(r["scale_pct"], r["method"], r["metric"]): r for r in rows(BENCH / "summary.csv")}
     scales = ["25", "50", "75", "100"]
@@ -743,7 +745,7 @@ def benchmark(d):
         ],
         (0, 1, 2, 3),
     )
-    d.picture(FIG / "13-waktu-eksekusi.png", "Waktu eksekusi pada empat skala data")
+    d.picture(plots / "13-waktu-eksekusi.png", "Waktu eksekusi pada empat skala data")
     d.para(
         f"Pada skala penuh, ETL memerlukan {avg('ETL')} detik dan ELT {avg('ELT')} detik. ELT memerlukan waktu 2,66 kali waktu ETL, dengan selisih 112,20 detik."
     )
@@ -769,7 +771,7 @@ def benchmark(d):
     d.para(
         "Setiap sekitar 0,2 detik, program menjumlahkan memori fisik proses Python dengan memori anonim dan memori bersama kontainer PostgreSQL. Nilai terbesar dari sampel gabungan menjadi puncak untuk satu eksekusi. Lonjakan yang lebih singkat dari interval pengukuran dapat terlewat."
     )
-    d.picture(FIG / "14-memori.png", "Memori puncak gabungan pada empat skala data")
+    d.picture(plots / "14-memori.png", "Memori puncak gabungan pada empat skala data")
 
     def resource_table(title, metric):
         d.table(
@@ -785,14 +787,14 @@ def benchmark(d):
         "Pada data penuh, ELT menggunakan memori puncak sekitar 73,1% lebih rendah. Rata-rata puncak ETL tertinggi justru tercatat pada skala 75%. Pada skala penuh, hasil ketiga pengulangan ETL lebih bervariasi sehingga penurunan rata-rata ini perlu dibaca bersama simpangan bakunya."
     )
     d.para(
-        "Grafik waktu dan memori memakai garis pendek untuk menunjukkan satu simpangan baku di setiap sisi rata-rata. Jika rentangnya sangat kecil, garis dapat tertutup penanda titik. Tabel menyajikan nilai sampai dua angka desimal."
+        "Pada Gambar 5.1 dan 5.2, lingkaran menunjukkan rata-rata ETL dan kotak menunjukkan rata-rata ELT. Garis vertikal menunjukkan satu simpangan baku sampel di kedua sisi rata-rata. Rentang yang sangat kecil dapat tertutup penanda titik."
     )
 
     d.part("5.2.3 Penyimpanan PostgreSQL per Lapisan", new=True)
     d.para(
         "Pengukuran penyimpanan mencakup tabel, indeks dan penyimpanan nilai berukuran besar di PostgreSQL. Arsip sumber, log transaksi, dan ruang kerja sementara berada di luar ukuran tersebut."
     )
-    d.picture(FIG / "15-penyimpanan.png", "Ukuran tabel dan indeks menurut lapisan PostgreSQL")
+    d.picture(plots / "15-penyimpanan.png", "Ukuran tabel dan indeks menurut lapisan PostgreSQL")
     resource_table("Ukuran basis data PostgreSQL (MiB)", "postgres_total_bytes")
     d.para(
         "Pada data penuh, PostgreSQL menyimpan 4.190,72 MiB untuk ELT. Angka ini meliputi 2.424,41 MiB data mentah, 628,95 MiB hasil antara, dan 1.137,35 MiB tabel akhir. Selisih kecil pada penjumlahan terjadi karena setiap komponen dibulatkan terpisah."
@@ -1009,10 +1011,14 @@ def main():
     d = Manuscript()
     introduction(d)
     sources(d)
-    pipelines(d)
-    analysis(d)
-    dashboard(d)
-    benchmark(d)
+    # Embed charts from this run, even if an older PNG remains in the gallery.
+    with TemporaryDirectory() as tmp:
+        plots = Path(tmp)
+        render_plots(plots)
+        pipelines(d, plots)
+        analysis(d, plots)
+        dashboard(d)
+        benchmark(d, plots)
     closing(d)
     references(d)
     appendix(d)

@@ -120,12 +120,14 @@ Laporan memuat enam bab dan dua lampiran. [Versi Word](output/docx/TUBES_BIGDATA
 Untuk membuat ulang kedua berkas dari bukti yang tersimpan di Git, siapkan LibreOffice (`soffice`), font Times New Roman dan Courier New, serta uv. Jalankan dari akar repositori.
 
 ```bash
-uv run --locked --with python-docx==1.2.0 --with pypdf==6.21.4 python src/tubes_report.py
+uv run --locked --with python-docx==1.2.0 --with pypdf==6.21.4 --with matplotlib==3.11.2 python src/tubes_report.py
 ```
 
 Program menulis ke `output/docx/` dan `output/pdf/`. Untuk mempertahankan berkas yang sudah kamu edit, tambahkan `--output data/raw/tubes/pratinjau.pdf`. Salinan Word akan dibuat di samping PDF tersebut. Program menghitung nomor halaman setelah konversi dan memeriksa tujuan tautan daftar isi serta posisi tabel dan gambar.
 
-Laporan memakai [15 visual dari Figma](tubes/figures/README.md) dan enam tangkapan layar Superset. Jika pengukuran berubah, jalankan `uv run --locked python src/tubes_evidence.py` setelah seluruh hasil benchmark tersedia di `data/raw/tubes/final-bench/`. Perbarui ekspor gambar yang terdampak dan tinjau kembali narasi serta angka yang merujuk pada Januari dan Februari 2026 sebelum membuat ulang laporan.
+[Galeri laporan](tubes/figures/README.md) memuat tujuh diagram teknis bergaya IEEE beserta sumber SVG dan delapan grafik Matplotlib. Generator laporan membuat ulang grafik dari CSV serta memeriksa angka terhadap bukti IQR dan benchmark. Enam tangkapan layar Superset berasal dari pengujian dasbor.
+
+Untuk memperbarui galeri setelah data berubah, jalankan `uv run --locked --with matplotlib==3.11.2 python src/tubes_plots.py`. Bila pengukuran diulang, perbarui bukti dengan `uv run --locked python src/tubes_evidence.py` setelah hasil tersedia di `data/raw/tubes/final-bench/`. Periksa kembali narasi dan interpretasi sebelum menyusun ulang laporan.
 
 [Bukti per tahap](tubes/evidence/README.md) mencakup masalah yang ditemukan, aturan cleaning, boxplot, log dan hasil verifikasi. Laporan memakai keluaran nyata pipeline. OpenAI Codex membantu implementasi, pengujian, audit dan penyusunan naskah.
 
