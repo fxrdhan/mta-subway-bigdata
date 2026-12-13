@@ -29,6 +29,8 @@ Data penumpang dan cuaca dikumpulkan oleh [`extract_etl_source1()` dan `extract_
 
 ## Penyelarasan waktu
 
+![Suhu di awal jam dan akumulasi presipitasi di akhir jam](figures/01-waktu.png)
+
 Misalkan MTA mencatat penumpang pada **12 Januari pukul 10.00–11.00 di New York**. Awal interval itu sama dengan 15.00 UTC.
 
 | Langkah | Kunci contoh | Alasan |
@@ -150,15 +152,7 @@ uv run --locked python src/tubes_warehouse.py verify \
 
 [DDL yang sama](sql/detail_schema.sql) dipakai untuk `tubes_etl` dan `tubes_elt_mart`. Kunci primer `fact_detail_pk` menggabungkan `transit_hour_utc`, `station_complex_id`, `payment_method` dan `fare_class_category`. PostgreSQL menurunkan kolom ke-19, `service_date`, dari tanggal lokal perjalanan.
 
-```mermaid
-erDiagram
-    dim_date ||--o{ fact_ridership_detail : service_date
-    dim_station ||--o{ fact_ridership_detail : station_complex_id
-    dim_fare ||--o{ fact_ridership_detail : payment_and_fare
-    dim_date ||--o{ fact_station_hour : service_date
-    dim_station ||--o{ fact_station_hour : station_complex_id
-    fact_station_hour ||--|| station_features : hour_and_station
-```
+![Relasi dimensi, fakta tarif, fakta kompleks per jam dan fitur di kedua mart](figures/06-erd.png)
 
 | Kelompok | Kolom fakta | Arti dan hubungan |
 | --- | --- | --- |

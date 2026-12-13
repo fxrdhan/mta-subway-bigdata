@@ -10,7 +10,9 @@
 2. **Berapa memori puncaknya?** Rata-rata puncak gabungan dalam MiB adalah 1.949,73 untuk ETL dan 524,23 untuk ELT. Puncak Python dan PostgreSQL bisa terjadi pada waktu berbeda.
 3. **Berapa ruang yang tetap terpakai?** Ukuran PostgreSQL dalam MiB adalah 1.137,75 untuk ETL dan 4.190,72 untuk ELT. Pada ELT, masing-masing lapisan menyimpan 2.424,41 MiB (raw), 628,95 MiB (staging) dan 1.137,35 MiB (mart).
 
-![Waktu sampai commit, memori puncak dan ukuran PostgreSQL pada empat skala](benchmark.png)
+![Waktu hingga transaksi selesai pada empat skala](../figures/13-waktu-eksekusi.png)
+
+[Memori puncak](../figures/14-memori.png) · [Ruang per lapisan PostgreSQL](../figures/15-penyimpanan.png) · [Grafik gabungan keluaran skrip](benchmark.png)
 
 Angka di atas memakai skala 100%. Untuk menilai ruang selama pemrosesan, perhitungkan pula Parquet sementara ETL. ELT menyimpan data mentah di PostgreSQL sehingga transformasi dapat ditelusuri dari SQL. Tim menggunakan mart ELT sebagai sumber Superset.
 

@@ -56,25 +56,7 @@ Contoh cuaca hanya mencakup **2 jam hujan dan 37 jam kering**. Jam dan jenis har
 
 ## Bagaimana data diolah?
 
-```mermaid
-flowchart TD
-    M["MTA · volume per jam dalam CSV"] --> S["Snapshot bersama · manifest dan SHA-256"]
-    W["ERA5 · cuaca per jam dalam JSON"] --> S
-    S --> P["ETL · Python dan PyArrow menyelaraskan waktu dan menggabungkan data"]
-    P --> F["Parquet ETL"] --> E["PostgreSQL · tubes_etl"]
-    S --> R["ELT · PostgreSQL menyimpan CSV dan JSON mentah"]
-    R --> T["SQL · staging, tipe data dan join"] --> L["PostgreSQL · tubes_elt_mart"]
-    E --> V["Verifikasi PK, FK dan seluruh nilai"]
-    L --> V
-    G["Jurnal GTFS-RT, jadwal MTA, dan peta kompleks"] --> P
-    G --> R
-    E --> H["Fakta stasiun per jam ETL"]
-    L --> I["Fakta stasiun per jam ELT"]
-    H --> V
-    I --> V
-    L --> D["Tiga materialized view"] --> B["Apache Superset"]
-    I --> D
-```
+![Arsitektur ETL dan ELT pada snapshot MTA, ERA5 dan GTFS yang sama](tubes/figures/02-arsitektur.png)
 
 Kedua jalur memproses **batch** yang sama. Urutan transformasi dan pemuatan membedakan keduanya. Data mentah ELT masuk langsung ke PostgreSQL. ETL menyiapkan hasil join terlebih dahulu di Python. [Panduan teknis](tubes/README.md) menjelaskan penyelarasan jam, struktur tabel, dan pemeriksaan hasil.
 
@@ -91,7 +73,7 @@ Kedua jalur membaca MTA, ERA5, jurnal GTFS-RT dan referensi yang sama. Waktu men
 
 ETL lebih cepat pada konfigurasi ini. ELT memerlukan ruang raw dan staging, dengan manfaat penelusuran berkas sumber langsung melalui SQL. Mart ELT dipakai Superset untuk memudahkan audit. Hasil [eksperimen awal dua sumber](https://github.com/fxrdhan/mta-subway-bigdata/tree/ae906a29e08cc476d2433b71e8b981b505c6b5b2/tubes/benchmark) tetap tersedia pada revisi sebelumnya.
 
-[Lihat hasil 25%, 50%, 75% dan 100%](tubes/benchmark/README.md) · [CSV setiap eksekusi](tubes/benchmark/runs.csv) · [Grafik perbandingan](tubes/benchmark/benchmark.png)
+[Lihat hasil 25%, 50%, 75% dan 100%](tubes/benchmark/README.md) · [CSV setiap eksekusi](tubes/benchmark/runs.csv) · [Galeri 15 diagram dan grafik](tubes/figures/README.md)
 
 ## Mulai dari sini
 

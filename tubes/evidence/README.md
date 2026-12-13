@@ -54,7 +54,9 @@ Lihat [langkah menjalankan pipeline](../README.md), [kamus data](../data_diction
 
 Tiga indikator cuaca membentuk one-hot karena kategorinya sedikit dan tidak berurutan. Penyebut nol atau kosong menghasilkan NULL. Hari dan jam mengikuti America/New_York, sedangkan pencocokan lintas sumber memakai UTC. Volume asli dan nilai normalisasi disimpan berdampingan melalui kunci yang sama.
 
-![Dua boxplot volume stasiun sebelum dan sesudah penandaan](iqr.png)
+![Dua boxplot volume stasiun sebelum dan sesudah penandaan](../figures/04-iqr.png)
+
+[Boxplot keluaran skrip](iqr.png) · [Angka dasar](iqr.json)
 
 [Statistik IQR](iqr.json) menghasilkan Q1 35, median 125, Q3 345 dan batas atas 810. Ada 56.619 jam di atas pagar dari 597.660 jam. Karena kepadatan tinggi dapat terjadi secara wajar di pusat transit, indikator dipertahankan bersama nilai asli. Dua boxplot identik merupakan hasil yang diharapkan.
 
