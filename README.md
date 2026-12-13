@@ -8,6 +8,8 @@ Apakah jumlah penumpang subway berbeda saat kereta terlambat? Apakah polanya sam
 
 Dashboard daring memerlukan akun yang diizinkan melalui Cloudflare Access. [Tangkapan layar dan hasil uji filter](tubes/superset/README.md#hasil-uji) bisa dibaca langsung dari repositori.
 
+[Laporan PDF](output/pdf/TUBES_BIGDATA_101032330094_101032300131.pdf) · [Laporan Word](output/docx/TUBES_BIGDATA_101032330094_101032300131.docx) · [Bukti kualitas](tubes/evidence/README.md) · [Kamus data](tubes/data_dictionary.csv) · [Delapan kueri dan interpretasi](tubes/evidence/analysis/README.md)
+
 ## Hasil utama
 
 | Yang diperiksa | Hasil pada snapshot 1 Januari–28 Februari 2026 |
@@ -19,7 +21,8 @@ Dashboard daring memerlukan akun yang diizinkan melalui Cloudflare Access. [Tang
 | Volume | 198.535.658 penumpang dan 10.560.069 transfer |
 | Fakta stasiun per jam | 597.660 baris × 15 kolom, 1 PK, 2 FK, 0 perbedaan ETL dan ELT |
 | Cakupan jadwal | 564.788 stasiun × jam memiliki estimasi keterlambatan, mencakup 426 kompleks |
-| Benchmark dasar penumpang dan cuaca | 4 skala × 3 pengulangan × 2 jalur, total 24 eksekusi |
+| Fitur dan mutu | 597.660 baris × 14 kolom, 6 dari 6 aturan akhir lulus di tiap jalur |
+| Benchmark tiga sumber | 4 skala × 3 pengulangan × 2 jalur, total 24 eksekusi |
 
 **Cara membaca angka.** Pada tabel detail tarif, satu baris mewakili kombinasi jam, kompleks stasiun, metode pembayaran dan kelas tarif. Satu baris bisa memuat banyak perjalanan. Gunakan `SUM(ridership)` untuk volume penumpang dan `COUNT(*)` untuk jumlah observasi. Transfer sudah termasuk dalam volume tersebut. Data ini tidak mengidentifikasi orang unik.
 
@@ -53,42 +56,24 @@ Contoh cuaca hanya mencakup **2 jam hujan dan 37 jam kering**. Jam dan jenis har
 
 ## Bagaimana data diolah?
 
-```mermaid
-flowchart TD
-    M["MTA · volume per jam dalam CSV"] --> S["Snapshot bersama · manifest dan SHA-256"]
-    W["ERA5 · cuaca per jam dalam JSON"] --> S
-    S --> P["ETL · Python dan PyArrow menyelaraskan waktu dan menggabungkan data"]
-    P --> F["Parquet ETL"] --> E["PostgreSQL · tubes_etl"]
-    S --> R["ELT · PostgreSQL menyimpan CSV dan JSON mentah"]
-    R --> T["SQL · staging, tipe data dan join"] --> L["PostgreSQL · tubes_elt_mart"]
-    E --> V["Verifikasi PK, FK dan seluruh nilai"]
-    L --> V
-    G["Jurnal GTFS-RT, jadwal MTA, dan peta kompleks"] --> P
-    G --> R
-    E --> H["Fakta stasiun per jam ETL"]
-    L --> I["Fakta stasiun per jam ELT"]
-    H --> V
-    I --> V
-    L --> D["Tiga materialized view"] --> B["Apache Superset"]
-    I --> D
-```
+![Arsitektur ETL dan ELT pada snapshot MTA, ERA5 dan GTFS yang sama](tubes/figures/02-arsitektur.png)
 
 Kedua jalur memproses **batch** yang sama. Urutan transformasi dan pemuatan membedakan keduanya. Data mentah ELT masuk langsung ke PostgreSQL. ETL menyiapkan hasil join terlebih dahulu di Python. [Panduan teknis](tubes/README.md) menjelaskan penyelarasan jam, struktur tabel, dan pemeriksaan hasil.
 
-### Benchmark dasar pada skala penuh
+### Benchmark tiga sumber pada skala penuh
 
-Pengukuran berikut mencakup pembentukan fakta detail penumpang dan ERA5. Pembuatan fakta stasiun per jam dari arsip GTFS-RT berada di luar 24 eksekusi ini.
+Kedua jalur membaca MTA, ERA5, jurnal GTFS-RT dan referensi yang sama. Waktu mencakup pembuatan dua fakta, fitur dan pemeriksaan mutu. Pembentukan subset, verifikasi silang dan refresh dashboard dilakukan terpisah.
 
 | Rata-rata tiga pengulangan | ETL | ELT |
 | --- | ---: | ---: |
-| Waktu hingga mart siap | 40,64 detik | 51,42 detik |
-| Memori puncak gabungan | 565,14 MiB | 495,15 MiB |
-| Penyimpanan PostgreSQL | 971,98 MiB | 2.160,80 MiB |
-| Parquet sementara | 27,80 MiB | 0 MiB |
+| Waktu hingga mart siap | 67,50 detik | 179,70 detik |
+| Memori puncak gabungan | 1.949,73 MiB | 524,23 MiB |
+| Penyimpanan PostgreSQL | 1.137,75 MiB | 4.190,72 MiB |
+| Parquet sementara | 34,59 MiB | 0,00 MiB |
 
-Pada pengujian ini ETL selesai lebih cepat, sedangkan ELT memakai lebih sedikit memori puncak. ELT menyimpan salinan raw dan staging yang bisa diperiksa dengan SQL. Kami memakai mart ELT untuk Superset agar alur dari data mentah hingga angka dashboard mudah ditelusuri di satu database.
+ETL lebih cepat pada konfigurasi ini. ELT memerlukan ruang raw dan staging, dengan manfaat penelusuran berkas sumber langsung melalui SQL. Mart ELT dipakai Superset untuk memudahkan audit. Hasil [eksperimen awal dua sumber](https://github.com/fxrdhan/mta-subway-bigdata/tree/ae906a29e08cc476d2433b71e8b981b505c6b5b2/tubes/benchmark) tetap tersedia pada revisi sebelumnya.
 
-[Lihat hasil 25%, 50%, 75% dan 100%](tubes/benchmark/README.md) · [CSV setiap eksekusi](tubes/benchmark/runs.csv) · [Grafik perbandingan](tubes/benchmark/benchmark.png)
+[Lihat hasil 25%, 50%, 75% dan 100%](tubes/benchmark/README.md) · [CSV setiap eksekusi](tubes/benchmark/runs.csv) · [Galeri 15 diagram dan grafik](tubes/figures/README.md)
 
 ## Mulai dari sini
 
@@ -110,6 +95,14 @@ Keluaran yang dicari adalah `GTFS-RT dashboard pairing checks passed`. Uji kecil
 
 ### Saya ingin mengulang eksperimen penuh
 
+Untuk uji dari awal, siapkan Docker, Bash, uv dan dua arsip privat pendamping LMS. Perintah di bawah memulihkan kedua ZIP, menjalankan bagian Tubes di notebook, memverifikasi dua warehouse dan agregat dashboard, lalu menghapus database sementara. Ganti lokasi unduhan sesuai folder arsip.
+
+```bash
+bash ci/replay-tubes.sh "$HOME/Downloads"
+```
+
+Untuk menyimpan database dan mengulang pengukuran dari snapshot identik, ikuti panduan berikut.
+
 | Langkah | Panduan | Keluaran yang diperiksa |
 | --- | --- | --- |
 | 1 | [Siapkan snapshot, Python dan PostgreSQL](tubes/README.md#memakai-snapshot) | Folder data yang cocok dengan manifest acuan |
@@ -119,6 +112,24 @@ Keluaran yang dicari adalah `GTFS-RT dashboard pairing checks passed`. Uji kecil
 | 5 | [Jalankan Superset](tubes/superset/README.md#menjalankan-dashboard-lokal) | 17 chart, 3 filter dan 4 tab |
 
 **Data mentah lengkap disimpan terpisah dari Git.** Untuk mereproduksi angka di atas, gunakan arsip snapshot yang sesuai dengan manifest. Pengambilan ulang dari API dapat menghasilkan revisi data. Dua berkas contoh di `data/sample/` digunakan untuk eksplorasi awal.
+
+## Membaca bukti dan menyusun ulang laporan
+
+Laporan memuat enam bab dan dua lampiran. [Versi Word](output/docx/TUBES_BIGDATA_101032330094_101032300131.docx) memakai sampul, gaya paragraf, dan penomoran dari [laporan Minggu 11](docs/TugasMinggu11_BIG-DATA_TK47G06_101032330094-101032300131.docx). [Versi PDF](output/pdf/TUBES_BIGDATA_101032330094_101032300131.pdf) siap dibaca dengan tata letak tetap. Daftar isi memuat tautan ke setiap bab dan subbab utama.
+
+Untuk membuat ulang kedua berkas dari bukti yang tersimpan di Git, siapkan LibreOffice (`soffice`), font Times New Roman dan Courier New, serta uv. Jalankan dari akar repositori.
+
+```bash
+uv run --locked --with python-docx==1.2.0 --with pypdf==6.21.4 --with matplotlib==3.11.2 python src/tubes_report.py
+```
+
+Program menulis ke `output/docx/` dan `output/pdf/`. Untuk mempertahankan berkas yang sudah kamu edit, tambahkan `--output data/raw/tubes/pratinjau.pdf`. Salinan Word akan dibuat di samping PDF tersebut. Program menghitung nomor halaman setelah konversi dan memeriksa tujuan tautan daftar isi serta posisi tabel dan gambar.
+
+[Galeri laporan](tubes/figures/README.md) memuat tujuh diagram teknis bergaya IEEE beserta sumber SVG dan delapan grafik Matplotlib. Generator laporan membuat ulang grafik dari CSV serta memeriksa angka terhadap bukti IQR dan benchmark. Enam tangkapan layar Superset berasal dari pengujian dasbor.
+
+Untuk memperbarui galeri setelah data berubah, jalankan `uv run --locked --with matplotlib==3.11.2 python src/tubes_plots.py`. Bila pengukuran diulang, perbarui bukti dengan `uv run --locked python src/tubes_evidence.py` setelah hasil tersedia di `data/raw/tubes/final-bench/`. Periksa kembali narasi dan interpretasi sebelum menyusun ulang laporan.
+
+[Bukti per tahap](tubes/evidence/README.md) mencakup masalah yang ditemukan, aturan cleaning, boxplot, log dan hasil verifikasi. Laporan memakai keluaran nyata pipeline. OpenAI Codex membantu implementasi, pengujian, audit dan penyusunan naskah.
 
 ## Tugas mingguan dan aplikasi pendukung
 
@@ -141,3 +152,7 @@ Tugas mingguan mencatat perkembangan proyek sebelum eksperimen akhir. Setiap pan
 | Firdaus Arif Ramadhani | 101032300131 |
 
 Jurnal perjalanan historis bersumber dari [Subway Data NYC](https://subwaydata.nyc/) berdasarkan feed GTFS-RT MTA. Data penumpang berasal dari [MTA Subway Hourly Ridership di NY Open Data](https://data.ny.gov/d/5wq4-mkjj). Cuaca menggunakan reanalisis [Copernicus ERA5](https://confluence.ecmwf.int/spaces/CKB/pages/76414402/ERA5+data+documentation) melalui [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api). Lihat [atribusi dan batas penggunaan data](tubes/README.md#sumber-dan-atribusi).
+
+### Pustaka dan perangkat
+
+Pengambilan data menggunakan [Requests](https://requests.readthedocs.io/). [PyArrow](https://arrow.apache.org/docs/python/) dan [DuckDB](https://duckdb.org/docs/) mengolah ETL. [PostgreSQL](https://www.postgresql.org/docs/16/) menjadi warehouse, sedangkan [Superset](https://superset.apache.org/docs/intro/) menyajikan hasilnya. Eksekusi memakai [Python](https://docs.python.org/3.13/), [uv](https://docs.astral.sh/uv/), [Jupyter nbconvert](https://nbconvert.readthedocs.io/) dan [Docker](https://docs.docker.com/). Benchmark serta laporan memakai [psutil](https://psutil.readthedocs.io/), [Matplotlib](https://matplotlib.org/stable/), [python-docx](https://python-docx.readthedocs.io/), [pypdf](https://pypdf.readthedocs.io/), dan [LibreOffice](https://www.libreoffice.org/).

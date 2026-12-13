@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="754" viewBox="0 0 1200 754">
+<title>Pemilihan jam pembanding</title>
+<rect x="0" y="0" width="1200" height="754" fill="#fff" stroke="none" stroke-width="0"/>
+<g>
+<rect x="82.25" y="15.25" width="1035.5" height="94.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="600" y="54.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Volume perjalanan per jam lokal</text>
+<text x="600" y="91.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Kelompokkan menurut jam dan jenis hari di New York.</text>
+</g>
+<polyline points="296,111 296,153" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="288,148 296,165 304,148" fill="#111"/>
+<g>
+<rect x="14.25" y="166.25" width="563.5" height="139.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="296" y="211.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">(a) Analisis cuaca</text>
+<text x="296" y="248.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Jumlahkan perjalanan seluruh jaringan.</text>
+<text x="296" y="281.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Gunakan satu pengamatan per jam.</text>
+</g>
+<polyline points="296,307 296,355" fill="none" stroke="#111" stroke-width="2.6"/>
+<polyline points="148,355 444,355" fill="none" stroke="#111" stroke-width="2.6"/>
+<circle cx="296" cy="355" r="5" fill="#111"/>
+<polyline points="148,355 148,394" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="140,389 148,406 156,389" fill="#111"/>
+<g>
+<rect x="14.25" y="407.25" width="267.5" height="137.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="148" y="451.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Hujan</text>
+<text x="148" y="488.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Curah hujan</text>
+<text x="148" y="521.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">positif</text>
+</g>
+<polyline points="148,546 148,597" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="140,592 148,609 156,592" fill="#111"/>
+<polyline points="444,355 444,394" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="436,389 444,406 452,389" fill="#111"/>
+<g>
+<rect x="310.25" y="407.25" width="267.5" height="137.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="444" y="451.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Kering</text>
+<text x="444" y="488.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Presipitasi dan</text>
+<text x="444" y="521.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">salju nol</text>
+</g>
+<polyline points="444,546 444,597" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="436,592 444,609 452,592" fill="#111"/>
+<g>
+<rect x="14.25" y="610.25" width="563.5" height="120.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="296" y="662.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Rata-rata per jam</text>
+<text x="296" y="699.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Bandingkan jam hujan dengan jam kering.</text>
+</g>
+<polyline points="903,111 903,153" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="895,148 903,165 911,148" fill="#111"/>
+<g>
+<rect x="621.25" y="166.25" width="563.5" height="139.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="903" y="211.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">(b) Analisis layanan</text>
+<text x="903" y="248.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Samakan kompleks, cuaca, dan metode</text>
+<text x="903" y="281.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">bayar. Gunakan jadwal yang cocok.</text>
+</g>
+<polyline points="903,307 903,355" fill="none" stroke="#111" stroke-width="2.6"/>
+<polyline points="755,355 1051,355" fill="none" stroke="#111" stroke-width="2.6"/>
+<circle cx="903" cy="355" r="5" fill="#111"/>
+<polyline points="755,355 755,394" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="747,389 755,406 763,389" fill="#111"/>
+<g>
+<rect x="621.25" y="407.25" width="267.5" height="137.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="755" y="451.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Terlambat</text>
+<text x="755" y="488.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Ada selisih</text>
+<text x="755" y="521.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">di atas 5 menit</text>
+</g>
+<polyline points="755,546 755,597" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="747,592 755,609 763,592" fill="#111"/>
+<polyline points="1051,355 1051,394" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="1043,389 1051,406 1059,389" fill="#111"/>
+<g>
+<rect x="917.25" y="407.25" width="267.5" height="137.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<text x="1051" y="451.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Acuan</text>
+<text x="1051" y="488.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Semua selisih</text>
+<text x="1051" y="521.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">maksimal 5 menit</text>
+</g>
+<polyline points="1051,546 1051,597" fill="none" stroke="#111" stroke-width="2.7"/>
+<polygon points="1043,592 1051,609 1059,592" fill="#111"/>
+<g>
+<rect x="621.25" y="610.25" width="563.5" height="120.5" fill="#efefef" stroke="#111" stroke-width="2.5"/>
+<text x="903" y="645.61" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Rata-rata per kompleks per jam</text>
+<text x="903" y="682.95" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Pasangkan tiap jam terlambat dengan</text>
+<text x="903" y="715.95" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">rata-rata jam acuannya.</text>
+</g>
+</svg>

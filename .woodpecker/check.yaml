@@ -24,6 +24,7 @@ steps:
       - python -m compileall -q src pipeline/src pipeline/app tubes/superset tugas_minggu10/streaming tugas_minggu11/streaming ci
       - python -m unittest ci.test_dashboard_release ci.test_releases ci.test_scheduled
       - PYTHONPATH=tubes/superset/k8s python ci/releases.py check
+      - bash -n ci/replay-tubes.sh
       - bash -n ci/test-jobs.sh
       - bash -n ci/check-release.sh
       - bash -n tubes/superset/k8s/deploy.sh

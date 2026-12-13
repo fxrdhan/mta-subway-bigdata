@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="928" viewBox="0 0 1200 928">
+<title>Relasi antartabel pada mart</title>
+<rect x="0" y="0" width="1200" height="928" fill="#fff" stroke="none" stroke-width="0"/>
+<rect x="10.3" y="19.3" width="409.4" height="402.4" fill="#fff" stroke="#111" stroke-width="2.6"/>
+<rect x="11" y="20" width="408" height="55" fill="#efefef" stroke="none" stroke-width="0"/>
+<text x="215" y="58.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">fact_ridership_detail</text>
+<polyline points="9,75 421,75" fill="none" stroke="#111" stroke-width="2.1"/>
+<text x="23" y="116.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010">PK</text>
+<text x="406" y="116.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">transit_hour_utc</text>
+<text x="23" y="163.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010">PK, FK</text>
+<text x="406" y="163.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">station_complex_id</text>
+<text x="23" y="210.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010">PK, FK</text>
+<text x="406" y="210.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">payment_method</text>
+<text x="23" y="257.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010">PK, FK</text>
+<text x="406" y="257.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">fare_class_category</text>
+<text x="23" y="304.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010">FK</text>
+<text x="406" y="304.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">service_date</text>
+<text x="23" y="351.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010"></text>
+<text x="406" y="351.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">ridership, transfers</text>
+<text x="23" y="398.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010"></text>
+<text x="406" y="398.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">rain_mm, weather_code</text>
+<rect x="780.3" y="19.3" width="409.4" height="402.4" fill="#fff" stroke="#111" stroke-width="2.6"/>
+<rect x="781" y="20" width="408" height="55" fill="#efefef" stroke="none" stroke-width="0"/>
+<text x="985" y="58.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">fact_station_hour</text>
+<polyline points="779,75 1191,75" fill="none" stroke="#111" stroke-width="2.1"/>
+<text x="793" y="116.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010">PK</text>
+<text x="1176" y="116.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">transit_hour_utc</text>
+<text x="793" y="163.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010">PK, FK</text>
+<text x="1176" y="163.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">station_complex_id</text>
+<text x="793" y="210.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010">FK</text>
+<text x="1176" y="210.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">service_date</text>
+<text x="793" y="257.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010"></text>
+<text x="1176" y="257.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">ridership, transfers</text>
+<text x="793" y="304.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010"></text>
+<text x="1176" y="304.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">arrivals</text>
+<text x="793" y="351.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010"></text>
+<text x="1176" y="351.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">scheduled_matches</text>
+<text x="793" y="398.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010"></text>
+<text x="1176" y="398.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">late_arrivals</text>
+<rect x="464.3" y="535.3" width="271.4" height="120.4" fill="#fff" stroke="#111" stroke-width="2.6"/>
+<rect x="465" y="536" width="270" height="55" fill="#efefef" stroke="none" stroke-width="0"/>
+<text x="600" y="574.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">dim_date</text>
+<polyline points="463,591 737,591" fill="none" stroke="#111" stroke-width="2.1"/>
+<text x="477" y="632.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010">PK</text>
+<text x="722" y="632.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">service_date</text>
+<rect x="14.3" y="726.3" width="433.4" height="167.4" fill="#fff" stroke="#111" stroke-width="2.6"/>
+<rect x="15" y="727" width="432" height="55" fill="#efefef" stroke="none" stroke-width="0"/>
+<text x="231" y="765.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">dim_fare</text>
+<polyline points="13,782 449,782" fill="none" stroke="#111" stroke-width="2.1"/>
+<text x="27" y="823.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010">PK</text>
+<text x="434" y="823.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">payment_method</text>
+<text x="27" y="870.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010">PK</text>
+<text x="434" y="870.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">fare_class_category</text>
+<rect x="752.3" y="726.3" width="433.4" height="167.4" fill="#fff" stroke="#111" stroke-width="2.6"/>
+<rect x="753" y="727" width="432" height="55" fill="#efefef" stroke="none" stroke-width="0"/>
+<text x="969" y="765.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">station_features</text>
+<polyline points="751,782 1187,782" fill="none" stroke="#111" stroke-width="2.1"/>
+<text x="765" y="823.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010">PK, FK</text>
+<text x="1172" y="823.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">transit_hour_utc</text>
+<text x="765" y="870.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="start" fill="#101010">PK, FK</text>
+<text x="1172" y="870.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="end" fill="#101010">station_complex_id</text>
+<rect x="477.25" y="71.25" width="245.5" height="173.5" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<rect x="478" y="72" width="244" height="53" fill="#efefef" stroke="none" stroke-width="0"/>
+<polyline points="476,125 724,125" fill="none" stroke="#111" stroke-width="2"/>
+<text x="600" y="109.11" font-family="Times New Roman" font-size="31" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">dim_station</text>
+<text x="600" y="167.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">PK</text>
+<text x="600" y="217.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">station_complex_id</text>
+<polyline points="421,153 476,153" fill="none" stroke="#111" stroke-width="2.6"/>
+<text x="434" y="139.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">N</text>
+<text x="463" y="139.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">1</text>
+<polyline points="724,153 779,153" fill="none" stroke="#111" stroke-width="2.6"/>
+<text x="737" y="139.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">1</text>
+<text x="766" y="139.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">N</text>
+<polyline points="310,423 310,595 463,595" fill="none" stroke="#111" stroke-width="2.6"/>
+<text x="333" y="459.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">N</text>
+<text x="445" y="579.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">1</text>
+<polyline points="121,423 121,725" fill="none" stroke="#111" stroke-width="2.6"/>
+<text x="145" y="459.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">N</text>
+<text x="145" y="710.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">1</text>
+<polyline points="890,423 890,595 737,595" fill="none" stroke="#111" stroke-width="2.6"/>
+<text x="867" y="459.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">N</text>
+<text x="755" y="579.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">1</text>
+<polyline points="1079,423 1079,725" fill="none" stroke="#111" stroke-width="2.6"/>
+<text x="1055" y="459.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">1</text>
+<text x="1055" y="710.13" font-family="Times New Roman" font-size="28" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">1</text>
+<text x="600" y="337.78" font-family="Times New Roman" font-size="30" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">PK</text>
+<text x="600" y="380.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Kunci primer</text>
+<text x="600" y="437.78" font-family="Times New Roman" font-size="30" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">FK</text>
+<text x="600" y="480.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">Kunci asing</text>
+<text x="600" y="788.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="700" text-anchor="middle" fill="#101010">Kardinalitas</text>
+<text x="600" y="840.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">1 = satu</text>
+<text x="600" y="883.45" font-family="Times New Roman" font-size="29" font-style="normal" font-weight="400" text-anchor="middle" fill="#101010">N = banyak</text>
+</svg>

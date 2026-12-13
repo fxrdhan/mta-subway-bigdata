@@ -1,0 +1,3 @@
+pipeline,trips_raw,trips_unique,bad_start,unknown_station,stops_raw,missing_arrival,missing_mark,missing_any,stale,stops_clean,hours_gtfs
+ETL,459450,459389,0,86219,12392022,216200,140619,356696,686631,11348688,620824
+ELT,459450,459389,0,86219,12392022,216200,140619,356696,686631,11348688,620824

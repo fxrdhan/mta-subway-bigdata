@@ -5,6 +5,8 @@
 \set warehouse_schema tubes_elt_mart
 \set detail_input tubes_elt_staging.ridership_weather
 \set input_columns 'transit_timestamp,transit_mode,station_complex_id,station_complex,borough,payment_method,fare_class_category,ridership,transfers,latitude,longitude,georeference,transit_hour_utc,temperature_2m_c,weather_code,precipitation_mm,rain_mm,snowfall_cm'
+\ir ../tubes/sql/metadata.sql
+SET mta.source_file='fixture.csv';
 \ir ../tubes/sql/elt_raw.sql
 INSERT INTO tubes_elt_raw.snapshot_run VALUES ('ci','test',now());
 INSERT INTO tubes_elt_raw.ridership
@@ -25,6 +27,14 @@ WHERE extract(hour FROM ts AT TIME ZONE 'UTC') IN (13,14);
 \ir ../tubes/sql/detail_schema.sql
 \ir ../tubes/sql/detail_load.sql
 \ir test-gtfs.sql
+\ir ../tubes/sql/analysis/01_counts.sql
+\ir ../tubes/sql/analysis/02_orphans.sql
+\ir ../tubes/sql/analysis/03_monthly.sql
+\ir ../tubes/sql/analysis/04_top.sql
+\ir ../tubes/sql/analysis/05_growth.sql
+\ir ../tubes/sql/analysis/06_rank.sql
+\ir ../tubes/sql/analysis/07_moving.sql
+\ir ../tubes/sql/analysis/08_cross.sql
 \ir ../tubes/superset/dashboard_source.sql
 \ir ../tubes/superset/service_source.sql
 SET search_path = tubes_elt_mart, pg_catalog;

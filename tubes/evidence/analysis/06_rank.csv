@@ -1,0 +1,11 @@
+borough,station_complex_id,station_complex,rides,pos
+Bronx,604,"161 St-Yankee Stadium (4,B,D)",689017,1
+Bronx,434,"3 Av-149 St (2,5)",658224,2
+Brooklyn,617,"Atlantic Av-Barclays Ctr (2,3,4,5,B,D,N,Q,R)",1702146,1
+Brooklyn,120,Bedford Av (L),1470181,2
+Manhattan,611,"Times Sq-42 St/Port Authority Bus Terminal (1,2,3,7,A,C,E,N,Q,R,W,S)",7051566,1
+Manhattan,610,"Grand Central-42 St (4,5,6,7,S)",5519533,2
+Queens,447,Flushing-Main St (7),2237383,1
+Queens,616,"Jackson Hts-Roosevelt Av/74 St-Broadway (7,E,F,M,R)",2220788,2
+Staten Island,501,St George (SIR),297240,1
+Staten Island,502,Tompkinsville (SIR),24236,2

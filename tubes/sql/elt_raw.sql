@@ -12,11 +12,15 @@ CREATE TABLE tubes_elt_raw.ridership (
     transfers text NOT NULL,
     latitude text NOT NULL,
     longitude text NOT NULL,
-    georeference text NOT NULL
+    georeference text NOT NULL,
+    _source_file text NOT NULL DEFAULT current_setting('mta.source_file'),
+    _loaded_at timestamptz NOT NULL DEFAULT statement_timestamp()
 );
 
 CREATE TABLE tubes_elt_raw.weather_response (
-    payload text NOT NULL
+    payload text NOT NULL,
+    _source_file text NOT NULL DEFAULT current_setting('mta.source_file'),
+    _loaded_at timestamptz NOT NULL DEFAULT statement_timestamp()
 );
 
 CREATE TABLE tubes_elt_raw.snapshot_run (

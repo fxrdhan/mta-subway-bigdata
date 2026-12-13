@@ -49,3 +49,8 @@ data/final/*
 
 # Root working copies of task documents (official files tracked under docs/)
 /TugasMinggu3*
+
+# Local database and extraction configuration
+.env
+.env.*
+!.env.example

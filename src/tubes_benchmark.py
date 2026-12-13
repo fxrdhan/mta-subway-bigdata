@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import csv
 import gzip
 import hashlib
@@ -22,6 +23,8 @@ from tempfile import TemporaryDirectory
 import psutil
 import pyarrow as pa
 
+from tubes_gtfs import HISTORY, verified_files
+from tubes_service import etl_service, load_service, stream_journal, stage_journal, verify_service
 from tubes_notebook import Snapshot, open_snapshot, write_etl_parquet
 from tubes_snapshot import DEFAULT_PATH, ROOT, read_verified_manifest
 from tubes_warehouse import (
@@ -39,6 +42,7 @@ def prepare(directory: Path, snapshot_dir: Path) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     snapshot = open_snapshot(snapshot_dir)
     manifest = read_verified_manifest(snapshot_dir)
+    files = verified_files(HISTORY)
     ridership = manifest["sources"]["ridership"]
     daily = ridership["daily_source_fingerprints"]
     for scale in SCALES:
@@ -54,6 +58,8 @@ def prepare(directory: Path, snapshot_dir: Path) -> None:
         seen = 0
         for item in ridership["files"]:
             source = snapshot_dir / item["path"]
+            if seen == target:
+                break
             take = min(target - seen, item["rows"])
             if not take:
                 break
@@ -82,16 +88,21 @@ def prepare(directory: Path, snapshot_dir: Path) -> None:
         assert seen == target
         sample = replace(snapshot, ridership_paths=tuple(paths), rows=target,
                          ridership_total=int(totals["ridership"]), transfers_total=int(totals["transfers"]))
+        # Include adjacent journal days, just as for the full two-month snapshot.
+        until = dt.date.fromisoformat(source.name[:10]) + dt.timedelta(days=1)
+        journals = [path for path in files if path.suffix != ".xz" or dt.date.fromisoformat(path.name[:10]) <= until]
         value = asdict(sample) | {
+            "gtfs_paths": [str(path) for path in journals],
             "ridership_paths": [str(path) for path in paths],
             "weather_path": str(sample.weather_path),
-            "input_sha256": {str(path): sha256(path) for path in [*paths, sample.weather_path]},
+            "input_sha256": {str(path): sha256(path) for path in [*paths, sample.weather_path, *journals]},
         }
         plan.write_text(json.dumps(value, indent=2) + "\n")
 
 
 def sample_at(directory: Path, scale: int) -> Snapshot:
     data = json.loads((directory / f"sample-{scale}.json").read_text())
+    data.pop("gtfs_paths")
     hashes = data.pop("input_sha256")
     for file, expected in hashes.items():
         if sha256(Path(file)) != expected:
@@ -130,20 +141,26 @@ def pg_json(command: list[str], query: str) -> dict:
 def run_worker(directory: Path, scale: int, method: str, container: str, result: Path) -> None:
     snapshot = sample_at(directory, scale)
     command = psql_command(container, "mta_benchmark")
+    files = tuple(map(Path, json.loads((directory / f"sample-{scale}.json").read_text())["gtfs_paths"]))
     pa.set_cpu_count(CPU_LIMIT)
     if method == "ETL":
         with TemporaryDirectory(dir=directory) as temp:
             parquet = Path(temp) / "etl.parquet"
             started = time.perf_counter()
             extract, transform = write_etl_parquet(snapshot, parquet)
+            service = parquet.with_name("station_hour.parquet")
+            gtfs_start = time.perf_counter()
+            etl_service(files, parquet, service)
             load_started = time.perf_counter()
+            transform += load_started - gtfs_start
             with transaction(command, snapshot, write=True) as stream:
                 start_mart(stream, "tubes_etl", "ridership_detail_stage")
                 stream_parquet(stream, parquet)
                 finish_mart(stream)
+                load_service(stream, "tubes_etl", service)
             finished = time.perf_counter()
             timing = {"extract_s": extract, "transform_s": transform, "load_s": finished - load_started}
-            intermediate_bytes = parquet.stat().st_size
+            intermediate_bytes = sum(path.stat().st_size for path in parquet.parent.glob("*.parquet"))
     else:
         messages = io.StringIO()
         started = time.perf_counter()
@@ -151,17 +168,23 @@ def run_worker(directory: Path, scale: int, method: str, container: str, result:
             sql(stream, r"SELECT clock_timestamp() AS bench_raw_start \gset")
             script(stream, "elt_raw.sql")
             stream_raw(stream, snapshot)
+            stream_journal(stream, files)
+            sql(stream, "UPDATE tubes_elt_raw.snapshot_run SET raw_loaded_at=clock_timestamp();")
             script(stream, "elt_staging.sql")
             start_mart(stream, ELT_SCHEMA, "tubes_elt_staging.ridership_weather")
             finish_mart(stream)
+            sql(stream, r"SELECT clock_timestamp() AS gtfs_start \gset")
+            stage_journal(stream)
+            sql(stream, r"SELECT clock_timestamp() AS gtfs_finish \gset")
+            load_service(stream, ELT_SCHEMA)
             sql(stream, """
                 UPDATE tubes_elt_raw.snapshot_run SET mart_published_at = clock_timestamp()
                 WHERE snapshot_id = :'snapshot_id';
             """)
             sql(stream, r"""
                 SELECT extract(epoch FROM raw_loaded_at - :'bench_raw_start'::timestamptz) AS raw_s,
-                       extract(epoch FROM staging_built_at - raw_loaded_at) AS stage_s,
-                       extract(epoch FROM mart_published_at - staging_built_at) AS mart_s
+                       extract(epoch FROM staging_built_at - raw_loaded_at + (:'gtfs_finish'::timestamptz - :'gtfs_start'::timestamptz)) AS stage_s,
+                       extract(epoch FROM mart_published_at - staging_built_at - (:'gtfs_finish'::timestamptz - :'gtfs_start'::timestamptz)) AS mart_s
                 FROM tubes_elt_raw.snapshot_run \gset
             """)
             sql(stream, r"\echo bench-time :raw_s :stage_s :mart_s")
@@ -170,6 +193,8 @@ def run_worker(directory: Path, scale: int, method: str, container: str, result:
         raw, staging, mart = map(float, report_line.split()[1:])
         timing = {"load_s": raw, "transform_s": staging + mart, "staging_s": staging, "mart_s": mart}
         intermediate_bytes = 0
+    if method == "ELT":
+        print(messages.getvalue())
     result.write_text(json.dumps(timing | {"total_s": finished - started, "intermediate_bytes": intermediate_bytes}))
 
 
@@ -235,6 +260,29 @@ def wait_for_postgres(container: str) -> None:
     raise TimeoutError("PostgreSQL benchmark belum siap.")
 
 
+def capture_evidence(command, directory, scale, repeat):
+    """Keep the evidence after removing the disposable PostgreSQL volume."""
+    tables = {
+        "loads": "SELECT * FROM meta.load_log ORDER BY event_id",
+        "quality": "SELECT 'ETL' AS pipeline,* FROM tubes_etl.quality_result UNION ALL "
+                   "SELECT 'ELT',* FROM tubes_elt_mart.quality_result ORDER BY 1,2 DESC,3",
+        "profile": "SELECT 'ETL' AS pipeline,* FROM tubes_etl.journal_profile UNION ALL "
+                   "SELECT 'ELT',* FROM tubes_elt_mart.journal_profile",
+    }
+    for key, query in tables.items():
+        out = directory / f"{key}-{scale}-{repeat}.csv"
+        out.write_bytes(subprocess.check_output([*command, "-c", f"COPY ({query}) TO STDOUT WITH CSV HEADER"]))
+    with (directory / f"loads-{scale}-{repeat}.csv").open() as handle:
+        logs = list(csv.DictReader(handle))
+    if any(int(r["rows_loaded"]) <= 0 for r in logs):
+        raise ValueError("Unexpected empty load")
+    if scale == 100 and repeat == 1:
+        for path in sorted((ROOT / "tubes/sql/analysis").glob("*.sql")):
+            statement = path.read_text().strip().rstrip(";")
+            (directory / (path.stem + ".csv")).write_bytes(subprocess.check_output(
+                [*command, "-c", f"COPY ({statement}) TO STDOUT WITH CSV HEADER"]))
+
+
 def measure_pair(directory: Path, scale: int, repeat: int) -> None:
     snapshot = sample_at(directory, scale)
     container = f"mta-tubes-bench-{os.getpid()}-{scale}-{repeat}"
@@ -242,7 +290,9 @@ def measure_pair(directory: Path, scale: int, repeat: int) -> None:
     print(f"Mulai skala {scale}% (baris={snapshot.rows:,}), pengulangan {repeat}, urutan {' → '.join(order)}", flush=True)
     docker("run", "--detach", "--pull=never", "--name", container, "--network", "none",
            "--cpus", str(CPU_LIMIT), "--memory", PG_MEMORY, "--env", "POSTGRES_DB=mta_benchmark",
-           "--env", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:16", "-c", "autovacuum=off",
+           "--env", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:16.14", "-c", "autovacuum=off",
+           "-c", "wal_level=minimal", "-c", "max_wal_senders=0", "-c", "max_wal_size=192MB",
+           "-c", "min_wal_size=32MB", "-c", "jit=off",
            "-c", "shared_buffers=128MB", "-c", "work_mem=64MB", "-c", "maintenance_work_mem=256MB",
            stdout=subprocess.DEVNULL)
     records = []
@@ -257,6 +307,10 @@ def measure_pair(directory: Path, scale: int, repeat: int) -> None:
             records.append(result)
             print(f"  {method} selesai dalam {result['total_s']:.2f} detik", flush=True)
         verify(command, snapshot)
+        sample_data = json.loads((directory / f"sample-{scale}.json").read_text())
+        files = tuple(map(Path, sample_data["gtfs_paths"]))
+        verify_service(command, snapshot, files, benchmark=True)
+        capture_evidence(command, directory, scale, repeat)
         stats = pg_json(command, """
             WITH sizes AS (
                 SELECT n.nspname, sum(pg_total_relation_size(c.oid)) AS bytes
@@ -266,7 +320,6 @@ def measure_pair(directory: Path, scale: int, repeat: int) -> None:
             )
             SELECT json_object_agg(nspname, bytes) FROM sizes
         """)
-        sample_data = json.loads((directory / f"sample-{scale}.json").read_text())
         input_hash = sha256_of_inventory(sample_data["input_sha256"])
         for raw in records:
             etl = raw["method"] == "ETL"
@@ -275,7 +328,16 @@ def measure_pair(directory: Path, scale: int, repeat: int) -> None:
             raw["postgres_mart_bytes"] = stats["tubes_etl" if etl else "tubes_elt_mart"]
             raw["postgres_total_bytes"] = sum(raw[key] for key in
                                                ("postgres_raw_bytes", "postgres_staging_bytes", "postgres_mart_bytes"))
-            raw |= {"rows": snapshot.rows, "ridership_total": snapshot.ridership_total,
+            schema = "tubes_etl" if etl else ELT_SCHEMA
+            quality = pg_json(command, f"""
+                SELECT json_build_object('rules_passed',count(*) FILTER(WHERE status='PASS'),
+                    'violations',sum(violations),'station_hours',(SELECT count(*) FROM {schema}.station_features))
+                FROM {schema}.quality_result WHERE phase='after'
+            """)
+            if quality["rules_passed"] != 6 or quality["violations"]:
+                raise ValueError("Quality checks failed")
+            raw |= quality
+            raw |= {"journal_days": len(files)-2, "rows": snapshot.rows, "ridership_total": snapshot.ridership_total,
                     "transfers_total": snapshot.transfers_total, "differing_rows": 0, "input_sha256": input_hash}
         pair_output = directory / f"pair-{scale}-{repeat}.json"
         tmp = pair_output.with_suffix(".tmp")
