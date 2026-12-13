@@ -16,11 +16,6 @@ from docx.oxml.ns import qn
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.shared import Pt, Twips, RGBColor
 from pypdf import PdfReader
-import reportlab
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.pdfgen.canvas import Canvas
-from reportlab.lib.colors import HexColor
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "docs/TugasMinggu11_BIG-DATA_TK47G06_101032330094-101032300131.docx"
@@ -61,105 +56,6 @@ def link(p, label, url):
     run.underline = True
     h.append(run._r)
     p._p.append(h)
-
-
-def diagram(folder, kind):
-    """Draw the pipeline and warehouse relationships at the width of the page."""
-    for name, face in [("Vera", "Vera.ttf"), ("VeraBold", "VeraBd.ttf")]:
-        pdfmetrics.registerFont(TTFont(name, str(Path(reportlab.__file__).parent / "fonts" / face)))
-    arch = kind == "architecture"
-    height = 276 if arch else 232
-    base = folder / kind
-    c = Canvas(str(base.with_suffix(".pdf")), pagesize=(396, height), invariant=True)
-    ink = "#193448"
-
-    def node(x, y, w, title, label, color="#EFF3F6"):
-        c.setStrokeColor(HexColor("#5C7281"))
-        c.setLineWidth(0.65)
-        c.setFillColor(HexColor(color))
-        c.roundRect(x, height - y - 34, w, 34, 3, stroke=1, fill=1)
-        c.setFillColor(HexColor(ink))
-        for dy, text, font, size in ((13, title, "VeraBold", 9), (25, label, "Vera", 8.2)):
-            if c.stringWidth(text, font, size) > w - 4:
-                raise ValueError(text)
-            c.setFont(font, size)
-            c.drawCentredString(x + w / 2, height - y - dy, text)
-
-    def arrow(x, y, x2, y2):
-        c.setStrokeColor(HexColor("#40586B"))
-        c.setLineWidth(0.9)
-        path = c.beginPath()
-        path.moveTo(x, height - y)
-        if x != x2:
-            mid = height - (y + y2) / 2 + (11 if x == 316 else 0)
-            path.lineTo(x, mid)
-            path.lineTo(x2, mid)
-        path.lineTo(x2, height - y2)
-        c.drawPath(path)
-        for delta in (-2.5, 2.5):
-            c.line(x2, height - y2, x2 + delta, height - y2 + 4)
-
-    if arch:
-        node(1, 1, 394, "Sumber data", "MTA Ridership, ERA5, jurnal GTFS-RT, jadwal dan peta stasiun")
-        arrow(198, 35, 198, 48)
-        node(
-            1,
-            48,
-            394,
-            "Ekstraksi dan penyimpanan berkas asli",
-            "CSV, JSON dan arsip historis diperiksa dengan manifest SHA-256",
-        )
-        for x in (97, 299):
-            arrow(198, 82, x, 99)
-            arrow(x, 133, x, 146)
-            arrow(x, 180, x, 193)
-        for x, col, rows in (
-            (
-                1,
-                "#E9F4F1",
-                [
-                    ("ETL  /  Python dan DuckDB", "Pembersihan dan pencocokan data"),
-                    ("PyArrow dan Parquet", "Agregasi dan penghitungan fitur"),
-                    ("PostgreSQL", "tubes_etl"),
-                ],
-            ),
-            (
-                203,
-                "#ECF1FA",
-                [
-                    ("ELT  /  PostgreSQL", "COPY ke tubes_elt_raw"),
-                    ("Transformasi SQL", "tubes_elt_staging"),
-                    ("PostgreSQL", "tubes_elt_mart"),
-                ],
-            ),
-        ):
-            for i, row in enumerate(rows):
-                node(x, 99 + 47 * i, 192, *row, col)
-        arrow(97, 227, 97, 241)
-        arrow(299, 227, 299, 241)
-        arrow(222, 227, 173, 241)
-        node(1, 241, 192, "Validasi lintas jalur", "Fakta detail, fakta per jam dan fitur")
-        node(203, 241, 192, "Apache Superset", "Tiga tampilan agregat dari mart ELT")
-    else:
-        node(1, 1, 124, "dim_fare", "12 pasangan tarif")
-        node(136, 1, 124, "dim_station", "428 kompleks")
-        node(271, 1, 124, "dim_date", "59 tanggal")
-        for a, b in [(63, 36), (183, 99), (213, 246), (316, 160), (348, 348)]:
-            arrow(a, 35, b, 90)
-        node(1, 90, 190, "fact_ridership_detail", "3.517.710 baris, 19 kolom", "#E9F4F1")
-        node(205, 90, 190, "fact_station_hour", "597.660 baris, 15 kolom", "#E9F4F1")
-        arrow(300, 124, 300, 179)
-        node(205, 179, 190, "station_features", "597.660 baris, 14 kolom", "#ECF1FA")
-        c.setFillColor(HexColor(ink))
-        c.setFont("Vera", 9)
-        c.drawString(4, height - 174, "Dimensi ke fakta     1 ke banyak")
-        c.drawString(4, height - 189, "Fakta jam ke fitur    1 ke 1")
-    c.showPage()
-    c.save()
-    subprocess.run(
-        ["pdftoppm", "-singlefile", "-r", "320", "-png", str(base.with_suffix(".pdf")), str(base)], check=True
-    )
-    return base.with_suffix(".png")
 
 
 def squash(text):
@@ -317,7 +213,8 @@ class Manuscript:
                 rich(p, text, 9.5, i == 0)
         self.doc.add_paragraph().paragraph_format.line_spacing = Pt(7)
 
-    def picture(self, source, title, width=395, *, visible_height=1):
+    # In the Week 11 template, LibreOffice shifts wider inline figures to the right.
+    def picture(self, source, title, width=379, *, visible_height=1):
         self.fig += 1
         p = self.doc.add_paragraph()
         p.alignment = Align.CENTER
