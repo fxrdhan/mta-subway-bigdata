@@ -1,1013 +1,930 @@
-"""Render the Indonesian project report from the verified evidence and benchmark CSVs."""
+"""Rebuild the editable final report and its PDF from the frozen study evidence."""
 
 import argparse
 import csv
+import json
 from pathlib import Path
-from statistics import mean, stdev
-from xml.sax.saxutils import escape
+from tempfile import TemporaryDirectory
 
-import reportlab
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.utils import ImageReader
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.pdfgen.canvas import Canvas
-from reportlab.platypus import Paragraph
+from tubes_document import Manuscript, NAME, ROOT, diagram, link, rich
 
-ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "tubes"
 EVIDENCE = BASE / "evidence"
-GITHUB = "https://github.com/fxrdhan/mta-subway-bigdata"
+BENCH = BASE / "benchmark"
+SHOTS = BASE / "superset/evidence"
+REPO = "https://github.com/fxrdhan/mta-subway-bigdata"
 DASHBOARD = "https://superset.ismilelab-telu.com/superset/dashboard/mta-nyc-ridership/"
-NAME = "TUBES_BIGDATA_101032330094_101032300131.pdf"
-W, H = A4
-L, U = 44, W - 88
-NAVY, TEAL, RED = "#12314A", "#007970", "#B2442C"
-BODY, MUTED, PALE = "#243E50", "#435E70", "#E7F4F1"
-WHITE = "#FFFFFF"
-for alias, name in [("Book", "Vera.ttf"), ("Bold", "VeraBd.ttf")]:
-    pdfmetrics.registerFont(TTFont(alias, str(Path(reportlab.__file__).parent / "fonts" / name)))
 
 
-def read_csv(file):
-    with file.open() as source:
+def rows(path):
+    with path.open(encoding="utf-8", newline="") as source:
         return list(csv.DictReader(source))
 
 
-def num(x, n=0):
-    return f"{float(x):,.{n}f}".translate(str.maketrans(".,", ",."))
+def num(value, digits=0):
+    return f"{float(value):,.{digits}f}".translate(str.maketrans(".,", ",."))
 
 
-class Report:
-    def __init__(self, path):
-        path.parent.mkdir(exist_ok=True, parents=True)
-        self.c = Canvas(str(path), pagesize=A4, invariant=1)
-        self.c.setTitle("Analisis penumpang, cuaca dan keterlambatan subway New York")
-        self.c.setAuthor("Muhammad Abil Khoiri dan Firdaus Arif Ramadhani")
-        self.i = 0
-        self.y = 0
-        self.issues = []
-
-    def box(self, x, y, w, h, color):
-        self.c.setFillColor(colors.HexColor(color))
-        self.c.rect(x, H - y - h, w, h, stroke=0, fill=1)
-
-    def line(self, x, y, a, b, color=TEAL, weight=1.5):
-        self.c.setStrokeColor(colors.HexColor(color))
-        self.c.setLineWidth(weight)
-        self.c.line(x, H - y, a, H - b)
-
-    def text(self, x, y, value, size=11, color=BODY, bold=False, align="left", limit=None):
-        font = "Bold" if bold else "Book"
-        self.c.setFont(font, size)
-        self.c.setFillColor(colors.HexColor(color))
-        width = pdfmetrics.stringWidth(value, font, size)
-        if limit and width > limit:
-            self.issues.append((self.i, value[:40], round(width - limit)))
-        method = {"left": self.c.drawString, "right": self.c.drawRightString, "middle": self.c.drawCentredString}
-        method[align](x, H - y, value)
-
-    def end(self):
-        if self.i > 1 and self.y > 788:
-            self.issues.append((self.i, "overflow", round(self.y - 788)))
-        print(self.i, round(self.y), end=" | ")
-        self.c.showPage()
-
-    def cover(self):
-        self.i = 1
-        self.box(0, 0, W, H, NAVY)
-        self.box(0, 0, W, 10, "#55D1BB")
-        self.text(L, 68, "TUGAS BESAR BIG DATA     /     TK47G06", 11, WHITE, True)
-        self.text(L, 103, "Analitik transportasi dan mobilitas perkotaan", 12, "#B6E2DF")
-        for i, label in enumerate(["Penumpang, cuaca", "dan keterlambatan", "subway New York"]):
-            self.text(L, 188 + 49 * i, label, 38, WHITE, True, limit=U)
-        self.text(L, 342, "Perbandingan ETL dan ELT pada data Januari–Februari 2026", 13, WHITE)
-        # Original schematic of the three measured inputs converging on one warehouse.
-        for i, (name, color) in enumerate([("MTA", "#F7B275"), ("ERA5", "#55D1BB"), ("GTFS-RT", "#8DC9EF")]):
-            y = 427 + 50 * i
-            self.text(L, y + 4, name, 11, WHITE, True)
-            x = 150 + i * 58
-            for a, b, c, d in [(125, y, x, y), (x, y, x + 72, 477), (x + 72, 477, 533, 477)]:
-                self.line(a, b, c, d, color, 5)
-            for cx, cy in [(125, y), (x, y), (x + 72, 477), (533, 477)]:
-                self.c.setFillColor(colors.HexColor(WHITE))
-                self.c.circle(cx, H - cy, 5, stroke=0, fill=1)
-        self.text(L, 637, "KELOMPOK SMILE", 11, "#92DECF", True)
-        for i, (name, nim) in enumerate(
-            [("Muhammad Abil Khoiri", "101032330094"), ("Firdaus Arif Ramadhani", "101032300131")]
-        ):
-            self.text(L, 674 + i * 28, name, 14, WHITE)
-            self.text(W - L, 674 + i * 28, nim, 13, WHITE, align="right")
-        self.line(L, 751, W - L, 751, "#54768A", 1)
-        self.text(L, 780, "Semester ganjil 2026/2027", 11, WHITE)
-        self.text(W - L, 780, "13 Desember 2026", 11, WHITE, align="right")
-
-    def page(self, section, title):
-        self.end()
-        self.i += 1
-        self.c.bookmarkPage(str(self.i))
-        self.c.addOutlineEntry(title, str(self.i))
-        self.box(L, 37, 18, 4, TEAL)
-        self.text(L + 26, 43, section.upper(), 10, TEAL, True)
-        self.text(W - L, 43, "MTA    /    NEW YORK", 9.5, MUTED, True, "right")
-        self.text(L, 86, title, 22, NAVY, True, limit=U)
-        self.line(L, 799, W - L, 799, "#BDD2D7", 0.7)
-        self.text(
-            L, 817, "BIG DATA    /    KELOMPOK SMILE                                         JAN–FEB 2026", 8.6, MUTED
-        )
-        self.text(W - L, 817, f"{self.i:02d}", 10, TEAL, True, "right")
-        self.y = 105
-
-    def para(self, body, size=11.2, color=BODY, pad=13):
-        paragraph = self.wrap(body, size, color)
-        height = paragraph.wrap(U, H)[1]
-        paragraph.drawOn(self.c, L, H - self.y - height)
-        self.y += height + pad
-
-    def wrap(self, value, size=11.2, color=BODY, bold=False):
-        return Paragraph(
-            escape(str(value)),
-            ParagraphStyle(
-                "P",
-                fontName="Bold" if bold else "Book",
-                fontSize=size,
-                leading=size * 1.39,
-                textColor=colors.HexColor(color),
-            ),
-        )
-
-    def sub(self, label):
-        self.text(L, self.y + 16, label, 14, NAVY, True, limit=U)
-        self.y += 26
-
-    def note(self, label, text):
-        p = self.wrap(text, 11)
-        height = p.wrap(U - 30, H)[1] + 47
-        self.box(L, self.y, U, height, PALE)
-        self.box(L, self.y, 3, height, TEAL)
-        self.text(L + 15, self.y + 21, label, 11.3, TEAL, True, limit=U - 30)
-        p.drawOn(self.c, L + 15, H - self.y - height + 13)
-        self.y += height + 15
-
-    def table(self, heads, rows, weights, size=10.5):
-        widths = [U * x / sum(weights) for x in weights]
-        for i, row in enumerate([heads, *rows]):
-            assert len(row) == len(widths)
-            items = [self.wrap(value, size if i else min(10, size), BODY if i else WHITE, i == 0) for value in row]
-            ht = max(a.wrap(w - 14, H)[1] for a, w in zip(items, widths)) + 13
-            self.box(L, self.y, U, ht, NAVY if not i else ("#EEF4F6" if i % 2 else "#F9FBFB"))
-            x = L
-            for item, w in zip(items, widths):
-                item.drawOn(self.c, x + 7, H - self.y - 6 - item.height)
-                x += w
-            self.y += ht
-        self.y += 16
-
-    def pic(self, file, max_h, area=U, x=None):
-        image = ImageReader(str(file))
-        w, h = image.getSize()
-        scale = min(area / w, max_h / h)
-        width, height = w * scale, h * scale
-        x = L + (U - width) / 2 if x is None else x
-        self.box(x - 1, self.y - 1, width + 2, height + 2, "#CADBE1")
-        self.c.drawImage(image, x, H - self.y - height, width=width, height=height, mask="auto")
-        self.y += height + 12
-
-    def link(self, label, url):
-        self.text(L, self.y + 12, label, 11, TEAL, True, limit=U)
-        self.c.linkURL(url, (L, H - self.y - 18, W - L, H - self.y + 2), relative=0)
-        self.y += 24
-
-    def finish(self):
-        self.end()
-        self.c.save()
-        print("\nReview", self.issues)
-        if self.issues:
-            raise ValueError("Layout must be corrected")
-
-
-def opening(r):
-    r.cover()
-    r.page("Ikhtisar", "Apa yang berubah pada Februari?")
-    r.para(
-        "Jumlah perjalanan turun 5,16% dari Januari ke Februari. Namun, ketika penyebutnya disamakan menjadi satu hari, volume justru naik 5,00%. Selisih tiga hari kalender cukup untuk mengubah arah kesimpulan.",
-        13,
+def introduction(d):
+    d.chapter(1, "PENDAHULUAN")
+    d.sub("1.1 Latar Belakang")
+    d.para(
+        "Pada Januari 2026, jaringan Metropolitan Transportation Authority (MTA) di New York mencatat 101,90 juta perjalanan. Angka ini turun menjadi 96,64 juta pada Februari. Jika hanya melihat kedua total tersebut, pengelola dapat menyimpulkan bahwa beban pelayanan berkurang. Padahal, Februari memiliki tiga hari lebih sedikit. Ketika dihitung per hari, jumlah perjalanan justru meningkat dari 3,29 juta menjadi 3,45 juta."
     )
-    r.table(
-        ["Ukuran", "Januari", "Februari"],
-        [
-            ["Hari pengamatan", "31", "28"],
-            ["Perjalanan", "101.897.556", "96.638.102"],
-            ["Rata-rata per hari", "3.287.018", "3.451.361"],
-            ["Transfer", "5.426.944", "5.133.125"],
-        ],
-        [45, 28, 27],
-        11,
+    d.para(
+        "Perbedaan cara menghitung juga memengaruhi penilaian kondisi di stasiun. Hujan pada jam sibuk hari kerja, misalnya, perlu dibandingkan dengan kondisi kering pada jam dan jenis hari yang sama. Demikian pula, jumlah penumpang saat kereta terlambat perlu dibandingkan dengan kondisi di kompleks stasiun yang sama."
     )
-    r.sub("Dua temuan lain")
-    r.para(
-        "Pada pukul 08.00 hari kerja, rata-rata perjalanan saat hujan 10,6% lebih rendah daripada saat kering. Angka hujan hanya berasal dari dua jam pengamatan. Estimasi tersebut menggambarkan sampel kecil."
+    d.para(
+        "Pada tugas Minggu 10 dan 11, Kelompok Smile mengolah data penumpang secara berkala dan menerima informasi operasi kereta melalui aliran data waktu nyata. Untuk meneliti Januari dan Februari 2026, kami menggunakan arsip historis kedatangan kereta. Dengan demikian, pengamatan layanan dan jumlah penumpang mengacu pada periode yang sama. Data cuaca ERA5 melengkapi kedua sumber itu."
     )
-    r.para(
-        "Di 248.158 jam-kompleks yang memiliki pembanding, volume pada jam dengan sedikitnya satu estimasi kereta terlambat lebih tinggi 5,65%. Frekuensi kereta yang lebih tinggi dapat menjelaskan sebagian hubungan ini."
+    d.sub("1.2 Tujuan Penelitian")
+    d.para(
+        "Penelitian ini bertujuan menjelaskan perubahan volume penumpang menurut waktu, wilayah, cuaca, dan keterlambatan kereta. Dari sisi rekayasa data, kami menguji apakah pemindahan proses transformasi ke PostgreSQL mengubah hasil analisis serta berapa waktu, memori, dan ruang penyimpanan yang dibutuhkan oleh masing-masing pendekatan."
     )
-    r.note(
-        "Cara membaca laporan",
-        "Halaman 3–6 membahas pertanyaan, sumber dan arsitektur. Halaman 7–12 menjelaskan transformasi, gudang data dan pengendalian mutu. Halaman 13–20 menyajikan SQL dan dashboard. Halaman 21–26 membandingkan dua pipeline dan menarik kesimpulan.",
+
+    d.sub("1.3 Ruang Lingkup dan Indikator Pengukuran", new=True)
+    d.para(
+        "Pengamatan mencakup 59 hari, sejak 1 Januari hingga 28 Februari 2026, di lima wilayah administratif New York. Data MTA mencakup 428 kompleks, termasuk dua terminal trem. Seluruh tanggal layanan dan jam yang ditampilkan pada dasbor mengikuti waktu setempat di New York."
     )
-    r.para(
-        "Semua hasil di atas menggunakan snapshot Januari–Februari 2026. Satu orang yang bepergian beberapa kali bisa dihitung berulang. Istilah penumpang di dashboard merujuk pada volume perjalanan yang tercatat.",
-        11,
-        MUTED,
+    d.para(
+        "Satu orang dapat melakukan beberapa perjalanan selama periode penelitian. Karena itu, istilah penumpang dalam analisis ini merujuk pada jumlah perjalanan masuk yang dicatat MTA. Perpindahan penumpang sudah termasuk dalam jumlah tersebut. Menambahkan perpindahan ke total perjalanan akan menghasilkan penghitungan ganda."
     )
-    r.page("01   Pendahuluan", "Keputusan yang ingin didukung")
-    r.para(
-        "Tim perencana layanan membutuhkan ukuran beban stasiun untuk menempatkan petugas dan menilai perubahan dari bulan ke bulan. Total kota dapat menutupi pola lokal, terutama ketika lama bulan, cuaca dan jenis hari berbeda."
-    )
-    r.para(
-        "Kami menggabungkan transaksi masuk MTA dengan cuaca per jam dan estimasi kedatangan kereta. Dua pipeline memakai arsip yang sama agar perbandingan kinerja tidak tercampur dengan perubahan sumber."
-    )
-    r.table(
-        ["Pertanyaan analitik", "Ukuran dan cara menjawab"],
+    d.table(
+        "Indikator dan dasar perbandingan",
+        [26, 41, 33],
+        ["Indikator", "Cara menghitung", "Kegunaan"],
         [
             [
-                "Bagaimana volume berubah?",
-                "Jumlahkan ridership per bulan, lalu bagi dengan jumlah tanggal yang tercatat.",
+                "Volume perjalanan",
+                "Jumlah nilai ridership pada periode terpilih.",
+                "Menilai beban total jaringan dan kompleks.",
             ],
             [
-                "Kompleks mana yang paling ramai?",
-                "Urutkan jumlah perjalanan setiap kompleks secara global dan di dalam borough.",
+                "Rata-rata harian",
+                "Total perjalanan dibagi jumlah hari pengamatan.",
+                "Membandingkan bulan yang panjangnya berbeda.",
             ],
             [
-                "Apakah hari kerja lebih ramai?",
-                "Bandingkan volume harian rata-rata pada Senin–Jumat dan akhir pekan per wilayah.",
+                "Pangsa OMNY",
+                "Perjalanan dengan OMNY dibagi seluruh perjalanan terpilih.",
+                "Menjelaskan komposisi metode pembayaran.",
             ],
             [
-                "Apa yang tampak ketika hujan?",
-                "Bandingkan kondisi hujan dan kering pada jam lokal dan jenis hari yang sama.",
+                "Volume saat hujan",
+                "Jumlah perjalanan dibagi jumlah jam unik pada tiap kondisi.",
+                "Membandingkan jam dan jenis hari yang sama.",
             ],
             [
-                "Bagaimana saat ada keterlambatan?",
-                "Bandingkan volume dengan acuan di kompleks, jam, jenis hari dan kondisi cuaca yang sama.",
+                "Keterlambatan",
+                "Bandingkan volume pada jam dengan kereta terlambat dan rata-rata acuannya.",
+                "Mengendalikan perbedaan lokasi, jam, jenis hari, dan cuaca.",
             ],
         ],
-        [38, 62],
-        11,
     )
-    r.sub("KPI ringkasan")
-    r.para(
-        "Volume = jumlah ridership. Transfer = jumlah transfers dan sudah termasuk dalam volume. Pangsa OMNY = volume OMNY dibagi total terpilih. Perubahan bulanan = 100 × (volume Februari / Januari − 1). Kartu terakhir membutuhkan data kedua bulan."
+    d.para(
+        "Kedua pendekatan menggunakan salinan data yang sama. Pada *Extract, Transform, Load* (ETL), aplikasi mengolah data sebelum memuatnya ke PostgreSQL. Pada *Extract, Load, Transform* (ELT), PostgreSQL menerima data mentah terlebih dahulu dan menjalankan transformasi dengan SQL."
     )
-    r.note(
-        "Ruang lingkup",
-        "Periode 1 Januari–28 Februari, lima borough New York, 428 kompleks termasuk dua terminal tram. Satu titik cuaca dan satu musim membatasi generalisasi.",
+    d.para(
+        "Analisis bersifat deskriptif. Dua bulan pengamatan pada musim dingin belum mewakili satu tahun. Hubungan yang terlihat antara kondisi layanan, cuaca, dan penumpang juga dapat dipengaruhi hari libur, perubahan jadwal, serta kegiatan di sekitar stasiun."
     )
-    r.page("02   Dataset", "Tiga sumber, tiga unit observasi")
-    r.table(
-        ["Sumber", "Unit pengamatan", "Ukuran awal"],
+
+
+def sources(d, folder):
+    d.chapter(2, "DATA DAN ARSITEKTUR SISTEM")
+    d.sub("2.1 Sumber dan Karakteristik Data")
+    d.para(
+        "Ketiga sumber memiliki tingkat rincian yang berbeda. MTA mencatat perjalanan menurut kategori tarif, ERA5 mencatat cuaca setiap jam, sedangkan jurnal kereta mencatat estimasi kedatangan di peron. Tabel 2.1 memperlihatkan ukuran data sebelum pengolahan."
+    )
+    d.table(
+        "Sumber data untuk Januari dan Februari 2026",
+        [24, 22, 32, 22],
+        ["Sumber", "Format", "Unit pengamatan", "Jumlah"],
         [
-            ["MTA Open Data", "Jam × kompleks × pembayaran × tarif", "3.517.710 baris dan 12 kolom"],
-            ["Open-Meteo ERA5", "Satu titik cuaca per jam UTC", "1 respons JSON, 1.440 jam, 6 bidang"],
             [
-                "Subway Data NYC",
-                "Jurnal perjalanan dan pemberhentian",
-                "459.450 perjalanan dan 12.392.022 pemberhentian",
+                "MTA Subway Hourly Ridership [1]",
+                "CSV terkompresi",
+                "Jam, kompleks, metode pembayaran, dan tarif",
+                "3.517.710 baris, 12 kolom",
+            ],
+            [
+                "ERA5 melalui Open-Meteo [2, 3]",
+                "JSON",
+                "Cuaca per jam pada satu titik acuan",
+                "1.440 jam, 6 atribut",
+            ],
+            ["Subway Data NYC [4]", "Arsip CSV", "Perjalanan kereta", "459.450 catatan"],
+            ["Subway Data NYC [4]", "Arsip CSV", "Pemberhentian kereta di peron", "12.392.022 catatan"],
+        ],
+    )
+    d.para(
+        "MTA menyediakan waktu masuk, nama dan kode kompleks, wilayah, metode pembayaran, jenis tarif, jumlah perjalanan, perpindahan, dan lokasi. Dalam dua bulan ini, 12 pasangan metode pembayaran dan kelas tarif ditemukan. Seluruh kolom pada data penumpang dan cuaca terisi."
+    )
+    d.para(
+        "Data cuaca berasal dari satu titik acuan di sekitar Central Park. Variabelnya meliputi waktu, suhu, kode cuaca, presipitasi, hujan, dan salju. Setiap kompleks pada jam yang sama menerima pengamatan cuaca yang sama. Akibatnya, hujan lokal di satu wilayah dapat luput dari pengamatan."
+    )
+    d.para(
+        "ERA5 diperoleh melalui Open-Meteo dengan atribusi CC BY 4.0 [2, 3, 7]. Metadata MTA yang disimpan tidak mencantumkan lisensi secara eksplisit. Penggunaan ulang mengikuti ketentuan portal data dan penyedia arsip terkait. Seluruh baris berasal dari sumber yang dicatat dalam manifes."
+    )
+
+    d.sub("2.2 Pencocokan Perjalanan, Peron, dan Waktu", new=True)
+    d.para(
+        "Arsip GTFS Realtime (GTFS-RT) menyimpan jejak estimasi perjalanan. Untuk mengetahui apakah sebuah kereta terlambat, kami masih membutuhkan waktu kedatangan yang direncanakan. Jadwal GTFS Static terbitan 5 Desember 2025 berlaku sejak 8 Desember 2025 sampai 16 Mei 2026 [5]. Peta stasiun MTA menghubungkan kode peron dengan identitas kompleks [6]."
+    )
+    d.para(
+        "Kami membaca 61 jurnal harian untuk mencakup perjalanan yang melintasi tengah malam. Tambahan satu hari di setiap sisi periode membantu pencocokan jadwal. Perhitungan volume tetap dibatasi pada 59 hari pengamatan. Perubahan kode peron sejak tanggal perjalanan dapat mengurangi jumlah catatan yang berhasil dipetakan."
+    )
+    d.table(
+        "Contoh penyelarasan waktu pada 12 Januari 2026",
+        [36, 23, 41],
+        ["Peristiwa", "Waktu", "Makna"],
+        [
+            ["Masuk stasiun", "10.00–11.00", "Interval satu jam di New York."],
+            ["Awal interval", "15.00 UTC", "Kunci waktu untuk data penumpang, suhu, dan kode cuaca."],
+            [
+                "Akhir interval",
+                "16.00 UTC",
+                "Akumulasi presipitasi, hujan, dan salju selama jam yang diamati.",
             ],
         ],
-        [26, 40, 34],
-        11,
     )
-    r.sub("Mengapa diperlukan dua referensi?")
-    r.para(
-        "Jadwal GTFS Static menentukan kapan kereta seharusnya tiba. Versi 5 Desember 2025 mencakup 8 Desember 2025 hingga 16 Mei 2026. Peta kompleks MTA menghubungkan kode peron dengan ID penumpang. Perubahan penamaan historis dapat menyisakan peron yang tidak dikenali."
+    d.para(
+        "Suhu mewakili kondisi pada awal jam, sedangkan curah hujan dilaporkan untuk interval yang baru berakhir. Sebelum penggabungan, nilai akumulasi dari jam berikutnya dipasangkan dengan awal interval. Setelah penyesuaian ini tersedia 1.439 pasangan waktu. Sebanyak 1.416 jam berada dalam periode analisis."
     )
-    r.sub("Profil awal")
-    r.para(
-        "Kolom MTA mencakup waktu lokal, lokasi, kategori pembayaran dan ukuran numerik. Pemeriksaan menemukan nol kunci tarif berulang dan nol nilai kosong pada MTA serta ERA5. Data GTFS menyediakan kasus alami untuk pengujian kualitas. Tidak ada perjalanan sintetis."
+    d.para(
+        "Kunci waktu dalam gudang data menggunakan UTC. Tanggal layanan, jenis hari, dan jam lokal diturunkan dengan zona ~America/New_York~. Dengan aturan ini, perjalanan pukul 23.00 tetap masuk ke tanggal setempat walaupun tanggal UTC sudah berganti."
     )
-    r.para(
-        "Arsip 61 hari mencakup satu hari di setiap sisi rentang penelitian. Hal ini memungkinkan pencocokan perjalanan di sekitar tengah malam. Data tambahan pada batas periode tidak dihitung sebagai volume periode lain."
+
+    d.sub("2.3 Arsitektur Pengolahan dan Penyajian Data", new=True)
+    d.para(
+        "Gambar 2.1 memperlihatkan aliran dari sumber sampai dasbor. Kedua jalur berbagi berkas masukan yang sama. Pemisahan dimulai saat data siap diproses. Di akhir proses, kunci dan nilai hasil kedua jalur diperiksa sebelum hasil dipakai untuk analisis."
     )
-    r.note(
-        "Asal dan pemakaian ulang",
-        "Snapshot dasar diambil 11 Desember 2026 UTC. GTFS diverifikasi ulang 13 Desember WIB. Waktu unduh pertama GTFS tidak terekam. Atribusi, ketentuan sumber dan batas lisensi dijelaskan pada halaman 26.",
+    d.picture(diagram(folder, "architecture"), "Arsitektur ETL dan ELT untuk tiga sumber data")
+    d.para(
+        "Jalur ETL menggunakan Python, DuckDB, dan PyArrow [9, 10] untuk membersihkan serta menggabungkan data. Hasilnya disimpan sementara sebagai Parquet. Pada jalur ELT, data mentah masuk langsung ke PostgreSQL. Transformasi berlangsung di dalam basis data tanpa berkas Parquet perantara [8]."
     )
-    r.page("03   Arsitektur", "Dua jalur dari arsip yang sama")
-    r.para(
-        "ETL memproses berkas di luar PostgreSQL. ELT menyimpan masukan mentah terlebih dahulu agar setiap lapisan dapat ditelusuri dan diproses kembali melalui SQL."
+    d.para(
+        "Apache Superset membaca hasil ELT melalui tiga tampilan agregat [11]. Aplikasi Streamlit dan aliran GTFS-RT langsung tetap berfungsi sebagai bagian dari tugas mingguan. Eksperimen ini memakai arsip tetap agar perubahan pada sumber langsung tidak memengaruhi perbandingan."
     )
-    y = r.y + 4
-    for i, (a, b) in enumerate(
+
+
+def pipelines(d, folder):
+    d.chapter(3, "IMPLEMENTASI ETL DAN ELT")
+    d.sub("3.1 Ekstraksi dan Pemeriksaan Berkas")
+    log = rows(EVIDENCE / "extract.csv")[:2]
+    d.para(
+        "Pengambilan data MTA dilakukan per tanggal dan per halaman untuk mengendalikan ukuran respons. Ketika layanan membatasi permintaan, program mengulangi pengambilan. Berkas CSV dikompresi dengan gzip tanpa mengubah nilai atau nama kolom. Respons JSON untuk ERA5 disimpan utuh."
+    )
+    d.table(
+        "Hasil ekstraksi MTA dan ERA5 pada 11 Desember 2026",
+        [29, 36, 35],
+        ["Atribut", "MTA", "ERA5"],
         [
-            ("MTA + ERA5 + jurnal GTFS-RT", "Jadwal dan peta kompleks"),
-            ("Snapshot bersama", "Manifest dan SHA-256"),
-            ("ETL   /   Python dan DuckDB", "ELT   /   COPY ke raw"),
-            ("Join, fitur dan Parquet", "Staging dan fitur SQL"),
-            ("PostgreSQL   /   tubes_etl", "PostgreSQL   /   tubes_elt_mart"),
-            ("Mutu dan perbandingan", "View agregat dan Superset"),
-        ]
-    ):
-        for j, name in enumerate([a, b]):
-            x = L + j * (U / 2 + 6)
-            if i:
-                r.line(x + 120, y - 15, x + 120, y, TEAL, 2)
-            r.box(x, y, U / 2 - 6, 36, NAVY if i < 2 else ("#E4F3EF" if not j else "#E6EFF7"))
-            r.text(x + U / 4 - 3, y + 22, name, 10.5, WHITE if i < 2 else NAVY, True, "middle", U / 2 - 14)
-        if i in (0, 1, 4):
-            r.line(L + U / 2 - 6, y + 18, L + U / 2 + 6, y + 18, TEAL, 2)
-        y += 51
-    r.y = y + 6
-    r.sub("Batas pengukuran")
-    r.para(
-        "Enam fungsi utama adalah sumber, ekstraksi, penyimpanan mentah, transformasi, warehouse dan visualisasi. Pemeriksaan kualitas dan log menghubungkan setiap tahap. Pengukuran dimulai pada pembacaan lokal dan berakhir saat transaksi mart selesai."
-    )
-    r.para(
-        "Superset membaca tiga materialized view dari mart ELT. Tabel sumber dapat diaudit ulang dari SQL. Feed streaming Kafka dan Spark tetap terpisah dari arsip historis yang diolah secara batch."
-    )
-    r.note(
-        "Kontrol kesetaraan",
-        "Kunci primer dan seluruh nilai fakta dibandingkan per baris. Total yang sama saja belum menjamin bahwa tiap stasiun menerima catatan yang benar.",
-    )
-    r.page("04   ETL   /   Extract", "Membekukan masukan sebelum join")
-    r.para(
-        "Dua fungsi di src/tubes_snapshot.py mengunduh data MTA dan ERA5. MTA dibaca per tanggal dan halaman, dengan pengulangan permintaan saat sumber membatasi akses. Respons CSV dikompresi tanpa mengganti nama atau membersihkan isinya. JSON cuaca disimpan utuh."
-    )
-    r.table(
-        ["Catatan sumber", "MTA", "ERA5"],
-        [
-            ["Fungsi", "extract_etl_source1()", "extract_etl_source2()"],
+            ["Fungsi Python", "extract_etl_source1()", "extract_etl_source2()"],
             ["Format", "CSV gzip", "JSON"],
-            ["Ukuran berkas", "80.768.339 byte", "47.668 byte"],
-            ["Durasi unduh", "148,920 detik", "0,833 detik"],
-            ["Status", "SUCCESS", "SUCCESS"],
-        ],
-        [30, 35, 35],
-        10.5,
-    )
-    r.sub("Menjaga identitas snapshot")
-    r.para(
-        "Setiap berkas diperiksa dengan SHA-256, jumlah baris dan inventaris sumber. Dua manifest Git menentukan daftar berkas yang diizinkan. Pemulih menolak isi ZIP yang berbeda, termasuk berkas tambahan di luar inventaris."
-    )
-    r.para(
-        "Jurnal dibaca dari arsip CSV terkompresi. Log terpisah mencatat durasi baca lokal, jumlah kolom, ukuran anggota arsip dan status. Angka itu mengukur akses berkas, sehingga tidak mewakili waktu unduh GTFS dari internet."
-    )
-    r.note(
-        "Bukti yang dapat diperiksa",
-        "Lihat tubes/evidence/extract.csv dan kedua berkas manifest di tubes/. Waktu pemrosesan snapshot lokal dilaporkan terpisah dari pengunduhan agar latensi internet tidak masuk benchmark.",
-    )
-
-
-def transform(r):
-    r.page("04   ETL   /   Transform", "Memilah estimasi kedatangan kereta")
-    r.para(
-        "Catatan akhir sebuah perjalanan dapat muncul pada dua arsip di sekitar tengah malam. Menghitung keduanya sebagai kereta terpisah akan menaikkan frekuensi layanan. Karena itu, kami menguji identitas perjalanan dan waktu tiba sebelum menghitung keterlambatan."
-    )
-    r.table(
-        ["Tahap jurnal", "Masuk", "Keluar", "Alasan"],
-        [
-            ["Kunci perjalanan", "459.450", "459.389", "Satukan UID, waktu awal, arah dan rute yang sama."],
-            [
-                "Dua waktu tersedia",
-                "12.392.022",
-                "12.035.326",
-                "Abaikan waktu tiba atau waktu penanda akhir yang kosong.",
+            *[
+                [label, *[num(r[key], prec) for r in log]]
+                for label, key, prec in [
+                    ("Baris atau jam", "rows", 0),
+                    ("Kolom", "columns", 0),
+                    ("Ukuran (byte)", "bytes", 0),
+                    ("Waktu (detik)", "elapsed_s", 3),
+                ]
             ],
-            ["Selisih ≤ 120 detik", "12.035.326", "11.348.695", "Hindari prediksi lama yang belum diperbarui."],
-            ["Perjalanan × peron", "11.348.695", "11.348.688", "Pilih satu waktu jika konsisten. Sisihkan konflik."],
+            ["Status", *[r["status"] for r in log]],
         ],
-        [25, 18, 18, 39],
-        10.5,
+        (1, 2),
     )
-    r.sub("Mengapa waktu kosong tidak diisi rata-rata?")
-    r.para(
-        "Membuat waktu tiba buatan bisa mengubah kelas terlambat. Sebanyak 216.200 waktu tiba dan 140.619 penanda akhir kosong, dengan 123 baris beririsan. Total yang dikeluarkan pada tahap kelengkapan waktu adalah 356.696."
+    d.para(
+        "Setiap manifes memuat nama berkas, ukuran, dan nilai SHA-256. Proses pemulihan memeriksa daftar anggota arsip serta isi berkas sebelum menempatkannya di direktori kerja. Pemeriksaan ini mencegah satu jalur memakai revisi data yang berbeda dari jalur lainnya."
     )
-    r.para(
-        "Sebelum filter, persentase kosong untuk waktu tiba 1,745% dan penanda akhir 1,135%. Setelah filter keduanya nol. Kolom opsional seperti track boleh tetap kosong karena tidak menentukan pencocokan peron."
+    d.para(
+        "Tabel 3.1 memuat durasi pengunduhan MTA dan ERA5 yang tercatat saat ekstraksi. Untuk GTFS-RT, waktu unduh pertama tidak tersedia. Kami mencatat waktu pembacaan dan penguraian setiap berkas lokal secara terpisah agar angka tersebut tidak disalahartikan sebagai waktu akses jaringan."
     )
-    r.note(
-        "Jejak audit",
-        "Profil 76 kolom di tubes/evidence/missing.csv menyimpan ukuran kelompok, tipe saat pembacaan, jumlah kosong dan persentase pada setiap sisi filter. Ketiadaan jadwal dicatat terpisah dari keterlambatan nol.",
+    d.para(
+        "Kedua arsip bersama-sama memuat 125 berkas, termasuk manifes. Pengujian dari salinan repositori yang bersih memeriksa seluruh berkas ini sebelum menjalankan bagian tugas besar pada kedua *notebook* Jupyter."
     )
-    r.page("04   ETL   /   Transform", "Lonjakan yang tetap dihitung")
-    r.para(
-        "Volume per kompleks dan jam berkisar dari 1 sampai 22.755 perjalanan. Karena beberapa kompleks melayani lebih banyak jalur, satu ambang global berguna untuk menandai pengamatan yang perlu dilihat kembali. Menghapusnya akan menurunkan total pada stasiun tersibuk."
+
+    d.sub("3.2 Pembersihan dan Standardisasi Data", new=True)
+    d.part("3.2.1 Pemeriksaan Duplikasi dan Nilai Kosong")
+    d.para(
+        "Kunci data penumpang terdiri atas jam, kompleks, metode pembayaran, dan kategori tarif. Keempat kolom tersebut tidak memiliki kombinasi berulang. Pada jurnal kereta, catatan perjalanan dapat muncul di dua arsip harian. Kombinasi identitas perjalanan, waktu awal, rute, dan arah digunakan untuk mengenali salinan yang sama."
     )
-    r.pic(EVIDENCE / "iqr.png", 177)
-    r.table(
+    d.table(
+        "Perubahan jumlah catatan pada setiap tahap pembersihan",
+        [34, 18, 18, 30],
+        ["Tahap", "Masuk", "Keluar", "Keputusan"],
+        [
+            ["Identitas perjalanan", "459.450", "459.389", "Satukan kunci yang sama."],
+            ["Kelengkapan dua waktu", "12.392.022", "12.035.326", "Sisihkan waktu kosong."],
+            ["Selisih waktu maksimal 120 detik", "12.035.326", "11.348.695", "Sisihkan estimasi lama."],
+            [
+                "Perjalanan dan peron",
+                "11.348.695",
+                "11.348.688",
+                "Satukan estimasi identik dan sisihkan konflik.",
+            ],
+        ],
+        (1, 2),
+    )
+    d.para(
+        "Pada jurnal pemberhentian, 216.200 baris tidak memiliki estimasi waktu tiba dan 140.619 baris tidak memiliki waktu penanda akhir. Kedua kondisi terjadi bersamaan pada 123 baris. Dengan memperhitungkan irisan itu, jumlah baris yang dikeluarkan mencapai 356.696. Mengisi waktu tersebut dengan rata-rata berisiko mengubah status keterlambatan."
+    )
+    missing = [
+        x
+        for x in rows(EVIDENCE / "missing.csv")
+        if x["source"] == "rt_stop_times" and x["column"] in ("arrival_time", "marked_past")
+    ]
+    d.table(
+        "Proporsi nilai kosong pada kolom penentu waktu",
+        [40, 20, 20, 20],
+        ["Kolom", "Kosong", "Sebelum", "Sesudah"],
+        [
+            [x["column"], num(x["missing_raw"]), num(x["pct_raw"], 3) + "%", num(x["pct_retained"], 3) + "%"]
+            for x in missing
+        ],
+        (1, 2, 3),
+    )
+    d.para(
+        "Profil lengkap mencakup 76 kolom sumber. Nama kolom mengikuti pola *snake_case*. Angka perjalanan harus bernilai bulat, sedangkan kode kompleks disimpan sebagai teks agar kode nonnumerik tetap valid. Kolom opsional yang tidak menentukan pencocokan peron dapat tetap kosong."
+    )
+
+    d.part("3.2.2 Penanganan Pencilan", new=True)
+    iqr = json.loads((EVIDENCE / "iqr.json").read_text())
+    d.para(
+        "Jumlah perjalanan per kompleks per jam berkisar dari 1 hingga 22.755, dengan median 125. Kompleks yang melayani banyak jalur dapat mencatat volume jauh di atas median. Kami menggunakan rentang antarkuartil atau *interquartile range* (IQR) untuk mengenali jam yang perlu ditinjau lebih lanjut."
+    )
+    d.table(
+        "Penentuan batas pencilan volume penumpang",
+        [38, 35, 27],
         ["Ukuran", "Perhitungan", "Hasil"],
         [
-            ["Rentang antarkuartil", "Q3 − Q1 = 345 − 35", "310"],
-            ["Pagar bawah", "35 − 1,5 × 310", "−430"],
-            ["Pagar atas", "345 + 1,5 × 310", "810"],
-            ["Di luar pagar", "56.619 / 597.660", "9,47%"],
-        ],
-        [33, 45, 22],
-        11,
-    )
-    r.para(
-        "Kedua diagram memakai sumbu logaritmik agar median 125 dan pengamatan ekstrem terlihat bersama. Setelah pemberian tanda, total tetap 198.535.658 dan rata-rata 332,19 perjalanan per kompleks per jam."
-    )
-    r.note(
-        "Pemakaian indikator",
-        "Tanda is_outlier dapat membantu memilih jam untuk ditinjau. Tanda tersebut belum cukup untuk menyimpulkan kesalahan sensor, lonjakan acara atau kepadatan yang tidak aman.",
-    )
-    r.page("04   ETL   /   Transform", "Dari jam lokal ke fitur analitik")
-    r.para(
-        "Waktu MTA diubah dari America/New_York menjadi UTC. Untuk 10.00–11.00 New York pada 12 Januari, kunci awalnya 15.00 UTC. Suhu diambil pada awal jam. Akumulasi hujan, presipitasi dan salju memakai catatan 16.00 UTC yang merangkum jam tersebut."
-    )
-    r.table(
-        ["Kelompok fitur", "Aturan", "Nilai analitik"],
-        [
+            ["IQR", "345 − 35", "310"],
+            ["Batas bawah", "35 − 1,5 × 310", num(iqr["lower"])],
+            ["Batas atas", "345 + 1,5 × 310", num(iqr["upper"])],
             [
-                "ridership_norm dan transfers_norm",
-                "(x − min) / maks(1, maks − min)",
-                "Bandingkan dua ukuran dalam rentang 0–1. Nilai konstan menjadi nol.",
-            ],
-            ["is_outlier", "Di luar pagar IQR", "Tandai lonjakan tanpa menghapus perjalanan."],
-            [
-                "is_weekend dan is_commute",
-                "Sabtu–Minggu, serta jam mulai 07–09 atau 16–18",
-                "Pisahkan ritme mingguan dan jam komuter.",
-            ],
-            [
-                "Tiga indikator cuaca",
-                "Hujan, salju saja, atau keduanya nol",
-                "One-hot menjaga kategori tanpa memasang urutan semu.",
-            ],
-            ["transfer_share", "Transfer / volume", "Bandingkan perpindahan pada stasiun berbeda."],
-            ["late_share", "Terlambat / cocok", "Ukur porsi keterlambatan untuk jadwal yang bisa dibandingkan."],
-            [
-                "has_arrival dan has_schedule",
-                "Ada observasi dan ada jadwal cocok",
-                "Bedakan nol kejadian dari data yang tidak tersedia.",
+                "Proporsi pencilan",
+                f"{num(iqr['flags'])} / {num(iqr['station_hours'])}",
+                num(100 * iqr["flags"] / iqr["station_hours"], 2) + "%",
             ],
         ],
-        [26, 35, 39],
-        10.4,
+        (2,),
     )
-    r.note(
-        "Penanganan batas",
-        "Penyebut nol atau tidak diketahui menghasilkan NULL. Volume asli disimpan di tabel fakta. Seluruh 12 fitur deskriptif dapat dihubungkan kembali ke baris sumber melalui kompleks dan jam.",
+    d.para(
+        "Sebanyak 56.619 pengamatan melampaui batas atas. Kami memberi tanda pada kolom ~is_outlier~ dan mempertahankan nilai asli. Menghapus pengamatan tersebut akan mengurangi bobot kompleks yang paling ramai dalam perbandingan antarwilayah."
     )
-    r.page("05   Warehouse", "Dua tingkat rincian dalam satu skema")
-    r.para(
-        "Kedua jalur memiliki tiga dimensi bersama. Fakta tarif memuat pembayaran dan kategori tarif, sedangkan fakta layanan merangkum seluruh tarif sebelum perjalanan kereta digabungkan."
+    d.picture(EVIDENCE / "iqr.png", "Sebaran volume sebelum dan sesudah penandaan pencilan")
+    d.para(
+        "Kedua diagram pada Gambar 3.1 menggunakan skala logaritmik. Bentuknya sama karena penandaan tidak mengubah nilai perjalanan. Rata-rata tetap 332,19 perjalanan per kompleks per jam dan jumlahnya tetap 198.535.658 perjalanan. Penanda tersebut perlu ditafsirkan bersama lokasi dan waktu pengamatan."
     )
-    y = r.y
 
-    def node(x, dy, w, name, key, dark=False):
-        r.box(x, y + dy, w, 51, NAVY if dark else PALE)
-        r.text(x + w / 2, y + dy + 19, name, 10.2, WHITE if dark else NAVY, True, "middle", w - 6)
-        r.text(x + w / 2, y + dy + 37, key, 9.2, WHITE if dark else BODY, False, "middle", w - 6)
-
-    for start, end in [
-        (L + 76, L + 119),
-        (L + 253, L + 119),
-        (L + 253, L + 386),
-        (L + 431, L + 119),
-        (L + 431, L + 386),
-    ]:
-        r.line(start, y + 51, end, y + 115, "#6C9CA8")
-    r.line(L + 386, y + 166, L + 386, y + 209)
-    node(L, 0, 152, "dim_fare", "12 pasangan tarif")
-    node(L + 177, 0, 152, "dim_station", "428 kompleks")
-    node(L + 355, 0, 152, "dim_date", "59 tanggal")
-    node(L, 115, 238, "fact_ridership_detail", "3.517.710 baris   /   19 kolom", True)
-    node(L + 268, 115, 238, "fact_station_hour", "597.660 baris   /   15 kolom", True)
-    node(L + 268, 209, 238, "station_features", "597.660 baris   /   14 kolom")
-    r.text(L, y + 196, "Dimensi ke fakta        1 : banyak", 10.3, MUTED)
-    r.text(L, y + 215, "Fakta jam ke fitur        1 : 1", 10.3, MUTED)
-    r.y = y + 279
-    r.sub("Kunci dan pemuatan")
-    r.para(
-        "PK detail menggabungkan transit_hour_utc, station_complex_id, payment_method dan fare_class_category. FK mengarah ke tanggal layanan, kompleks, serta pasangan metode bayar dan jenis tarif. PK fakta jam adalah gabungan dua kolom pertama. Tabel fitur menggunakan pasangan yang sama sebagai PK dan FK."
+    d.sub("3.3 Penggabungan dan Pembentukan Fitur", new=True)
+    d.para(
+        "Setiap catatan tarif memperoleh satu pengamatan cuaca melalui ~LEFT JOIN~ berdasarkan jam UTC. Seluruh 3.517.710 catatan penumpang memperoleh pasangan. Untuk menggabungkan layanan kereta, volume seluruh kategori tarif dijumlahkan terlebih dahulu menurut kompleks dan jam. Langkah ini mencegah satu kedatangan kereta dihitung berulang untuk setiap jenis tarif."
     )
-    r.para(
-        "ETL menyalin hasil melalui COPY. Transaksi hanya menerbitkan hasil yang sesuai identitas snapshot. Pemeriksaan kunci mencegah penambahan baris ganda. Skema dan contoh semua 60 kolom tersedia di tubes/data_dictionary.csv."
+    d.para(
+        "Dari 597.660 kombinasi kompleks dan jam, 591.607 memiliki pengamatan kedatangan dan 564.788 memiliki pasangan jadwal yang dapat dinilai. Untuk 32.872 kombinasi lainnya, rasio keterlambatan dibiarkan kosong. Nilai nol hanya diberikan bila jadwal dapat dibandingkan dan tidak ada kereta yang terlambat."
     )
-    r.note(
-        "Contoh kompleks 611",
-        "Pada 2 Januari pukul 08.00 satu kategori MetroCard berisi 2 perjalanan. Total seluruh tarif mencapai 5.607. Menjumlahkan kedatangan dari setiap kategori akan menghitung satu kereta berulang kali.",
-    )
-    r.page("05   Validasi", "Enam pemeriksaan pada kedua jalur")
-    r.para(
-        "Setiap tahap menilai data pada unit yang sesuai. Diagnosis awal memakai jurnal sumber serta sidik volume MTA. Evaluasi akhir memakai fakta dan fitur di PostgreSQL. Perubahan unit dijelaskan agar dua angka tidak ditafsirkan sebagai penghapusan baris yang sama."
-    )
-    r.table(
-        ["Aturan", "Diagnosis awal", "Gerbang akhir pada mart", "ETL / ELT"],
+    d.table(
+        "Dua belas fitur pada tingkat kompleks dan jam",
+        [36, 32, 32],
+        ["Kolom fitur", "Aturan", "Tujuan"],
         [
             [
-                "Keunikan",
-                "61 proyeksi perjalanan berlebih",
-                "PK jam × kompleks unik dan PK detail valid",
-                "Lulus / lulus",
+                "ridership_norm, transfers_norm",
+                "Normalisasi minimum dan maksimum ke rentang 0–1.",
+                "Membandingkan ukuran dengan skala berbeda.",
+            ],
+            ["is_outlier", "Di luar batas IQR.", "Menandai lonjakan volume."],
+            [
+                "is_weekend, is_commute",
+                "Sabtu atau Minggu serta jam mulai 07–09 dan 16–18.",
+                "Memisahkan pola mingguan dan jam komuter.",
             ],
             [
-                "Kelengkapan",
-                "356.696 tanpa satu atau dua waktu",
-                "Kunci, volume, transfer dan fitur wajib tersedia",
-                "Lulus / lulus",
+                "weather_rain, weather_snow_only, weather_other",
+                "Hujan, salju tanpa hujan, atau keduanya nol.",
+                "Menyandikan kategori cuaca tanpa urutan.",
             ],
-            ["Rentang", "686.631 di luar ±120 detik", "Rentang tanggal, jam, volume dan fitur sah", "Lulus / lulus"],
-            ["Tipe", "0 waktu awal gagal dikonversi", "60 kolom cocok dengan kontrak tipe", "Lulus / lulus"],
-            ["Referensi", "86.219 kode peron di luar peta", "0 baris yatim pada dimensi terkait", "Lulus / lulus"],
             [
-                "Distribusi",
-                "0 selisih total dan jumlah detail",
-                "Total volume dan transfer tetap setelah agregasi",
-                "Lulus / lulus",
+                "transfer_share, late_share",
+                "Transfer per perjalanan dan keterlambatan per jadwal yang cocok.",
+                "Mengukur proporsi dengan penyebut yang sesuai.",
+            ],
+            [
+                "has_arrival, has_schedule",
+                "Tersedia kedatangan dan pasangan jadwal.",
+                "Membedakan data kosong dari nol kejadian.",
             ],
         ],
-        [20, 28, 35, 17],
-        10.2,
     )
-    r.sub("Toleransi dan tindakan koreksi")
-    r.para(
-        "Nilai dihitung dalam satuan utuh. Tidak ada toleransi untuk perubahan total, jumlah detail atau rasio agregat transfer. Dengan 3.517.710 baris, mean detail juga tetap. Pemeriksaan pasangan per kunci menambah perlindungan terhadap pertukaran nilai yang tidak mengubah total."
+    d.para(
+        "Untuk normalisasi, nilai minimum dikurangkan dari setiap nilai, lalu hasilnya dibagi rentang data. Jika rentangnya nol, pembagi diganti dengan satu. Ketiga indikator cuaca menggunakan pengodean *one-hot*. Pada dasbor, kategori kering juga mensyaratkan presipitasi nol."
     )
-    r.note(
-        "Cakupan",
-        "Jumlah masalah awal bisa tumpang tindih. Pemetaan dan filter mengecualikan observasi kereta yang tidak cukup andal. Seluruh volume penumpang dipertahankan. Pelanggaran akhir menggagalkan transaksi.",
+
+    d.sub("3.4 Desain dan Pemuatan Gudang Data", new=True)
+    d.para(
+        "Skema ETL dan ELT memiliki struktur yang sama. Fakta detail mempertahankan informasi pembayaran dan tarif. Fakta per jam memuat kondisi layanan setelah volume dijumlahkan untuk satu kompleks. Keduanya terhubung ke dimensi tanggal dan stasiun seperti pada Gambar 3.2."
     )
-    r.page("06   ELT", "Menelusuri hasil sampai berkas asal")
-    r.para(
-        "ELT mengirim CSV dan respons JSON langsung ke PostgreSQL. Teks awal dipertahankan sehingga pemeriksaan sumber dapat diulang. Metadata sistem mencatat nama berkas dan waktu pemuatan setiap baris raw."
+    d.picture(diagram(folder, "erd"), "Diagram hubungan entitas pada masing-masing skema")
+    d.para(
+        "Kunci primer fakta detail terdiri atas ~transit_hour_utc~, ~station_complex_id~, ~payment_method~, dan ~fare_class_category~. Tiga kunci asing mengacu pada tanggal, kompleks, dan pasangan metode pembayaran dengan kelas tarif. Pada fakta per jam, cukup digunakan dua kolom pertama sebagai kunci. Tabel fitur menggunakan kunci yang sama untuk menjaga hubungan satu ke satu."
     )
-    r.table(
-        ["Lapisan", "Peran dan bukti"],
+    d.para(
+        "Jalur ETL menggunakan perintah ~COPY~ untuk memuat hasil pengolahan ke skema ~tubes_etl~. Identitas masukan dicatat dalam transaksi. Ketika program dijalankan kembali dengan masukan yang sama, program memeriksa hasil tersimpan agar jumlah baris tidak bertambah."
+    )
+
+    d.sub("3.5 Transformasi SQL dan Pencatatan Pemuatan", new=True)
+    d.para(
+        "Pada jalur ELT, PostgreSQL menerima CSV, respons JSON, dan isi jurnal kereta sebelum melakukan pembersihan. Setiap baris mentah memuat nama berkas asal dan waktu pemuatan pada kolom ~_source_file~ dan ~_loaded_at~. Tabel 3.6 menunjukkan tugas setiap lapisan."
+    )
+    d.table(
+        "Tahapan pemrosesan ELT di PostgreSQL",
+        [26, 40, 34],
+        ["Skema", "Proses", "Contoh hasil"],
         [
             [
-                "Raw",
-                "COPY menyimpan 3.517.710 baris MTA dan satu JSON berisi 1.440 jam. Tujuh tabel GTFS mencakup jurnal dan referensi.",
+                "tubes_elt_raw",
+                "Menyalin masukan asli dan menyimpan metadata asal.",
+                "3.517.710 baris MTA dan satu respons JSON cuaca.",
             ],
             [
-                "Staging",
-                "SQL mengubah tipe, menyesuaikan akumulasi cuaca dan menguji kunci. Kalender layanan juga menangani jadwal setelah pukul 24.00.",
+                "tubes_elt_staging",
+                "Mengubah tipe, menyelaraskan waktu, dan mencocokkan jadwal.",
+                "1.416 jam cuaca dan 620.824 kombinasi kompleks dan jam layanan.",
             ],
             [
-                "Mart",
-                "Fakta detail, fakta per jam dan fitur dibangun dalam PostgreSQL. PERCENTILE_CONT menentukan Q1 dan Q3 untuk IQR.",
-            ],
-            [
-                "Metadata",
-                "meta.load_log menyimpan relasi, asal, format, jumlah baris dan kolom, ukuran, skema JSON, durasi serta status.",
+                "tubes_elt_mart",
+                "Membentuk dimensi, fakta, fitur, dan agregat.",
+                "597.660 kombinasi kompleks dan jam dengan volume penumpang.",
             ],
         ],
-        [23, 77],
-        11,
     )
-    r.sub("Mengapa 32.872 jam tidak memiliki rasio?")
-    r.para(
-        "Sebanyak 6.053 jam-kompleks tidak memiliki kedatangan teramati. Pada 26.819 lainnya terdapat kedatangan namun jadwal tidak bisa dicocokkan. Kedua kelompok tetap menyumbang volume penumpang. Sebaliknya, 29.217 jam layanan tanpa pasangan penumpang tidak masuk LEFT JOIN."
+    d.para(
+        "Pencocokan jadwal mempertimbangkan tanggal layanan, pengecualian kalender, arah, rute, dan peron. Selisih estimasi kedatangan terhadap jadwal harus berada dalam rentang tiga jam. Sebanyak 29.217 kombinasi kompleks dan jam layanan tidak memiliki baris penumpang. Kombinasi tersebut tidak masuk ke fakta penumpang."
     )
-    r.para(
-        "Tabel raw menyertakan _source_file dan _loaded_at. Baris log berhasil dicatat dalam transaksi yang sama. Ketika proses gagal, pesan ada pada keluaran proses sementara perubahan transaksi dibatalkan."
+    d.para(
+        "Tabel ~meta.load_log~ mencatat sumber, format, tabel tujuan, skema kolom, ukuran data, jumlah baris, waktu mulai, waktu selesai, dan status. Satu pasangan pengujian skala penuh menghasilkan 199 catatan pemuatan. Seluruh pengulangan yang sah menghasilkan 1.614 catatan."
     )
-    r.note(
-        "Pembeda implementasi",
-        "ETL menghitung fitur di PyArrow dan menggunakan DuckDB untuk pencocokan jurnal. ELT melakukan pencocokan dan perhitungan setelah data masuk PostgreSQL. Keduanya berbagi aturan jadwal agar definisinya konsisten.",
+    d.para(
+        "Jika transaksi gagal, PostgreSQL membatalkan perubahan beserta catatan pemuatan dalam transaksi tersebut. Pesan kegagalan tersedia pada log proses. Pemisahan ini menjaga agar tabel audit hanya memuat hasil yang berhasil disimpan."
     )
 
-
-def analytics(r, folder):
-    def query(i):
-        return read_csv(next(folder.glob(f"{i:02}_*.csv")))
-
-    r.page("07   SQL   /   01 dan 02", "Apakah semua baris dapat ditelusuri?")
-    r.para(
-        "Kueri 01 membandingkan COUNT(*) dengan catatan pemuatan enam relasi analitik. Metadata perintah COPY dan INSERT memberi pembanding terpisah dari pembacaan tabel setelah transaksi."
+    d.sub("3.6 Validasi Kualitas dan Kesetaraan Hasil", new=True)
+    checks = rows(EVIDENCE / "quality.csv")
+    lookup = {(q["pipeline"], q["phase"], q["rule"]): num(q["violations"]) for q in checks}
+    rules = [
+        ("uniqueness", "Keunikan", "Kunci perjalanan berlebih"),
+        ("null", "Kelengkapan", "Baris tanpa waktu wajib"),
+        ("range", "Rentang", "Selisih di atas 120 detik"),
+        ("datatype", "Tipe data", "Gagal mengubah tipe waktu"),
+        ("referential", "Referensi", "Peron di luar peta"),
+        ("distribution", "Distribusi", "Selisih jumlah atau total"),
+    ]
+    d.para(
+        "Diagnosis awal menilai data sumber. Pemeriksaan akhir menilai fakta dan fitur yang telah dimuat. Kedua tahap memakai unit yang sesuai dengan objeknya. Sebagai contoh, pemeriksaan keunikan dimulai dari perjalanan kereta dan berakhir pada kunci primer tabel hasil."
     )
-    r.table(
-        ["Tabel", "Hasil", "Log", "Selisih"],
-        [[x["relation"], num(x["actual_rows"]), num(x["logged_rows"]), x["difference"]] for x in query(1)],
-        [40, 23, 23, 14],
-        10.5,
-    )
-    r.sub("02   Pemeriksaan kunci yatim")
-    r.para(
-        "Tiga LEFT JOIN mempertahankan setiap baris detail. Kolom kunci dimensi yang kosong di hasil join menandakan referensi yang hilang. Penggunaan INNER JOIN untuk pemeriksaan ini justru menyembunyikan baris bermasalah."
-    )
-    r.table(
-        ["Baris detail", "Tanggal hilang", "Kompleks hilang", "Tarif hilang"],
-        [[num(v) for v in row.values()] for row in query(2)],
-        [26, 24, 27, 23],
-        10.5,
-    )
-    r.note(
-        "Interpretasi",
-        "Semua jumlah sama dengan log dan ketiga relasi dimensi lengkap. Pemeriksaan ini memastikan bahwa pengelompokan menurut tanggal, kompleks dan tarif tidak kehilangan perjalanan karena kunci yang tidak dikenal.",
-    )
-    r.para(
-        "Skrip tersedia di tubes/sql/analysis/01_counts.sql dan 02_orphans.sql. Hasil untuk semua kueri tersimpan pada folder tubes/evidence/analysis/.",
-        11,
-        MUTED,
-    )
-    r.page("07   SQL   /   03 dan 05", "Bulan lebih pendek, hari lebih ramai")
-    r.para(
-        "Kueri 03 menghitung jumlah perjalanan, transfer dan hari yang benar-benar muncul di fakta detail. Kueri 05 membandingkan tiap bulan dengan bulan sebelumnya menggunakan LAG pada hasil agregasi fakta per jam."
-    )
-    r.table(
-        ["Bulan", "Hari", "Volume", "Transfer", "Rerata harian"],
-        [[x["month"], x["days"], num(x["rides"]), num(x["transfers"]), num(x["daily_mean"], 2)] for x in query(3)],
-        [18, 12, 24, 20, 26],
-        10.5,
-    )
-    r.table(
-        ["Bulan", "Volume sebelumnya", "Δ total", "Δ per hari"],
+    d.table(
+        "Jumlah pelanggaran sebelum dan sesudah pengolahan",
+        [20, 34, 18, 14, 14],
+        ["Aturan", "Diagnosis awal", "Sebelum", "ETL akhir", "ELT akhir"],
         [
             [
-                x["month"][:7],
-                num(x["prior"]) if x["prior"] else "—",
-                *[num(x[k], 2) + "%" if x[k] else "—" for k in ["total_change_pct", "daily_change_pct"]],
+                name,
+                label,
+                lookup["ETL", "before", key],
+                lookup["ETL", "after", key],
+                lookup["ELT", "after", key],
             ]
-            for x in query(5)
+            for key, name, label in rules
         ],
-        [20, 34, 24, 22],
-        10.5,
+        (2, 3, 4),
     )
-    r.sub("Dua cara membaca perubahan bulanan")
-    for title, v in [("Total bulan", -5.16), ("Rerata harian", 5.0)]:
-        pos = L + 310
-        r.text(L, r.y + 17, title, 11, BODY, True)
-        r.line(pos, r.y, pos, r.y + 29, NAVY, 0.8)
-        r.box(pos + min(0, v * 24), r.y + 4, abs(v * 24), 18, TEAL if v > 0 else RED)
-        r.text(
-            pos + v * 24 + (6 if v > 0 else -6),
-            r.y + 17,
-            num(v, 2) + "%",
-            10.5,
-            NAVY,
-            True,
-            "left" if v > 0 else "right",
-        )
-        r.y += 36
-    r.y += 12
-    r.para(
-        "Januari tidak memiliki bulan sebelumnya di dalam snapshot. Nilai pembanding dibiarkan kosong. Mengisinya dengan nol akan memberi kesan bahwa angka pertumbuhan Januari tersedia."
+    d.para(
+        "Kedua jalur memberikan angka awal yang sama. Masalah pada satu baris dapat masuk ke beberapa aturan. Oleh karena itu, jumlah pada kolom sebelum pengolahan tidak dapat dijumlahkan untuk memperkirakan banyaknya baris yang dikeluarkan."
     )
-    r.note(
-        "Keputusan perencanaan",
-        "Gunakan total untuk memperkirakan beban sepanjang bulan. Gunakan rata-rata harian untuk menilai kebutuhan petugas pada satu hari. Keduanya menjawab pertanyaan yang berbeda.",
+    d.para(
+        "Pada tahap akhir, program mengecek keunikan kunci, kelengkapan kolom wajib, rentang nilai, kesesuaian 60 nama dan tipe kolom, serta hubungan antartabel. Pemeriksaan distribusi memastikan bahwa jumlah baris detail, total perjalanan, dan total perpindahan tetap sesuai dengan sumber. Pelanggaran pada satu aturan akhir membatalkan proses."
     )
-    r.page("07   SQL   /   04 dan 06", "Kompleks tersibuk di setiap wilayah")
-    r.para(
-        "Kueri 04 mengurutkan seluruh kompleks menurut jumlah perjalanan. Kueri 06 mengulang peringkat di setiap borough dengan ROW_NUMBER. ID menjadi pemecah seri agar hasil tetap konsisten."
+    d.para(
+        "Terakhir, kami memasangkan setiap baris ETL dengan baris ELT menggunakan kunci primer. Seluruh nilai pada 19 kolom detail, 15 kolom fakta per jam, dan 14 kolom fitur dibandingkan. Pemeriksaan per baris dapat menemukan pertukaran nilai antarstasiun sekalipun jumlah perjalanan seluruh kota tetap sama."
     )
-    r.table(
-        ["ID", "Kompleks • sepuluh teratas", "Perjalanan"],
-        [[x["station_complex_id"], x["station_complex"].split(" (")[0], num(x["rides"])] for x in query(4)],
-        [10, 66, 24],
-        9.8,
+
+
+def analysis(d):
+    def query(number):
+        (path,) = (EVIDENCE / "analysis").glob(f"{number:02d}_*.csv")
+        return rows(path)
+
+    d.chapter(4, "HASIL DAN PEMBAHASAN")
+    d.sub("4.1 Pemeriksaan Hasil Pemuatan")
+    d.para(
+        "Kami menjalankan delapan kueri SQL pada hasil ELT. Dua kueri pertama memeriksa konsistensi gudang data sebelum enam kueri berikutnya digunakan untuk membandingkan volume perjalanan. Skrip dan keluaran CSV tersedia di repositori [12] dan lampiran digital."
     )
-    r.sub("Dua peringkat teratas per borough")
-    ranked = query(6)
-    r.table(
-        ["Wilayah", "Peringkat 1 • ID dan volume", "Peringkat 2 • ID dan volume"],
+    d.part("4.1.1 Kesesuaian Jumlah Baris dengan Log")
+    d.para(
+        "Kueri 01 menghitung baris setiap tabel dan mencocokkannya dengan jumlah yang dicatat saat pemuatan. Selisih pada keenam tabel bernilai nol. Tabel fakta per jam dan tabel fitur juga memiliki jumlah baris yang sama."
+    )
+    d.table(
+        "Jumlah baris fisik dan catatan pemuatan",
+        [38, 23, 23, 16],
+        ["Tabel", "Baris fisik", "Baris pada log", "Selisih"],
         [
-            [a["borough"], *[v["station_complex_id"] + "    /    " + num(v["rides"]) for v in [a, b]]]
-            for a, b in zip(ranked[::2], ranked[1::2])
+            [x["relation"], num(x["actual_rows"]), num(x["logged_rows"]), num(x["difference"])]
+            for x in query(1)
         ],
-        [24, 38, 38],
-        9.7,
+        (1, 2, 3),
     )
-    r.para(
-        "Delapan posisi teratas berasal dari Manhattan. Di Brooklyn, Atlantic Av-Barclays Ctr memimpin dengan 1.702.146 perjalanan walaupun tidak masuk sepuluh besar kota. Peringkat lokal membantu menentukan prioritas tiap wilayah."
+    d.part("4.1.2 Integritas Referensi Dimensi")
+    missing = query(2)[0]
+    d.para(
+        f"Kueri 02 memasangkan {num(missing['details'])} baris detail dengan dimensi tanggal, kompleks, dan tarif melalui tiga operasi ~LEFT JOIN~. Penggunaan gabungan ini mempertahankan baris fakta yang tidak memiliki pasangan, sehingga kunci yang gagal dipetakan tetap terlihat."
     )
-    r.page("07   SQL   /   07 dan 08", "Perubahan harian dan jenis hari")
-    r.para(
-        "Kueri 07 memakai satu baris per tanggal. Jendela berisi hari berjalan dan enam hari sebelumnya. LIMIT diterapkan paling akhir sehingga rata-rata pada awal cuplikan tetap menggunakan riwayat lengkap."
+    d.para(
+        "Hasil pemeriksaan menunjukkan nol referensi yatim pada ketiga dimensi. Dengan demikian, penyaringan berdasarkan tanggal, wilayah, dan metode pembayaran dapat dilakukan tanpa kehilangan perjalanan akibat kunci dimensi yang tidak dikenal."
     )
-    r.table(
-        ["Tanggal", "Volume", "Rerata 7 hari"],
-        [[x["service_date"], num(x["rides"]), num(x["moving_7d"], 2)] for x in query(7)],
-        [31, 32, 37],
-        9.5,
+
+    d.sub("4.2 Perubahan Jumlah Perjalanan Antarbulan", new=True)
+    by_month = query(3)
+    growth = query(5)[1]
+    d.para(
+        "Kueri 03 mengelompokkan perjalanan menurut bulan layanan. Untuk menghitung rata-rata harian, jumlah perjalanan dibagi banyaknya tanggal berbeda pada setiap bulan. Tabel 4.2 memperlihatkan bahwa perubahan total bulanan dan perubahan rata-rata harian memiliki arah yang berlawanan."
     )
-    r.sub("Rerata per hari menurut wilayah")
-    cross = query(8)
-    r.table(
-        ["Wilayah", "42 hari kerja", "17 hari akhir pekan"],
+    d.table(
+        "Jumlah perjalanan dan perpindahan menurut bulan",
+        [29, 30, 28, 13],
+        ["Periode", "Perjalanan", "Perpindahan", "Hari"],
+        [
+            [month, num(x["rides"]), num(x["transfers"]), x["days"]]
+            for month, x in zip(["Januari 2026", "Februari 2026"], by_month)
+        ],
+        (1, 2, 3),
+    )
+    d.para(
+        "Kueri 05 mengambil nilai bulan sebelumnya dengan fungsi ~LAG~. Perubahan relatif dihitung dengan membagi selisih kedua bulan dengan nilai Januari, lalu mengalikannya dengan 100%. Rumus yang sama diterapkan pada rata-rata harian agar kedua ukuran dapat dibandingkan."
+    )
+    d.table(
+        "Perbandingan perubahan bulanan dan harian",
+        [31, 23, 23, 23],
+        ["Ukuran", "Januari", "Februari", "Perubahan"],
+        [
+            [
+                "Total perjalanan",
+                *[num(x["rides"]) for x in by_month],
+                num(growth["total_change_pct"], 2) + "%",
+            ],
+            [
+                "Perjalanan per hari",
+                *[num(x["daily_mean"], 2) for x in by_month],
+                "+" + num(growth["daily_change_pct"], 2) + "%",
+            ],
+        ],
+        (1, 2, 3),
+    )
+    diff = int(by_month[0]["rides"]) - int(by_month[1]["rides"])
+    avg = round(float(by_month[1]["daily_mean"]) - float(by_month[0]["daily_mean"]))
+    d.para(
+        f"Februari mencatat {num(diff)} perjalanan lebih sedikit daripada Januari. Namun, rata-rata pada satu hari di bulan Februari lebih tinggi sekitar {num(avg)} perjalanan. Selisih tiga hari dalam kalender cukup untuk membalik arah perbandingan pada periode ini."
+    )
+    d.para(
+        "Total bulanan berguna untuk menghitung seluruh perjalanan yang dilayani. Untuk merencanakan jumlah petugas yang dibutuhkan dalam satu hari, rata-rata harian lebih relevan. Penjadwalan per giliran kerja masih memerlukan rincian stasiun, jam, dan jenis hari."
+    )
+
+    d.sub("4.3 Peringkat Kompleks Stasiun", new=True)
+
+    def short(x):
+        return (
+            x["station_complex"]
+            .split(" (")[0]
+            .replace(
+                "Times Sq-42 St/Port Authority Bus Terminal", "Times Sq-42 St / Port Authority Bus Terminal"
+            )
+        )
+
+    d.para(
+        "Kueri 04 mengurutkan kompleks berdasarkan jumlah perjalanan selama dua bulan. Identitas kompleks digunakan untuk memisahkan stasiun yang memiliki nama serupa. Sebagai contoh, dua kelompok jalur di 34 St-Penn Station memiliki kode kompleks berbeda."
+    )
+    d.table(
+        "Sepuluh kompleks dengan perjalanan terbanyak",
+        [8, 10, 40, 18, 24],
+        ["No.", "ID", "Kompleks", "Wilayah", "Perjalanan"],
+        [
+            [i, x["station_complex_id"], short(x), x["borough"], num(x["rides"])]
+            for i, x in enumerate(query(4), 1)
+        ],
+        (0, 4),
+    )
+    d.para(
+        "Delapan posisi teratas berada di Manhattan. Kueri 06 menghitung ulang peringkat di setiap wilayah dengan ~ROW_NUMBER~. Pembagian ini memperlihatkan kompleks yang penting bagi wilayahnya meski tidak termasuk sepuluh besar kota."
+    )
+    d.table(
+        "Kompleks dengan volume tertinggi di setiap wilayah",
+        [21, 55, 24],
+        ["Wilayah", "Kompleks", "Perjalanan"],
+        [[x["borough"], short(x), num(x["rides"])] for x in query(6) if x["pos"] == "1"],
+        (2,),
+    )
+    d.para(
+        "Atlantic Av-Barclays Ctr memimpin di Brooklyn dengan 1.702.146 perjalanan. Jika penentuan prioritas hanya mengacu pada peringkat seluruh kota, kebutuhan kompleks tersibuk di Brooklyn, Bronx, dan Staten Island dapat terlewat."
+    )
+
+    d.sub("4.4 Perubahan Harian dan Pola Akhir Pekan", new=True)
+    d.para(
+        "Kueri 07 menjumlahkan perjalanan setiap hari, lalu menghitung rata-rata bergerak dari hari tersebut dan enam hari sebelumnya. Cara ini memberi acuan untuk membedakan perubahan sehari dari pola selama satu minggu."
+    )
+    d.table(
+        "Volume harian dan rata-rata bergerak tujuh hari",
+        [34, 30, 36],
+        ["Tanggal", "Perjalanan", "Rata-rata tujuh hari"],
+        [
+            [x["service_date"][-2:] + " Februari 2026", num(x["rides"]), num(x["moving_7d"], 2)]
+            for x in reversed(query(7)[:7])
+        ],
+        (1, 2),
+    )
+    d.para(
+        "Pada 23 Februari, volume turun menjadi 861.364 perjalanan. Nilai ini jauh di bawah rata-rata tujuh hari sebesar 2,96 juta. Dua hari kemudian jumlah perjalanan kembali melampaui empat juta. Data tersebut menunjukkan kapan perubahan terjadi. Penyebabnya masih perlu ditelusuri melalui catatan gangguan atau kondisi setempat."
+    )
+    days = query(8)
+    d.table(
+        "Rata-rata perjalanan per hari menurut wilayah",
+        [32, 34, 34],
+        ["Wilayah", "Senin–Jumat", "Sabtu–Minggu"],
         [
             [a["borough"], num(a["rides_per_day"], 2), num(b["rides_per_day"], 2)]
-            for a, b in zip(cross[::2], cross[1::2])
+            for a, b in zip(days[::2], days[1::2])
         ],
-        [32, 33, 35],
-        9.7,
+        (1, 2),
     )
-    r.para(
-        "Pada 23 Februari, 861.364 perjalanan berada jauh di bawah rerata tujuh hari. Kueri 08 menggabungkan tanggal dan kompleks. Di kelima wilayah, volume harian lebih rendah pada akhir pekan. Hari libur yang jatuh Senin–Jumat tetap berada dalam kelompok hari kerja."
+    d.para(
+        "Kueri 08 menggabungkan dimensi tanggal dan kompleks. Di seluruh wilayah, rata-rata dari 42 hari Senin sampai Jumat melampaui rata-rata dari 17 hari akhir pekan. Hari libur yang jatuh pada Senin sampai Jumat tetap masuk kelompok hari kerja menurut definisi kalender ini."
     )
 
 
-def dashboard(r):
-    img = BASE / "superset/evidence"
-    r.page("08   Dashboard   /   01", "Ringkasan dan koneksi PostgreSQL")
-    r.pic(img / "dashboard-overview.png", 345)
-    r.para(
-        "Pangsa OMNY mencapai 97,6% dari volume. Manhattan menyumbang 55,6%. Histogram mengukur banyaknya baris detail dalam interval volume. Sebanyak 84,7% baris termasuk dalam kelompok 0–49 penumpang."
+def dashboard(d):
+    d.sub("4.5 Penyajian dan Pengujian Dasbor Superset", new=True)
+    d.part("4.5.1 Indikator Utama dan Distribusi Perjalanan")
+    d.para(
+        "Dasbor Apache Superset memuat 17 visualisasi dalam empat tab. Tab pertama menampilkan jumlah perjalanan, perpindahan, pangsa OMNY, serta tren harian. Pengguna dapat membaca perubahan dari waktu ke waktu dan memeriksa wilayah yang paling banyak menyumbang perjalanan."
     )
-    y = r.y
-    r.pic(img / "dashboard-connection.png", 173, x=L)
-    r.text(L + 148, y + 18, "Koneksi langsung", 13, NAVY, True)
-    p = r.wrap(
-        "Superset menggunakan konektor PostgreSQL ke database mta_tubes. Peran baca dibatasi pada tiga view agregat. Pengaturan koneksi di kiri sudah disamarkan. Refresh diperlukan jika isi mart berubah. Data ini merupakan snapshot tetap.",
-        11,
+    d.picture(SHOTS / "dashboard-overview.png", "Ringkasan perjalanan dan distribusi volume di Superset")
+    d.para(
+        "Pada Gambar 4.1, pangsa OMNY mencapai 97,6% dan Manhattan menyumbang 55,6% perjalanan. Kedua persentase memakai pembagi yang sama, tetapi menjelaskan atribut berbeda. Penumpang yang menggunakan OMNY di Manhattan termasuk dalam kedua kelompok."
     )
-    height = p.wrap(U - 155, 185)[1]
-    p.drawOn(r.c, L + 148, H - y - 31 - height)
-    r.link("Buka dashboard melalui Cloudflare Access", DASHBOARD)
-    r.page("08   Dashboard   /   02", "Tren dan tiga filter yang saling terkait")
-    r.pic(img / "dashboard-monthly.png", 264)
-    r.para(
-        "Tab bulanan menunjukkan penurunan total. Tab harian menunjukkan sebaran tanggal pembentuk total. Kedua tampilan menggunakan tanggal layanan lokal dari dim_date. Tabel berikut mencocokkan nilai visual dengan SQL ketika filter diterapkan secara bertahap."
+    d.para(
+        "Histogram menghitung banyaknya baris detail dalam setiap rentang volume. Sebanyak 84,7% baris berada pada rentang 0 hingga 49 perjalanan. Persentase itu menunjukkan sebaran catatan tarif, sehingga tidak dapat dibaca sebagai persentase seluruh penumpang."
     )
-    r.table(
-        ["Filter kumulatif", "Perjalanan", "Transfer", "Hari"],
+
+    d.part("4.5.2 Tren Bulanan dan Pengujian Tiga Filter", new=True)
+    d.para(
+        "Tab bulanan memperlihatkan perbandingan Januari dan Februari. Untuk menguji interaksi antargrafik, kami menerapkan filter periode, wilayah, lalu metode pembayaran secara bertahap dan mencocokkan hasilnya dengan agregasi SQL."
+    )
+    d.picture(
+        SHOTS / "dashboard-monthly.png", "Tren perjalanan Januari dan Februari 2026", 368, visible_height=0.61
+    )
+    d.picture(
+        SHOTS / "dashboard-filters.png",
+        "Kartu indikator setelah ketiga filter diterapkan",
+        368,
+        visible_height=0.335,
+    )
+    d.table(
+        "Hasil pengujian filter secara kumulatif",
+        [40, 24, 23, 13],
+        ["Pilihan aktif", "Perjalanan", "Perpindahan", "Hari"],
         [
-            ["Seluruh snapshot", "198.535.658", "10.560.069", "59"],
+            ["Seluruh periode", "198.535.658", "10.560.069", "59"],
             ["Februari", "96.638.102", "5.133.125", "28"],
-            ["+ Manhattan", "53.591.493", "1.431.366", "28"],
-            ["+ OMNY", "52.730.522", "1.424.054", "28"],
+            ["Februari dan Manhattan", "53.591.493", "1.431.366", "28"],
+            ["Februari, Manhattan, OMNY", "52.730.522", "1.424.054", "28"],
         ],
-        [39, 25, 23, 13],
-        11,
+        (1, 2, 3),
     )
-    r.note(
-        "Uji silang",
-        "Pilih periode 1 Februari sampai sebelum 1 Maret, borough Manhattan, lalu metode OMNY. Histogram harus mencakup 358.472 observasi. Hapus filter sebelum kembali membaca KPI dua bulan.",
-    )
-    r.page("08   Dashboard   /   03", "Hujan dan volume pada jam yang sama")
-    r.pic(img / "dashboard-weather.png", 351)
-    r.para(
-        "Tiap jam lokal dikelompokkan menurut hari kerja atau akhir pekan. Kondisi hujan berarti rain_mm positif. Kondisi kering mensyaratkan presipitasi dan salju nol. Jam bersalju tanpa hujan tidak dipakai sebagai jam kering."
-    )
-    r.table(
-        ["Pukul 08.00 hari kerja", "Hujan", "Kering"],
-        [["Jam pengamatan", "2", "37"], ["Rata-rata perjalanan per jam", "337.669", "377.504"]],
-        [52, 23, 25],
-        11,
-    )
-    r.para(
-        "Selisih relatif sekitar −10,6%. Pembagi adalah jumlah jam unik, sehingga cuaca yang disalin ke banyak baris tarif tidak terhitung berulang. Dua jam hujan terlalu sedikit untuk menggeneralisasi efeknya ke musim lain."
-    )
-    r.page("08   Dashboard   /   04", "Keterlambatan dan jam pembanding")
-    r.pic(img / "dashboard-service.png", 331)
-    r.para(
-        "Satu jam ditandai jika sedikitnya satu kedatangan yang cocok terlambat lebih dari lima menit. Rata-rata acuan berasal dari jam tanpa keterlambatan teramati di kompleks, jam lokal, jenis hari dan kondisi cuaca yang sama."
-    )
-    r.table(
-        ["Kondisi filter", "Pasangan", "Terlambat", "Acuan"],
-        [["Tanpa filter", "248.158", "394,4", "373,3"], ["Februari, Manhattan, OMNY", "37.591", "711,6", "653,4"]],
-        [44, 20, 19, 17],
-        10.3,
-    )
-    r.para(
-        "Volume per kompleks per jam lebih tinggi 5,65% pada sampel penuh. Layanan yang lebih sering memberi lebih banyak kesempatan untuk mengamati satu keterlambatan. Periode filter berlaku pada jam terlambat. Acuan tetap memakai dua bulan untuk mempertahankan pembanding."
+    d.para(
+        "Saat ketiga filter aktif, histogram mencakup 358.472 catatan detail. Volume dari SQL mencapai 52.730.522 perjalanan, sesuai dengan nilai pada dasbor. Kartu perubahan bulanan menampilkan *No data* karena pilihan Februari tidak menyertakan Januari sebagai pembanding. Menghapus filter mengembalikan cakupan menjadi 59 hari."
     )
 
-
-def performance(r, folder):
-    data = read_csv(folder / "runs.csv")
-    scales = (25, 50, 75, 100)
-    methods = ("ETL", "ELT")
-
-    def group(scale, method):
-        result = [x for x in data if x["method"] == method and int(x["scale_pct"]) == scale]
-        if sorted(int(x["repeat"]) for x in result) != [1, 2, 3]:
-            raise ValueError("Need three complete measurements for every size and method")
-        if any(x["violations"] != "0" or x["rules_passed"] != "6" or x["differing_rows"] != "0" for x in result):
-            raise ValueError("Benchmark data did not pass the final checks")
-        return result
-
-    def values(scale, method, field):
-        return [float(x[field]) / (2**20 if field.endswith("_bytes") else 1) for x in group(scale, method)]
-
-    def avg(method, field, scale=100):
-        return mean(values(scale, method, field))
-
-    def stat(scale, method, field):
-        series = values(scale, method, field)
-        return num(mean(series), 2) + " ± " + num(stdev(series), 2)
-
-    r.page("09   Eksperimen", "Perbandingan pada satu mesin")
-    r.para(
-        "Empat skala menghasilkan dua belas pasangan uji. Setiap pasangan menjalankan ETL dan ELT pada input identik dalam database baru. Posisi pertama bergantian. PostgreSQL dimulai ulang di antara jalur. Cache berkas sistem operasi tidak dikosongkan."
+    d.sub("4.6 Hubungan Cuaca dan Keterlambatan dengan Volume", new=True)
+    d.part("4.6.1 Perbandingan Jam Hujan dan Kering")
+    d.para(
+        "Dari 1.416 jam pengamatan, 76 jam mengalami hujan dan 1.239 jam tergolong kering. Sebanyak 101 jam lain dikeluarkan dari perbandingan. Hujan ditandai oleh nilai curah hujan positif. Kondisi kering mensyaratkan presipitasi dan salju sama-sama nol."
     )
-    r.table(
-        ["Skala", "Baris detail", "Hari jurnal", "Jam × kompleks", "Aturan akhir"],
+    d.picture(
+        SHOTS / "dashboard-weather.png", "Volume perjalanan menurut cuaca, jam lokal, dan jenis hari", 342
+    )
+    d.table(
+        "Perjalanan pada pukul 08.00 hari kerja",
+        [52, 24, 24],
+        ["Ukuran", "Hujan", "Kering"],
+        [["Jumlah jam pengamatan", "2", "37"], ["Rata-rata perjalanan per jam", "337.669", "377.504"]],
+        (1, 2),
+    )
+    d.para(
+        "Pada pukul 08.00 hari kerja, rata-rata perjalanan saat hujan lebih rendah sekitar 10,6%. Pembaginya adalah jumlah jam unik agar cuaca yang sama tidak terhitung berulang pada setiap tarif. Hanya ada dua pengamatan hujan pada kelompok ini, sehingga hasilnya belum dapat digeneralisasi ke bulan lain."
+    )
+
+    d.part("4.6.2 Perbandingan Jam dengan dan tanpa Keterlambatan", new=True)
+    d.para(
+        "Suatu jam ditandai bila sedikitnya satu estimasi kedatangan melampaui jadwal lebih dari lima menit. Acuannya adalah rata-rata pada jam tanpa keterlambatan teramati di kompleks, jam lokal, jenis hari, dan kondisi cuaca yang sama. Jam tanpa pembanding dikeluarkan."
+    )
+    d.picture(
+        SHOTS / "dashboard-service.png", "Perjalanan per kompleks pada jam terlambat dan jam acuan", 344
+    )
+    d.table(
+        "Rata-rata perjalanan per kompleks per jam",
+        [39, 21, 22, 18],
+        ["Filter", "Pasangan", "Terlambat", "Acuan"],
         [
-            [str(s) + "%", num(row["rows"]), row["journal_days"], num(row["station_hours"]), "6/6 per jalur"]
-            for s in scales
-            for row in [group(s, "ETL")[0]]
+            ["Tanpa filter", "248.158", "394,4", "373,3"],
+            ["Februari, Manhattan, OMNY", "37.591", "711,6", "653,4"],
         ],
-        [13, 23, 17, 25, 22],
-        10.2,
+        (1, 2, 3),
     )
-    r.sub("Cara membentuk sampel")
-    r.para(
-        "Setiap ukuran mengambil awalan CSV MTA, dibulatkan ke bawah. Jadwal, peta dan JSON ERA5 tetap lengkap. Tanggal jurnal menyesuaikan subset dan ditambah sehari di setiap batas. Persentase merujuk ke jumlah baris detail MTA. Komposisi hari dan cuaca dapat berubah antarukuran."
+    d.para(
+        "Pada 248.158 pasangan, volume rata-rata lebih tinggi 5,65% ketika ada keterlambatan. Jam dengan kereta lebih sering juga berpeluang lebih besar mencatat satu keterlambatan. Selisih ini belum menunjukkan pengaruh sebab akibat. Saat filter tanggal diterapkan, acuan tetap memakai dua bulan untuk menjaga ketersediaan pembanding."
     )
-    r.sub("Batas lingkungan pengujian")
-    r.para(
-        "Klien macOS menjalankan Python 3.13.15, PyArrow 25.0.1 dan DuckDB 1.5.6. PostgreSQL 16.14 berjalan di container Linux dengan alokasi 4 CPU dan 3 GiB RAM. Shared buffers 128 MiB, work_mem 64 MiB dan maintenance_work_mem 256 MiB. Arrow menggunakan empat thread."
+
+
+def benchmark(d):
+    runs = rows(BENCH / "runs.csv")
+    summary = {(r["scale_pct"], r["method"], r["metric"]): r for r in rows(BENCH / "summary.csv")}
+    scales = ["25", "50", "75", "100"]
+
+    def avg(method, key="total_s", scale="100", sd=False):
+        r = summary[scale, method, key]
+        value = num(r["mean"], 2)
+        return value + " ± " + num(r["sample_sd"], 2) if sd else value
+
+    pairs = {(r["scale_pct"], r["repeat"], r["method"]) for r in runs}
+    if (
+        len(runs) != 24
+        or len(pairs) != 24
+        or any(r["differing_rows"] != "0" or r["rules_passed"] != "6" for r in runs)
+    ):
+        raise ValueError("Review the experimental results before publishing")
+    data = []
+    for scale in scales:
+        group = [r for r in runs if r["scale_pct"] == scale]
+        if len({(r["input_sha256"], r["ridership_total"], r["rows"]) for r in group}) != 1:
+            raise ValueError("Unequal results or inputs")
+        rec = group[0]
+        data.append(
+            [
+                scale + "%",
+                num(rec["rows"]),
+                num(rec["station_hours"]),
+                num(rec["ridership_total"]),
+                rec["differing_rows"],
+            ]
+        )
+    d.chapter(5, "PERBANDINGAN KINERJA ETL DAN ELT")
+    d.sub("5.1 Rancangan Eksperimen")
+    d.para(
+        "Eksperimen mencakup empat skala masukan. Pada setiap skala, ETL dan ELT dijalankan bergantian sebanyak tiga kali pada mesin yang sama. Dua belas pasangan uji menghasilkan 24 pengukuran yang lengkap. Setiap pasangan menggunakan basis data baru dan berkas dengan nilai SHA-256 yang sama."
     )
-    r.note(
-        "Integritas pengukuran",
-        "Satu percobaan 75% terputus ketika Docker lokal berhenti. Setelah pemulihan, kedua jalur pasangan itu diulang dari awal. Hanya pasangan lengkap yang lolos verifikasi disertakan. Tidak ada hasil yang diisi melalui estimasi.",
-    )
-    r.page("09   Eksperimen", "Waktu sampai transaksi mart selesai")
-    r.table(
-        ["Porsi", "Baris MTA", "ETL • detik", "ELT • detik"],
+    d.table(
+        "Lingkungan dan pengaturan eksperimen",
+        [35, 65],
+        ["Komponen", "Konfigurasi"],
         [
-            [str(s) + "%", num(group(s, "ETL")[0]["rows"]), stat(s, "ETL", "total_s"), stat(s, "ELT", "total_s")]
-            for s in scales
+            ["Aplikasi pengolah", "macOS, Python 3.13.15, PyArrow 25.0.1, dan DuckDB 1.5.6."],
+            ["Basis data", "PostgreSQL 16.14 dalam kontainer Linux dengan batas 4 CPU dan RAM 3 GiB."],
+            [
+                "Memori PostgreSQL",
+                "shared_buffers 128 MiB, work_mem 64 MiB, dan maintenance_work_mem 256 MiB.",
+            ],
+            [
+                "Pengaturan proses",
+                "Empat utas komputasi Arrow. JIT dan autovacuum dinonaktifkan. Tingkat WAL minimal.",
+            ],
         ],
-        [14, 24, 31, 31],
-        10.8,
     )
-    r.pic(folder / "benchmark.png", 185)
-    etl, elt = [avg(m, "total_s") for m in methods]
-    r.para(
-        f"Setiap nilai adalah rata-rata ± simpangan baku sampel dari tiga eksekusi. Pada semua data, waktu ELT mencapai {num(elt / etl, 2)} kali waktu ETL. Dari skala 25% ke 100%, waktu ETL meningkat {num(etl / avg('ETL', 'total_s', 25), 2)} kali dan ELT {num(elt / avg('ELT', 'total_s', 25), 2)} kali."
+    d.para(
+        "Sampel diambil dari awal urutan berkas MTA dengan jumlah baris dibulatkan ke bawah. Setiap skala memakai data ERA5, jadwal, dan peta yang sama. Rentang jurnal mengikuti tanggal sampel dengan tambahan sehari di setiap sisi. Komposisi hari kerja dan cuaca dapat berubah seiring bertambahnya ukuran sampel."
     )
-    r.sub("Apa yang diukur?")
-    r.para(
-        "Timer mencakup pembacaan lokal, pemrosesan tiga sumber, fitur, pembentukan kunci dan validasi dalam transaksi. Unduhan API, pembentukan subset, startup database, pemeriksaan silang setelah commit dan refresh visual Superset berada di luar interval."
+    d.para(
+        "Pencatat waktu dimulai saat masukan lokal dibaca dan berhenti setelah transaksi hasil akhir selesai. Pengunduhan, penyiapan sampel, pengaktifan basis data, pemeriksaan silang, dan penyegaran dasbor dihitung terpisah dari waktu pengolahan."
     )
-    r.para(
-        "Grafik menggunakan jumlah baris dalam juta. Garis galat adalah simpangan baku. Perbedaan kecil antarulangan dapat berasal dari cache, proses lokal lain dan penjadwalan I/O.",
-        11,
-        MUTED,
+    d.para(
+        "PostgreSQL dijalankan ulang di antara kedua jalur, sedangkan *cache* sistem berkas dipertahankan. Satu gangguan pada Docker memutus pengujian skala 75%. Setelah pemulihan, kedua jalur pada pasangan itu diulang dari awal. Hanya pengukuran lengkap yang masuk perhitungan."
     )
-    r.page("09   Eksperimen", "Tahap termahal dan biaya penyimpanan")
-    r.table(
-        ["ETL • 100%", "Detik", "ELT • 100%", "Detik"],
+
+    d.sub("5.2 Waktu, Memori, dan Penyimpanan", new=True)
+    d.part("5.2.1 Waktu Eksekusi pada Empat Skala")
+    d.para(
+        "Tabel 5.2 menyajikan waktu rata-rata beserta simpangan baku sampel dari tiga pengulangan per jalur. Kedua jalur menghasilkan tabel dengan jumlah baris yang sama pada setiap skala."
+    )
+    d.table(
+        "Waktu pemrosesan hingga transaksi selesai",
+        [15, 23, 31, 31],
+        ["Skala", "Baris detail", "ETL (detik)", "ELT (detik)"],
         [
-            ["Baca MTA", stat(100, "ETL", "extract_s"), "Baca + COPY", stat(100, "ELT", "load_s")],
-            ["Transformasi", stat(100, "ETL", "transform_s"), "Staging", stat(100, "ELT", "staging_s")],
-            ["Muat dan uji", stat(100, "ETL", "load_s"), "Mart dan uji", stat(100, "ELT", "mart_s")],
+            [r[0], r[1], avg("ETL", scale=s, sd=True), avg("ELT", scale=s, sd=True)]
+            for s, r in zip(scales, data)
         ],
-        [24, 26, 23, 27],
-        9.9,
+        (0, 1, 2, 3),
     )
-    r.para(
-        "Durasi baca ETL mencakup CSV penumpang. Pengolahan cuaca dan pembacaan jurnal masuk tahap transformasi. ELT mengalirkan berkas ke COPY sehingga waktu baca dan muat raw diukur bersama. Angka yang dapat dibandingkan langsung adalah total kedua jalur."
+    d.picture(BENCH / "benchmark.png", "Waktu, puncak memori, dan ruang PostgreSQL pada empat skala")
+    d.para(
+        f"Pada skala penuh, ETL memerlukan {avg('ETL')} detik dan ELT memerlukan {avg('ELT')} detik. Dengan demikian, waktu yang diperlukan ELT sekitar 2,66 kali waktu ETL. Selisihnya mencapai 112,20 detik untuk satu kali pemrosesan data lengkap."
     )
-    r.table(
-        ["Ukuran penuh • MiB", "ETL", "ELT"],
+    d.table(
+        "Rata-rata waktu setiap tahap pada skala penuh",
+        [32, 17, 33, 18],
+        ["Tahap ETL", "Detik", "Tahap ELT", "Detik"],
         [
-            [label, stat(100, "ETL", field), stat(100, "ELT", field)]
-            for label, field in [
-                ("Puncak klien", "client_peak_rss_bytes"),
-                ("Puncak PostgreSQL", "postgres_peak_bytes"),
-                ("Puncak gabungan", "combined_peak_bytes"),
-                ("PostgreSQL tersimpan", "postgres_total_bytes"),
-                ("Parquet perantara", "intermediate_bytes"),
+            [a, avg("ETL", x), b, avg("ELT", y)]
+            for a, x, b, y in [
+                ("Baca CSV MTA", "extract_s", "Baca dan muat", "load_s"),
+                ("Transformasi", "transform_s", "Transformasi awal", "staging_s"),
+                ("Pemuatan dan kunci", "load_s", "Pembentukan mart", "mart_s"),
             ]
         ],
-        [38, 31, 31],
-        9.95,
+        (1, 3),
     )
-    r.para(
-        "Puncak gabungan memakai sampel RSS proses Python serta memori anonim dan bersama container pada saat yang sama, sekitar tiap 0,2 detik. Lonjakan yang lebih singkat dapat terlewat. Puncak dua komponen tidak boleh langsung dijumlahkan."
+    d.para(
+        "Pada ETL, pemuatan memerlukan 44,22 detik. Pada ELT, tahap yang paling lama adalah pengolahan awal di PostgreSQL, yaitu 117,07 detik. Tahap ini mencakup pencocokan jurnal, peron, jadwal, dan kalender. Waktu total juga mencakup koordinasi antartahap."
     )
-    r.note(
-        "Yang tersimpan di ELT",
-        f"Raw memakai {num(avg('ELT', 'postgres_raw_bytes'), 2)} MiB, staging {num(avg('ELT', 'postgres_staging_bytes'), 2)} MiB dan mart {num(avg('ELT', 'postgres_mart_bytes'), 2)} MiB. Ukuran mencakup indeks dan TOAST. Log bersama, arsip sumber, WAL dan ruang kerja sementara dikecualikan.",
+
+    d.part("5.2.2 Penggunaan Memori dan Ruang Penyimpanan", new=True)
+    d.para(
+        "Setiap sekitar 0,2 detik, program menjumlahkan memori fisik proses Python dengan memori anonim dan memori bersama kontainer PostgreSQL. Nilai terbesar dari sampel gabungan menjadi puncak untuk satu eksekusi. Lonjakan yang lebih singkat dari interval pengukuran dapat terlewat."
     )
-    r.page("09   Pembahasan", "Kapan memilih ETL atau ELT?")
-    r.para(
-        f"Pada snapshot penuh, pemuatan menyerap {num(100 * avg('ETL', 'load_s') / etl, 1)}% waktu ETL. Staging menyerap {num(100 * avg('ELT', 'staging_s') / elt, 1)}% waktu ELT. Salah satu operasi besar adalah pencocokan jurnal dengan jadwal peron, kalender dan pengecualian hari layanan."
+    for title, metric in [
+        ("Memori puncak gabungan (MiB)", "combined_peak_bytes"),
+        ("Ukuran basis data PostgreSQL (MiB)", "postgres_total_bytes"),
+    ]:
+        d.table(
+            title,
+            [18, 41, 41],
+            ["Skala", "ETL", "ELT"],
+            [[s + "%", avg("ETL", metric, s, True), avg("ELT", metric, s, True)] for s in scales],
+            (0, 1, 2),
+        )
+    d.para(
+        "Pada data penuh, ELT menggunakan memori puncak sekitar 73,1% lebih rendah. Sebaliknya, ukuran basis data ELT mencapai 4.190,72 MiB. Angka ini meliputi 2.424,41 MiB data mentah, 628,95 MiB hasil antara, dan 1.137,35 MiB tabel akhir."
     )
-    r.table(
+    d.para(
+        "Pengukuran penyimpanan mencakup indeks dan penyimpanan nilai berukuran besar di PostgreSQL. Arsip sumber, log transaksi, dan ruang kerja sementara berada di luar ukuran tersebut. ETL juga menghasilkan Parquet sementara sekitar 34,59 MiB pada skala penuh. ELT tidak menggunakan Parquet perantara."
+    )
+
+    d.sub("5.3 Kesetaraan Hasil dan Pemilihan Pendekatan", new=True)
+    d.para(
+        "Kedua pendekatan menghasilkan nilai yang sama pada seluruh pasangan uji. Setiap eksekusi lulus enam pemeriksaan akhir. Tabel 5.6 memperlihatkan hasil per skala. Ukuran sampel yang lebih besar meningkatkan jumlah baris detail dan banyaknya kombinasi kompleks dengan jam layanan."
+    )
+    d.table(
+        "Kesetaraan hasil ETL dan ELT pada setiap skala",
+        [14, 22, 21, 26, 17],
+        ["Skala", "Baris detail", "Kompleks × jam", "Perjalanan", "Selisih baris"],
+        data,
+        (0, 1, 2, 3, 4),
+    )
+    d.para(
+        "Dari sisi pemeliharaan, kami menelusuri perubahan yang diperlukan untuk menambah satu indikator jam komuter. Pada ETL, ekspresi perhitungan ditulis di PyArrow. Pada ELT, ekspresi tersebut ditulis dalam SQL. Kedua jalur juga memerlukan satu definisi kolom dan satu perubahan kontrak tipe. Totalnya tiga baris pada tiga berkas per jalur, di luar pengujian dan dokumentasi."
+    )
+    d.table(
+        "Pertimbangan pemilihan pendekatan",
+        [25, 37, 38],
         ["Aspek", "ETL", "ELT"],
         [
-            ["Kecepatan", f"{num(etl, 2)} detik sampai mart selesai.", f"{num(elt, 2)} detik pada data yang sama."],
             [
-                "Jejak data",
-                "Manifest dan Parquet menjembatani Python dan PostgreSQL.",
-                "Raw dan staging dapat ditelusuri dari SQL hingga berkas asal.",
+                "Pengolahan",
+                "Pengolahan berkas dengan Python lebih cepat pada data uji.",
+                "Transformasi memakai SQL dan memori puncak lebih rendah.",
             ],
             [
-                "Fleksibilitas",
-                "PyArrow mendukung transformasi per batch di luar server.",
-                "SQL dapat dihitung ulang dari raw ketika definisi berubah.",
+                "Penelusuran",
+                "Perlu membuka berkas dan manifes sumber.",
+                "Data mentah dan hasil antara dapat diperiksa dengan SQL.",
             ],
-            [
-                "Pemeliharaan",
-                "Perlu menyelaraskan skema Arrow, Parquet dan SQL.",
-                "Perlu mengatur ruang tiap lapisan, indeks dan refresh view.",
-            ],
-            [
-                "Penyimpanan",
-                "Warehouse menyimpan hasil olahan.",
-                f"Kapasitas persisten mencapai {num(avg('ELT', 'postgres_total_bytes') / avg('ETL', 'postgres_total_bytes'), 2)} kali ETL.",
-            ],
+            ["Penyimpanan", "Basis data menyimpan hasil akhir.", "Setiap lapisan tersimpan di PostgreSQL."],
         ],
-        [24, 38, 38],
-        10.5,
     )
-    r.sub("Uji kemudahan perubahan")
-    r.para(
-        "Satu indikator jam komuter menambah satu ekspresi di tubes_features.py untuk ETL atau elt_features.sql untuk ELT. Kedua jalur juga memerlukan satu baris di features.sql dan satu di expected_types.sql. Jumlahnya seri, tiga baris di tiga berkas per jalur, di luar dokumentasi dan tes."
-    )
-    r.note(
-        "Batas kesimpulan",
-        "ETL lebih cepat dalam konfigurasi ini. Tidak ada isolasi pengaruh mesin SQL, algoritma, pengaturan memori atau cache. Satu fitur kecil dan empat skala belum mewakili beban produksi sepanjang tahun.",
+    d.para(
+        "Untuk pemrosesan ulang arsip yang sama, ETL memberi waktu tunggu lebih singkat. Untuk dasbor yang perlu ditelusuri kembali sampai berkas asal, kami memilih ELT. Penyimpanan tambahan memberi kesempatan untuk memeriksa perubahan data pada setiap tahap tanpa mengunduh ulang sumber."
     )
 
 
-def closing(r):
-    r.page("10   Kesimpulan", "Gunakan dua ukuran untuk satu kota")
-    r.para(
-        "Volume dua bulan tetap 198.535.658 perjalanan dan 10.560.069 transfer pada kedua jalur. Pengujian per kunci menemukan nol selisih fakta detail, fakta per kompleks per jam dan fitur turunan. Ketiga dimensi dapat dipakai tanpa kehilangan baris yatim.",
-        12,
+def closing(d):
+    d.chapter(6, "PENUTUP")
+    d.sub("6.1 Kesimpulan")
+    d.para(
+        "Dalam 59 hari pengamatan, MTA mencatat 198.535.658 perjalanan. Total Februari turun 5,16% dari Januari, sementara rata-rata harian naik 5,00%. Perbedaan panjang bulan menjelaskan mengapa pengelola perlu mempertimbangkan kedua ukuran saat menilai perubahan kebutuhan layanan."
     )
-    r.sub("Implikasi bagi perencana layanan")
-    r.para(
-        "Kebutuhan harian pada Februari lebih tinggi meski total bulannya lebih rendah. Petugas dapat memakai peringkat per wilayah untuk memilih lokasi pemantauan. Kondisi hujan dan jam dengan estimasi keterlambatan sebaiknya ditinjau bersama frekuensi layanan dan kalender kejadian."
+    d.para(
+        "Kompleks Times Sq-42 St dan Port Authority Bus Terminal mencatat volume tertinggi dengan 7.051.566 perjalanan. Di kelima wilayah, rata-rata perjalanan pada Senin sampai Jumat lebih tinggi daripada akhir pekan. Perbedaan ini mendukung penggunaan kelompok hari yang sepadan dalam analisis cuaca dan layanan."
     )
-    r.sub("Rekomendasi bagi tim data")
-    r.para(
-        "Pilih ETL ketika waktu penyelesaian dan kapasitas database menjadi prioritas pada mesin yang diuji. Pertahankan ELT sebagai sumber Superset ketika penelusuran dari SQL dan penghitungan ulang dari raw lebih penting. Hasil identik memungkinkan keputusan ini didasarkan pada biaya dan pola kerja."
+    d.para(
+        "Pada pukul 08.00 hari kerja, rata-rata perjalanan dalam kondisi hujan lebih rendah 10,6% daripada kondisi kering. Pada jam dengan keterlambatan, volume penumpang per kompleks lebih tinggi 5,65% daripada acuannya. Kedua temuan berlaku pada sampel yang memiliki pembanding dan belum membuktikan hubungan sebab akibat."
     )
-    r.sub("Perbaikan yang paling bernilai")
-    r.para(
-        "Perpanjang periode ke musim lain, gunakan cuaca dari beberapa lokasi dan tambahkan kalender gangguan. Cocokkan juga jumlah kereta per jam ketika membandingkan keterlambatan. Ulangi pengukuran pada beban bersamaan sebelum menetapkan kapasitas server."
+    d.para(
+        "Hasil pengolahan ETL dan ELT sama pada 12 pasangan pengujian. ETL lebih cepat dan membutuhkan ruang basis data lebih kecil. ELT menggunakan memori puncak lebih rendah dan memudahkan penelusuran data dari hasil analisis hingga sumber. Atas pertimbangan tersebut, mart ELT digunakan untuk menyajikan hasil di Superset."
     )
-    r.note(
-        "Batas analisis",
-        "Arsip historis memberikan estimasi, bukan pencatatan sensor kedatangan yang sempurna. Pengamatan yang hilang dan perubahan peta kompleks dapat memengaruhi cakupan. Hubungan cuaca dan volume tidak menetapkan sebab akibat.",
+    d.sub("6.2 Saran")
+    d.para(
+        "Penelitian berikutnya perlu mencakup musim lain dan menggunakan titik cuaca yang lebih dekat dengan setiap kompleks. Frekuensi kedatangan kereta, hari libur, dan gangguan layanan juga perlu diperhitungkan agar perbandingan keterlambatan lebih sepadan. Untuk perencanaan kapasitas, pengujian dapat diulang ketika pemuatan data dan akses dasbor berlangsung bersamaan."
     )
-    r.page("11   Sumber dan metode", "Rujukan dan jejak pengerjaan")
-    r.para(
-        "Tautan di halaman ini mengarah ke sumber data, dokumentasi pustaka dan artefak proyek. Identitas berkas dan ukuran setiap sumber disimpan pada manifest repository."
-    )
-    for label, url in [
-        ("01    MTA • Subway Hourly Ridership, mulai 2025", "https://data.ny.gov/d/5wq4-mkjj"),
-        ("02    MTA • pemetaan kompleks dan kode peron", "https://data.ny.gov/d/5f5g-n3cz"),
+
+
+def references(d):
+    d.extra("DAFTAR PUSTAKA", "")
+    entries = [
         (
-            "03    Copernicus Climate Change Service • ERA5",
+            "Metropolitan Transportation Authority",
+            "MTA Subway Hourly Ridership, Beginning 2025",
+            "https://data.ny.gov/d/5wq4-mkjj",
+        ),
+        (
+            "Copernicus Climate Change Service",
+            "ERA5 Data Documentation",
             "https://confluence.ecmwf.int/spaces/CKB/pages/76414402/ERA5+data+documentation",
         ),
-        ("04    Open-Meteo • Historical Weather API", "https://open-meteo.com/en/docs/historical-weather-api"),
-        ("05    Subway Data NYC • jurnal perjalanan historis", "https://subwaydata.nyc/data-schema"),
-        ("06    Mobility Database • GTFS Static MTA, feed 516", "https://mobilitydatabase.org/feeds/gtfs/mdb-516"),
-        ("07    Repository dan panduan reproduksi", GITHUB),
-        ("08    Dashboard Apache Superset", DASHBOARD),
-    ]:
-        r.link(label, url)
-    r.sub("Lisensi dan atribusi")
-    r.para(
-        "ERA5 diperoleh melalui Open-Meteo dengan atribusi CC BY 4.0. Untuk MTA, metadata snapshot tidak memuat pernyataan lisensi eksplisit. Ikuti ketentuan NY Open Data dan masing-masing penyedia jurnal serta jadwal sebelum mendistribusikan ulang data di luar kelas."
-    )
-    r.sub("Pustaka dan alat")
-    r.para(
-        "Python, Requests, PyArrow, DuckDB, PostgreSQL, Docker, Jupyter, psutil, Matplotlib, Apache Superset dan ReportLab. Versi utama dan tautan dokumentasi terdapat dalam panduan proyek dan berkas dependensi."
-    )
-    r.note(
-        "Penggunaan AI generatif",
-        "OpenAI Codex digunakan untuk membantu penyusunan dan pengujian kode Python dan SQL, pemeriksaan hasil, pengaturan visual, dokumentasi dan penyusunan naskah. Dasar angka adalah keluaran pipeline dan log pengukuran yang dilampirkan.",
-    )
+        (
+            "Open-Meteo",
+            "Historical Weather API. ERA5, hourly variables and precipitation",
+            "https://open-meteo.com/en/docs/historical-weather-api",
+        ),
+        (
+            "Subway Data NYC",
+            "Data Schema. Historical subway trips and stop times",
+            "https://subwaydata.nyc/data-schema",
+        ),
+        (
+            "Mobility Database",
+            "MTA New York City Transit. GTFS Schedule, feed 516",
+            "https://mobilitydatabase.org/feeds/gtfs/mdb-516",
+        ),
+        ("Metropolitan Transportation Authority", "MTA Subway Stations", "https://data.ny.gov/d/5f5g-n3cz"),
+        ("Open-Meteo", "Data Attribution and Licence", "https://open-meteo.com/en/licence"),
+        (
+            "PostgreSQL Global Development Group",
+            "PostgreSQL 16 Documentation",
+            "https://www.postgresql.org/docs/16/",
+        ),
+        (
+            "Apache Software Foundation",
+            "Apache Arrow Python Documentation",
+            "https://arrow.apache.org/docs/python/",
+        ),
+        ("DuckDB Foundation", "DuckDB Documentation", "https://duckdb.org/docs/"),
+        (
+            "Apache Software Foundation",
+            "Apache Superset Documentation",
+            "https://superset.apache.org/docs/intro/",
+        ),
+        ("Kelompok Smile", "Repositori MTA Subway Big Data. Kode, data uji, dan panduan reproduksi", REPO),
+    ]
+    for i, entry in enumerate(entries, 1):
+        d.reference(i, *entry)
 
 
-def appendix(r):
-    r.page("Lampiran A", "Kamus data dan bukti pendukung")
-    r.para(
-        "Satu contoh mengikuti kompleks 611, tanggal 2 Januari 2026, pukul 08.00 waktu New York. Pilihan kolom di bawah menjelaskan pemindahan unit dari satu tarif ke seluruh pembayaran di kompleks yang sama."
+def appendix(d):
+    d.extra("LAMPIRAN A\nKAMUS DATA DAN LOG PEMUATAN", "A")
+    d.para(
+        "Contoh pada Tabel A.1 mengikuti kompleks 611 di Manhattan pada 2 Januari 2026 pukul 08.00. Satu kategori tarif MetroCard mencatat dua perjalanan. Setelah seluruh kategori dijumlahkan, volume pada kompleks dan jam tersebut mencapai 5.607 perjalanan."
     )
-    dictionary = read_csv(BASE / "data_dictionary.csv")
+    dictionary = rows(BASE / "data_dictionary.csv")
     fields = {
-        "fact_ridership_detail": ["transit_hour_utc", "station_complex_id", "payment_method", "ridership"],
-        "fact_station_hour": ["ridership", "scheduled_matches", "late_arrivals"],
-        "station_features": ["ridership_norm", "late_share", "is_outlier"],
+        "fact_ridership_detail": ("station_complex_id", "payment_method", "ridership"),
+        "fact_station_hour": ("ridership", "scheduled_matches", "late_arrivals"),
+        "station_features": ("ridership_norm", "late_share", "is_outlier"),
     }
-    for relation, columns in fields.items():
-        r.sub(relation)
-        r.table(
-            ["Kolom", "Tipe", "Contoh", "Sumber"],
+
+    def sample(x):
+        value = x["contoh"]
+        if x["kolom"] == "ridership":
+            return num(value)
+        if x["tipe_postgresql"] == "double precision":
+            return num(value, 6)
+        return value
+
+    d.table(
+        "Contoh kolom dan nilai pada tiga tabel",
+        [27, 27, 21, 25],
+        ["Tingkat", "Kolom", "Tipe", "Contoh nilai"],
+        [
             [
-                [x["kolom"], x["tipe_postgresql"], x["contoh"], x["sumber"]]
-                for x in dictionary
-                if x["tabel"] == relation and x["kolom"] in columns
-            ],
-            [33, 21, 27, 19],
-            9.8,
-        )
-    r.para(
-        "Kamus lengkap tersedia di tubes/data_dictionary.csv. Angka 9 dari 231 memberi rasio terlambat 0,038961. Nilai 5.607 melebihi pagar IQR untuk kompleks per jam, sehingga penanda bernilai benar."
+                {
+                    "fact_ridership_detail": "Detail tarif",
+                    "fact_station_hour": "Kompleks per jam",
+                    "station_features": "Fitur",
+                }[x["tabel"]],
+                x["kolom"],
+                x["tipe_postgresql"],
+                sample(x),
+            ]
+            for x in dictionary
+            if x["kolom"] in fields.get(x["tabel"], ())
+        ],
+        (3,),
     )
-    r.page("Lampiran B", "Log pemuatan dan reproduksi")
-    logs = read_csv(EVIDENCE / "loads.csv")
-    r.para(
-        "Cuplikan berikut berasal dari pengulangan pertama skala 100%. Durasi per tabel mengikuti jam PostgreSQL. Berkas CSV lengkap memuat metadata kolom, waktu mulai dan selesai, serta ukuran dan status pemuatan."
+    d.para(
+        "Dari 231 kedatangan dengan jadwal yang cocok, sembilan melampaui batas lima menit. Rasio keterlambatan adalah 9 dibagi 231 atau 0,038961. Volume melampaui batas atas IQR, sehingga penanda pencilan bernilai benar."
     )
-    cases = [row for row in logs if row["target_table"].startswith("tubes_elt_mart.")]
-    r.table(
-        ["Tabel mart ELT", "Baris", "Kolom", "Detik", "Status"],
+    logs = rows(EVIDENCE / "loads.csv")
+    d.table(
+        "Pemuatan mart ELT pada pengulangan pertama skala penuh",
+        [33, 18, 13, 17, 19],
+        ["Tabel", "Baris", "Kolom", "Detik", "Status"],
         [
             [
                 x["target_table"].split(".")[-1],
@@ -1016,47 +933,60 @@ def appendix(r):
                 num(x["duration_s"], 3),
                 x["status"],
             ]
-            for x in cases
+            for x in logs
+            if x["target_table"].startswith("tubes_elt_mart.")
         ],
-        [35, 19, 14, 14, 18],
-        9.7,
+        (1, 2, 3),
     )
-    r.sub("Peta berkas pendukung")
-    r.table(
-        ["Lokasi dalam repository", "Isi"],
-        [
-            ["tubes/evidence/", "extract.csv, missing.csv, profile.csv, loads.csv, quality.csv dan iqr.json"],
-            ["tubes/sql/analysis/", "Delapan kueri. Hasil dan interpretasi ada di tubes/evidence/analysis/."],
-            ["tubes/benchmark/", "runs.csv berisi 24 pengukuran. summary.csv menyajikan rerata dan simpangan baku."],
-            ["tubes/superset/", "Ekspor proyek, SQL sumber dan bukti visual empat tab serta filter."],
-            [
-                "ci/replay-tubes.sh",
-                "Uji baru dari dua ZIP terpisah, memakai PostgreSQL sementara tanpa membuka port.",
-            ],
-        ],
-        [43, 57],
-        10.5,
+    d.para(
+        "Kamus 60 kolom tersedia pada ~tubes/data_dictionary.csv~. Log lengkap hasil eksperimen terdapat pada berkas ~loads_all.csv~ di dalam direktori ~tubes/evidence~."
     )
-    r.para(
-        "Lampiran data terpisah menggunakan MTA_ERA5_2026-01_02.zip dan GTFS_2026-01_02.zip. Kedua arsip diperiksa dengan manifest sebelum pemuatan.",
-        11,
-        MUTED,
+
+    d.extra("LAMPIRAN B\nKONEKSI DAN REPRODUKSI HASIL", "B")
+    d.para(
+        "Superset menggunakan konektor PostgreSQL untuk membaca tiga tampilan agregat pada basis data ~mta_tubes~. Hak baca dibatasi sesuai kebutuhan dasbor. Setelah mart diperbarui, tampilan agregat perlu disegarkan."
+    )
+    d.picture(SHOTS / "dashboard-connection.png", "Koneksi PostgreSQL pada Superset", 142)
+    p = d.para("Untuk mengulangi pengujian, gunakan ")
+    link(p, "repositori proyek", REPO)
+    rich(
+        p,
+        " dan dua arsip masukan, yaitu ~MTA_ERA5_2026-01_02.zip~ dan ~GTFS_2026-01_02.zip~. Simpan kedua ZIP di folder Downloads. Setelah Docker dan uv siap, jalankan perintah berikut dari direktori utama proyek.",
+    )
+    cmd = d.doc.add_paragraph()
+    cmd.alignment = 1
+    rich(cmd, '~bash ci/replay-tubes.sh "$HOME/Downloads"~')
+    p = d.para(
+        "Skrip memeriksa arsip, menjalankan kedua *notebook*, dan menguji delapan kueri pada PostgreSQL sementara. Nilai indikator dapat dicocokkan dengan "
+    )
+    link(p, "dasbor Superset", DASHBOARD)
+    rich(p, " melalui Cloudflare Access.")
+    d.para(
+        "Kelompok menggunakan OpenAI Codex untuk membantu penyusunan dan pengujian kode, pemeriksaan hasil, penataan gambar, dan penyuntingan laporan. Angka dalam laporan berasal dari keluaran pengolahan dan catatan pengujian yang disertakan."
     )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "output/pdf" / NAME)
+    parser.add_argument("--output", type=Path, help="Custom PDF path. The DOCX is written next to it.")
     args = parser.parse_args()
-    r = Report(args.output)
-    opening(r)
-    transform(r)
-    analytics(r, EVIDENCE / "analysis")
-    dashboard(r)
-    performance(r, BASE / "benchmark")
-    closing(r)
-    appendix(r)
-    r.finish()
+    if args.output and args.output.suffix.lower() != ".pdf":
+        parser.error("--output must end in .pdf")
+    d = Manuscript()
+    with TemporaryDirectory() as tmp:
+        introduction(d)
+        sources(d, Path(tmp))
+        pipelines(d, Path(tmp))
+        analysis(d)
+        dashboard(d)
+        benchmark(d)
+        closing(d)
+        references(d)
+        appendix(d)
+        if args.output:
+            d.publish(args.output)
+        else:
+            d.publish(ROOT / "output/pdf" / (NAME + ".pdf"), ROOT / "output/docx" / (NAME + ".docx"))
 
 
 if __name__ == "__main__":

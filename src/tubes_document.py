@@ -317,7 +317,7 @@ class Manuscript:
                 rich(p, text, 9.5, i == 0)
         self.doc.add_paragraph().paragraph_format.line_spacing = Pt(7)
 
-    def picture(self, source, title, width=395):
+    def picture(self, source, title, width=395, *, visible_height=1):
         self.fig += 1
         p = self.doc.add_paragraph()
         p.alignment = Align.CENTER
@@ -325,6 +325,13 @@ class Manuscript:
         p.paragraph_format.space_before = Pt(6)
         p.paragraph_format.space_after = Pt(2)
         pic = p.add_run().add_picture(str(source), width=Pt(width))
+        if visible_height != 1:
+            # Use Word's non-destructive picture frame. The full screenshot stays in the DOCX.
+            fill = pic._inline.graphic.graphicData.pic.blipFill
+            rect = OxmlElement("a:srcRect")
+            rect.set("b", str(round(100000 * (1 - visible_height))))
+            fill.insert(1, rect)
+            pic.height = round(pic.height * visible_height)
         pic._inline.docPr.set("descr", title)
         self.images.append(self.caption("Gambar", self.fig, title))
 
@@ -366,7 +373,9 @@ class Manuscript:
                     out.writestr(part, draft.read(name))
         temp.unlink()
 
-    def publish(self, target):
+    def publish(self, target, editable=None):
+        editable = editable or target.with_suffix(".docx")
+        editable.parent.mkdir(parents=True, exist_ok=True)
         self.contents_page()
         target.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory() as tmp:
@@ -410,6 +419,18 @@ class Manuscript:
             links = sum(len(p.get("/Annots", [])) for p in reader.pages[1:start])
             if links < len(self.contents):
                 raise ValueError("Missing links in the table of contents")
+            # LibreOffice may group links by style, so read them in physical page order.
+            destinations = [
+                a.get_object()["/Dest"][0].idnum
+                for page in reader.pages[1:start]
+                for a in sorted(page.get("/Annots", []), key=lambda item: -item.get_object()["/Rect"][1])
+                if "/Dest" in a.get_object()
+            ]
+            expected = [
+                reader.pages[start + int(n.text) - 1].indirect_reference.idnum for n in self.toc_nodes
+            ]
+            if destinations != expected:
+                raise ValueError("Contents links do not point to their printed page numbers")
             for cap, last in self.captions:
                 if not any(squash(cap) in s and squash(last)[:9] in s for s in pages[start:]):
                     raise ValueError("Split table or missing caption: " + cap)
@@ -421,7 +442,7 @@ class Manuscript:
             for i, text in enumerate(pages[start:], 1):
                 if not (text.startswith(str(i)) or text.endswith(str(i))):
                     raise ValueError(f"Page number mismatch at {i}")
-            shutil.copyfile(manuscript, target.with_suffix(".docx"))
+            shutil.copyfile(manuscript, editable)
             shutil.copyfile(pdf, target)
             print(
                 f"{len(pages)} pages, {len(self.contents)} entries, {len(self.captions)} tables, {len(self.images)} figures"
