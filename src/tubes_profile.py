@@ -24,6 +24,13 @@ def write(path, rows):
         writer.writerows(rows)
 
 
+def write_frequency(output, volumes):
+    """Keep enough information for a real boxplot without distributing the full mart."""
+    counts = Counter(map(int, volumes))
+    write(output / "ridership_frequency.csv",
+          [dict(ridership=k, station_hours=v) for k, v in sorted(counts.items())])
+
+
 def profile(output, directory):
     import matplotlib
     matplotlib.use("Agg")
@@ -89,6 +96,7 @@ def profile(output, directory):
             f.select(["transit_hour_utc", "station_complex_id"])):
         raise ValueError("Feature rows misaligned")
     y = t["ridership"].combine_chunks().to_numpy()
+    write_frequency(output, y)
     annotated = t.select(["ridership"]).append_column("is_outlier", f["is_outlier"])
     q1, median, q3 = pc.quantile(t["ridership"], q=[.25,.5,.75]).to_pylist()
     stats = dict(station_hours=len(y), passengers=int(y.sum()), q1=q1, median=median, q3=q3,
