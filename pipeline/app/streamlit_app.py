@@ -23,8 +23,28 @@ import plotly.graph_objects as go
 import psycopg
 import streamlit as st
 import streamlit.components.v1 as components
-from pandas.tseries.holiday import USFederalHolidayCalendar
+from pandas.tseries.holiday import AbstractHolidayCalendar, USFederalHolidayCalendar
 from sklearn.cluster import KMeans
+
+_MINOR_HOLIDAY_NAMES = {
+    "Birthday of Martin Luther King, Jr.",
+    "Washington's Birthday",
+    "Juneteenth National Independence Day",
+    "Columbus Day",
+    "Veterans Day",
+}
+_MAJOR_HOLIDAY_NAMES = {"New Year's Day", "Memorial Day", "Independence Day", "Labor Day"}
+_PEAK_HOLIDAY_NAMES = {"Thanksgiving Day", "Christmas Day"}
+
+
+def _sub_us_cal(names: set[str]) -> AbstractHolidayCalendar:
+    rules = [r for r in USFederalHolidayCalendar.rules if r.name in names]
+    return type("_SubUSCal", (AbstractHolidayCalendar,), {"rules": rules})()
+
+
+_MINOR_CAL = _sub_us_cal(_MINOR_HOLIDAY_NAMES)
+_MAJOR_CAL = _sub_us_cal(_MAJOR_HOLIDAY_NAMES)
+_PEAK_CAL = _sub_us_cal(_PEAK_HOLIDAY_NAMES)
 
 if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
@@ -1525,7 +1545,18 @@ def stations_explorer(s: str, tables: set[str], all_tables: dict[str, set[str]])
             for col_name in ("Pagi 06–09", "Sore 16–19", "Rasio Akhir Pekan"):
                 disp[col_name] = disp[col_name].map(lambda v: f"{v:.1f}%".replace(".", ","))
             st.dataframe(disp, hide_index=True, width="stretch")
-            st.caption(f"Sumber: `{cluster_src}` · 48 fitur proporsi jam (hari kerja & akhir pekan).")
+            art_cl = current_model()
+            sil = (art_cl or {}).get("silhouette_scores") or {}
+            if not sil and art_cl:
+                m_cl = art_cl.get("metrics", {})
+                sil = {k: m_cl[f"silhouette_k{k}"] for k in (2, 3, 4, 5) if f"silhouette_k{k}" in m_cl}
+            sil_txt = ""
+            if sil:
+                parts = [f"`k={k}`: **{float(sil[k]):.4f}**" for k in sorted(sil)]
+                sil_txt = " · Silhouette Score: " + " · ".join(parts)
+            pca_var = (art_cl or {}).get("kmeans_pca_var") or ((art_cl or {}).get("metrics") or {}).get("kmeans_pca_var")
+            pca_txt = f"PCA(2, {100.0 * float(pca_var):.1f}% variansi) dari " if pca_var else ""
+            st.caption(f"Sumber: `{cluster_src}` · {pca_txt}48 fitur proporsi jam (hari kerja & akhir pekan){sil_txt}.")
 
 
 # ---------------------------------------------------------------------------
@@ -2067,16 +2098,64 @@ def prediction(s: str, all_tables: dict[str, set[str]]) -> None:
         hour = st.slider("Jam", 0, 23, 8, format="%02d.00", label_visibility="collapsed")
 
     hours = pd.DataFrame({"hour": range(24)})
-    holidays = USFederalHolidayCalendar().holidays(pd.Timestamp(day), pd.Timestamp(day))
-    dow = pd.Timestamp(day).isoweekday()
+    ts_day = pd.Timestamp(day)
+    lo_d, hi_d = ts_day - pd.Timedelta(days=3), ts_day + pd.Timedelta(days=3)
+    holidays = USFederalHolidayCalendar().holidays(lo_d, hi_d)
+    hol_set = set(holidays)
+    minor_set = set(_MINOR_CAL.holidays(lo_d, hi_d))
+    major_set = set(_MAJOR_CAL.holidays(lo_d, hi_d))
+    peak_set = set(_PEAK_CAL.holidays(lo_d, hi_d))
+    pre_set = {d - pd.Timedelta(days=1) for d in holidays} - hol_set
+    post_set = {d + pd.Timedelta(days=1) for d in holidays} - hol_set
+    post_peak_set = {d + pd.Timedelta(days=1) for d in peak_set} - peak_set
+    is_hol = int(ts_day in hol_set)
+    hol_tier = 3 if ts_day in peak_set else (2 if ts_day in major_set else (1 if ts_day in minor_set else 0))
+    is_post_hol = int(ts_day in post_set)
+    is_post_peak = int(ts_day in post_peak_set)
+    is_bridge = int(ts_day in (pre_set | post_set))
+    dow = ts_day.isoweekday()
     day_type = "weekend" if dow >= 6 else "weekday"
-    x = pd.DataFrame({
-        "station_mean": art["station_mean"][sid],
-        "profile_mean": [art["profile"].get((sid, day_type, h), np.nan) for h in hours["hour"]],
-        "hour": hours["hour"], "dow": dow, "month": day.month, "is_holiday": int(len(holidays) > 0),
-    })[art["features"]]
+    angle = float(2.0 * np.pi * ts_day.day_of_year / 365.25)
+
+    prof_vals = [art["profile"].get((sid, day_type, h), np.nan) for h in hours["hour"]]
+    dow_prof_map = art.get("dow_profile")
+    if dow_prof_map is not None:
+        dow_prof_vals = [
+            dow_prof_map.get((sid, dow, h), prof_vals[h]) for h in hours["hour"]
+        ]
+    else:
+        dow_prof_vals = prof_vals
+
+    borough_cats = art.get("borough_categories") or []
+    borough_map = {b: i for i, b in enumerate(borough_cats)}
+    st_borough = art.get("station_borough", {}).get(sid, "Unknown")
+    borough_code = borough_map.get(st_borough, 0)
+    cl_id_map = art.get("station_cluster_id") or {}
+    cluster_code = int(cl_id_map.get(sid, 1))
+    rec_map = art.get("recent_28d_ratio")
+    rec_val = float(rec_map.get(sid, 1.0)) if rec_map is not None else 1.0
+
+    feat_data = {
+        "station_mean": float(art["station_mean"][sid]),
+        "profile_mean": prof_vals,
+        "dow_profile_mean": dow_prof_vals,
+        "hour": hours["hour"],
+        "dow": dow,
+        "month": day.month,
+        "month_sin": float(np.sin(angle)),
+        "month_cos": float(np.cos(angle)),
+        "is_holiday": is_hol,
+        "holiday_tier": hol_tier,
+        "is_bridge_day": is_bridge,
+        "is_post_holiday": is_post_hol,
+        "is_post_peak_holiday": is_post_peak,
+        "borough": borough_code,
+        "cluster_id": cluster_code,
+        "recent_28d_ratio": rec_val,
+    }
+    x = pd.DataFrame({k: feat_data[k] for k in art["features"]})[art["features"]]
     hours["Perkiraan"] = np.clip(art["model"].predict(x), 0, None)
-    hours["Rata-rata Biasa"] = x["profile_mean"]
+    hours["Rata-rata Biasa"] = dow_prof_vals if dow_prof_map is not None else prof_vals
 
     cluster_df, _ = load_station_clusters(all_tables)
     threshold = _station_peak_threshold(art, sid, cluster_df)
@@ -2085,7 +2164,7 @@ def prediction(s: str, all_tables: dict[str, set[str]]) -> None:
     if not raw_cluster and not cluster_df.empty and sid in set(cluster_df["station_complex_id"]):
         raw_cluster = str(cluster_df.loc[cluster_df["station_complex_id"] == sid, "cluster_name"].iloc[0])
     cluster_label = to_cluster_label(raw_cluster)
-    day_label = f"{DAY_NAMES[dow]}{' · Libur AS' if len(holidays) else ''}"
+    day_label = f"{DAY_NAMES[dow]}{' · Libur AS' if is_hol else (' · Hari Jembatan' if is_bridge else '')}"
 
     col_g, col_ch = st.columns([1.15, 2.25], gap="large")
     with col_g:
@@ -2127,11 +2206,27 @@ def prediction(s: str, all_tables: dict[str, set[str]]) -> None:
 
     m = art["metrics"]
     with st.expander("Detail teknis model prediksi & akurasi"):
+        extra_err = []
+        if "wmape" in m:
+            extra_err.append(f"WMAPE **{m['wmape']:.2f}%**")
+        if "rmse" in m:
+            extra_err.append(f"RMSE **{m['rmse']:.1f}**")
+        if "baseline_dow_mae" in m:
+            extra_err.append(f"baseline hari **{m['baseline_dow_mae']:.1f}**")
+        peak_bits = []
+        if "peak_precision" in m and "peak_recall" in m:
+            peak_bits.append(f"Precision **{m['peak_precision']:.3f}** · Recall **{m['peak_recall']:.3f}**")
+        if "peak_f1" in m:
+            peak_bits.append(f"F1 jam padat (P80) = **{m['peak_f1']:.3f}**")
+        gate_line = f"\n- **Gate MLOps:** `{m['gate_status']}` · **Fitur:** {len(art['features'])} fitur" if "gate_status" in m else ""
         st.markdown(
-            f"- **Model:** `HistGradientBoostingRegressor` (loss Poisson) · **Data latih:** {art['data_start']:%d %b %Y} – {art['data_end']:%d %b %Y}\n"
-            f"- **Evaluasi ({m['holdout_days']} hari holdout):** MAE **{m['mae']:.1f}** (baseline {m['baseline_profile_mae']:.1f}), "
-            f"R² = **{m['r2']:.3f}**"
-            + (f", F1 jam padat (P80) = **{m['peak_f1']:.3f}**" if "peak_f1" in m else "")
+            f"- **Model:** `HistGradientBoostingRegressor` (loss Poisson, v{art.get('model_version', 1)}) · "
+            f"**Data latih:** {art['data_start']:%d %b %Y} – {art['data_end']:%d %b %Y}\n"
+            f"- **Evaluasi ({m['holdout_days']} hari holdout):** MAE **{m['mae']:.1f}** "
+            f"(baseline {m['baseline_profile_mae']:.1f}), R² = **{m['r2']:.4f}**"
+            + (f" · {' · '.join(extra_err)}" if extra_err else "")
+            + (f"\n- **Deteksi Jam Padat (P80):** {' · '.join(peak_bits)}" if peak_bits else "")
+            + gate_line
         )
 
 
@@ -2168,6 +2263,36 @@ def pipeline_status(s: str) -> None:
 
     st.markdown('<div class="section-kicker" style="margin-top:0.6rem;">Riwayat Pembaruan</div>', unsafe_allow_html=True)
     st.dataframe(runs, hide_index=True, width="stretch")
+
+    st.markdown('<div class="section-kicker" style="margin-top:0.9rem;">Riwayat Model ML (5 Training Terakhir)</div>', unsafe_allow_html=True)
+    ml_hist = query(
+        "SELECT trained_at, data_start, data_end, is_current, metrics "
+        "FROM public.ml_model ORDER BY trained_at DESC LIMIT 5"
+    )
+    if ml_hist.empty:
+        pill("Belum ada riwayat training model ML.", tone="info")
+    else:
+        rows_hist = []
+        for _, r in ml_hist.iterrows():
+            mm = r["metrics"] if isinstance(r["metrics"], dict) else {}
+            g_stat = str(mm.get("gate_status", ""))
+            if bool(r["is_current"]):
+                status_lbl = "Aktif"
+            elif g_stat.startswith("rejected"):
+                status_lbl = "Ditolak Gate"
+            else:
+                status_lbl = "Arsip"
+            t_ts = pd.Timestamp(r["trained_at"]).tz_convert(NY_TZ) if pd.notna(r["trained_at"]) else None
+            rows_hist.append({
+                "Waktu Latih (NY)": f"{t_ts:%d %b %Y %H.%M}" if t_ts is not None else "–",
+                "Rentang Data": f"{pd.Timestamp(r['data_start']):%d %b %Y} – {pd.Timestamp(r['data_end']):%d %b %Y}",
+                "MAE": mm.get("mae"),
+                "WMAPE (%)": mm.get("wmape"),
+                "R²": mm.get("r2"),
+                "Peak F1": mm.get("peak_f1"),
+                "Status": status_lbl,
+            })
+        st.dataframe(pd.DataFrame(rows_hist), hide_index=True, width="stretch")
 
     st.markdown('<div class="section-kicker" style="margin-top:0.9rem;">Kualitas Data per Bulan</div>', unsafe_allow_html=True)
     if quality.empty:

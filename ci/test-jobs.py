@@ -64,16 +64,25 @@ def training(pg):
     metrics, blob = rows[0]
     assert metrics["train_rows"] + metrics["test_rows"] == ROWS
     assert metrics["holdout_days"] == 7
-    assert all(math.isfinite(v) for v in metrics.values())
+    numeric_vals = [v for k, v in metrics.items() if k != "gate_status"]
+    assert all(isinstance(v, (int, float)) and math.isfinite(v) for v in numeric_vals), metrics
+    assert str(metrics.get("gate_status", "")).startswith("promoted"), metrics
     clusters = pg.execute("SELECT count(*), count(DISTINCT cluster_id), min(peak_threshold) "
                           "FROM mart_station_cluster").fetchone()
     assert clusters[:2] == (STATIONS, 3) and clusters[2] > 0
+    fc = pg.execute("SELECT count(*), min(horizon_day), max(horizon_day) FROM mart_ml_forecast").fetchone()
+    assert fc == (STATIONS * train.DEFAULT_FORECAST_DAYS * 24, 1, train.DEFAULT_FORECAST_DAYS), fc
+    mm = pg.execute("SELECT count(*), bool_and(is_current), bool_and(gate_passed) FROM mart_ml_metrics").fetchone()
+    assert mm == (1, True, True), mm
     saved, = (Path(os.environ["LAKE"]) / "models" / "ridership").glob("*.joblib")
     assert saved.read_bytes() == bytes(blob)
     model = joblib.load(io.BytesIO(bytes(blob)))
-    sample = train.pd.DataFrame([[45, 50, 8, 2, 2, 0]], columns=model["features"])
+    sample = train.pd.DataFrame(
+        [[45.0, 50.0, 52.0, 8, 2, 0.5, 0.86, 0, 0, 0, 0, 0, 0, 1, 1.0]],
+        columns=model["features"],
+    )
     assert math.isfinite(float(model["model"].predict(sample)[0]))
-    print("PASS training: saved model reloaded, prediction finite, 3 clusters,", metrics)
+    print("PASS training: saved model reloaded, prediction finite, 3 clusters, 30d forecast,", metrics)
 
 
 if __name__ == "__main__":
