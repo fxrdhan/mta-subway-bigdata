@@ -87,6 +87,13 @@ spec:
           command: ["/bin/sh", "/opt/tubes/serve.sh"]
           env:
             - {name: TUBES_MART_HOST, value: "127.0.0.1"}
+            - {name: MTA_OP_PGHOST, value: "postgres.db.svc.cluster.local"}
+            - {name: MTA_OP_PGPORT, value: "5432"}
+            - {name: MTA_OP_PGDATABASE, value: "mta"}
+            - name: MTA_OP_PGUSER
+              valueFrom: {secretKeyRef: {name: mta-app-db, key: username, optional: true}}
+            - name: MTA_OP_PGPASSWORD
+              valueFrom: {secretKeyRef: {name: mta-app-db, key: password, optional: true}}
           securityContext:
             runAsUser: 1000
             allowPrivilegeEscalation: false

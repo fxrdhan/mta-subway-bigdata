@@ -1,8 +1,17 @@
-# Superset · Membaca volume penumpang, keterlambatan dan cuaca di New York
+# Superset · Dashboard ETL, ELT, Prediksi ML 30 Hari & Live GTFS-RT
 
-[Dashboard daring](https://superset.ismilelab-telu.com/superset/dashboard/mta-nyc-ridership/) · [Ekspor proyek](mta-nyc-superset.zip) · [Bukti visual](evidence/) · [Pipeline Tubes](../README.md)
+[Dashboard ELT (Utama)](https://superset.ismilelab-telu.com/superset/dashboard/mta-nyc-elt/) · [Dashboard ETL](https://superset.ismilelab-telu.com/superset/dashboard/mta-nyc-etl/) · [Live GTFS-RT](https://superset.ismilelab-telu.com/superset/dashboard/mta-nyc-live-gtfs/) · [Snapshot ERA5](https://superset.ismilelab-telu.com/superset/dashboard/mta-nyc-ridership/) · [Ekspor proyek](mta-nyc-superset.zip) · [Bukti visual](evidence/) · [Pipeline Tubes](../README.md)
 
-Dashboard ini membaca **mart ELT PostgreSQL** untuk 1 Januari sampai 28 Februari 2026. Empat tab menampilkan volume harian, perubahan antarbulan, perbedaan volume saat hujan dan hubungan keterlambatan dengan jumlah penumpang. Angka mengacu pada waktu New York. Streaming GTFS-RT ditampilkan terpisah di [Streamlit](../../pipeline/README.md).
+Portal Apache Superset kini memublikasikan **4 dashboard tertaut** yang memisahkan jalur **ETL**, **ELT**, **Live GTFS-RT**, serta mempertahankan snapshot eksperimen cuaca **ERA5 (Jan–Feb 2026)**:
+
+| Dashboard | Slug | Sumber Data | Auto-Refresh | Cakupan Utama |
+| --- | --- | --- | ---: | --- |
+| **Dashboard ELT (Utama)** | `mta-nyc-elt` | DB `mta` (`public` / `elt` + `mart_ml_*`) | `0` (batch harian) | Data penuh 701+ hari, pola jam & tarif, **Prediksi ML 30 hari** (`1/3/7/14/30` hari, P80, klaster K-Means, riwayat metrik), keterlambatan GTFS-RT |
+| **Dashboard ETL** | `mta-nyc-etl` | DB `mta` (`etl` + `mart_ml_*`) | `0` (batch harian) | Struktur identik membaca jalur ETL + **Tab Prediksi ML 30 hari** (parity 100% ETL vs ELT) |
+| **Live GTFS-RT** | `mta-nyc-live-gtfs` | DB `mta` (`etl.gtfs_*` & `elt.gtfs_*`) | `30` detik | Monitoring keterlambatan per menit ETL vs ELT, rute paling sering telat (>5 mnt), dan latensi micro-batch Spark |
+| **Snapshot ERA5** | `mta-nyc-ridership` | Sidecar `mta_tubes` (`tubes_elt_mart`) | `0` (snapshot tetap) | Analisis Jan–Feb 2026 bersama cuaca ERA5 dan pasangan keterlambatan arsip GTFS-RT |
+
+> Pembaruan data pada `mta-nyc-etl`, `mta-nyc-elt`, dan `mta-nyc-live-gtfs` berjalan otomatis lewat *virtual dataset* langsung ke PostgreSQL operasional (`mta`) menggunakan akun *read-only* `mta-app-db` (`MTA_OP_PG*` di [manifes server](k8s/server.yaml)). Halaman `mta-nyc-ridership` tetap aktif pada sidecar `mta_tubes`.
 
 ## Demo singkat
 

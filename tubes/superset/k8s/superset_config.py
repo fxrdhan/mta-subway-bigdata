@@ -1,5 +1,6 @@
 """Read-only Superset behind the project Access application."""
 
+import os
 from pathlib import Path
 
 from flask import redirect, request
@@ -12,10 +13,11 @@ ENABLE_PROXY_FIX = True
 PROXY_FIX_CONFIG = {"x_for": 1, "x_proto": 1, "x_host": 0, "x_port": 0, "x_prefix": 0}
 SESSION_COOKIE_SECURE = True
 APP_NAME = "Superset · MTA Tubes"
+HOME_SLUG = os.environ.get("SUPERSET_HOME_SLUG", "mta-nyc-elt").strip() or "mta-nyc-elt"
 
 
 def FLASK_APP_MUTATOR(app):
     @app.before_request
     def dashboard_home():
         if request.path == "/":
-            return redirect("/superset/dashboard/mta-nyc-ridership/")
+            return redirect(f"/superset/dashboard/{HOME_SLUG}/")
