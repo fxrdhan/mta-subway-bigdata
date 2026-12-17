@@ -296,9 +296,10 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                 chart_nodes = [n for n in layout.values() if isinstance(n, dict) and n.get("type") == "CHART"]
                 self.assertEqual({n["meta"]["chartId"] for n in chart_nodes}, slice_ids)
                 meta = json.loads(dash.json_metadata)
-                self.assertIn("#F4F5F7", meta["css"])
+                self.assertIn("#F5F6F8", meta["css"])
                 self.assertEqual(meta["label_colors"]["ETL"], "#0039A6")
-                self.assertEqual(meta["label_colors"]["ELT"], "#00933C")
+                self.assertEqual(meta["label_colors"]["ELT"], "#0F766E")
+                self.assertEqual(meta["map_label_colors"]["Manhattan"], "#0039A6")
                 filters_by_id = {f["id"]: f for f in meta["native_filter_configuration"]}
                 if slug in ("mta-nyc-etl", "mta-nyc-elt"):
                     pipe = "etl" if slug.endswith("etl") else "elt"
