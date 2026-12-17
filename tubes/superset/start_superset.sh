@@ -19,4 +19,4 @@ else:
 PY
 superset db upgrade
 superset init
-exec gunicorn --bind 0.0.0.0:8088 --workers 2 --timeout 60 "superset.app:create_app()"
+exec gunicorn --bind 0.0.0.0:8088 --workers 2 --threads 4 --timeout 60 "superset.app:create_app()"

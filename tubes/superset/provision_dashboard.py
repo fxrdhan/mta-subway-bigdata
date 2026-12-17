@@ -98,11 +98,19 @@ LABEL_COLORS = {
 }
 
 DASHBOARD_CSS = """
+:root {
+    --mta-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mta-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
 .dashboard,
 .dashboard-content,
 .grid-container {
     background-color: #F5F6F8 !important;
-    font-family: "Inter", "Helvetica Neue", Helvetica, system-ui, -apple-system, sans-serif;
+    font-family: var(--mta-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 /* Bersihkan elemen bawaan Superset yang berisik di header (Published, Not available, bintang) */
 .header-with-actions [data-test="fave-unfave-icon"],
@@ -118,7 +126,7 @@ DASHBOARD_CSS = """
 .header-with-actions .header-title,
 .dashboard-header-container [data-test="editable-title"] {
     color: #0F172A !important;
-    font-weight: 800 !important;
+    font-weight: 700 !important;
     font-size: 19px !important;
     letter-spacing: -0.03em !important;
 }
@@ -127,17 +135,13 @@ DASHBOARD_CSS = """
     border: 1px solid #E5E7EB !important;
     border-radius: 14px !important;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035) !important;
-    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+    transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
     overflow: hidden !important;
-}
-.dashboard-component-chart-holder:hover {
-    border-color: #CBD5E1 !important;
-    box-shadow: 0 8px 20px -12px rgba(15, 23, 42, 0.14) !important;
 }
 .dashboard-component-chart-holder [data-test="slice-header"] .header-title,
 .dashboard-component-chart-holder .chart-header .header-title {
     color: #0F172A !important;
-    font-weight: 700 !important;
+    font-weight: 600 !important;
     font-size: 13.5px !important;
     letter-spacing: -0.02em;
 }
@@ -192,6 +196,7 @@ DASHBOARD_CSS = """
     font-variant-numeric: tabular-nums lining-nums;
     box-sizing: border-box !important;
     overflow: hidden !important;
+    animation: mtaEnter 240ms var(--ease-out) both;
 }
 .mta-kpi-primary {
     border-top: 3px solid #0039A6;
@@ -218,7 +223,8 @@ DASHBOARD_CSS = """
     color: #64748B;
 }
 .mta-kpi-tag {
-    font-size: 10px;
+    font-family: var(--mta-mono);
+    font-size: 10.5px;
     font-weight: 600;
     color: #475569;
     background: #F1F5F9;
@@ -232,12 +238,13 @@ DASHBOARD_CSS = """
 .mta-kpi-tag-ok      { background: rgba(22, 163, 74, 0.10); color: #15803D; }
 .mta-kpi-val {
     font-size: clamp(22px, 1.9vw, 27px);
-    font-weight: 800;
+    font-weight: 700;
     color: #0F172A;
     letter-spacing: -0.035em;
     line-height: 1.1;
     margin: 2px 0;
     white-space: nowrap;
+    font-feature-settings: "tnum", "lnum", "cv11";
 }
 .mta-kpi-foot {
     display: flex;
@@ -266,20 +273,22 @@ DASHBOARD_CSS = """
     height: 100%;
     border-radius: 999px;
     background: #0039A6;
+    animation: mtaBarReveal 300ms var(--ease-out) 60ms both;
 }
 .mta-rail-fill-alert { background: #DC2626; }
 .mta-rail-fill-ok    { background: #16A34A; }
 .mta-rail-fill-muted { background: #94A3B8; }
 
 .mta-bullet {
+    font-family: var(--mta-mono);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
+    width: 24px;
     height: 22px;
     border-radius: 7px;
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 700;
     color: #FFFFFF;
     background: #0F172A;
     flex-shrink: 0;
@@ -287,27 +296,37 @@ DASHBOARD_CSS = """
 .mta-b-primary { background: #0039A6; }
 .mta-b-slate   { background: #334155; }
 .mta-pill {
+    font-family: var(--mta-mono);
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     padding: 2px 8px;
     border-radius: 999px;
     font-size: 10.5px;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.35;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.01em;
 }
 .mta-pill-blue   { background: rgba(0, 57, 166, 0.09); color: #0039A6; }
 .mta-pill-green  { background: rgba(22, 163, 74, 0.11); color: #15803D; }
 .mta-pill-red    { background: rgba(220, 38, 38, 0.10); color: #B91C1C; }
 .mta-pill-muted  { background: #F1F5F9; color: #475569; }
 .mta-dot-live {
+    position: relative;
     width: 6px;
     height: 6px;
     border-radius: 999px;
     background: #22C55E;
     display: inline-block;
     flex-shrink: 0;
+}
+.mta-dot-live::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: #22C55E;
+    animation: mtaLivePulse 2.2s var(--ease-out) infinite;
 }
 
 /* Proportional Share Breakdown Cards (pengganti donut sempit yang angkanya keluar jalur) */
@@ -322,7 +341,12 @@ DASHBOARD_CSS = """
     display: flex;
     flex-direction: column;
     gap: 5px;
+    animation: mtaEnter 240ms var(--ease-out) both;
 }
+.mta-share-item:nth-child(2) { animation-delay: 40ms; }
+.mta-share-item:nth-child(3) { animation-delay: 75ms; }
+.mta-share-item:nth-child(4) { animation-delay: 105ms; }
+.mta-share-item:nth-child(5) { animation-delay: 130ms; }
 .mta-share-head {
     display: flex;
     align-items: baseline;
@@ -341,12 +365,14 @@ DASHBOARD_CSS = """
     flex-shrink: 0;
 }
 .mta-share-vol {
-    font-size: 11.5px;
+    font-family: var(--mta-mono);
+    font-size: 11px;
     color: #64748B;
 }
 .mta-share-pct {
-    font-size: 13px;
-    font-weight: 800;
+    font-family: var(--mta-mono);
+    font-size: 12.5px;
+    font-weight: 700;
     color: #0F172A;
     min-width: 44px;
     text-align: right;
@@ -362,6 +388,7 @@ DASHBOARD_CSS = """
     height: 100%;
     border-radius: 999px;
     background: #0039A6;
+    animation: mtaBarReveal 300ms var(--ease-out) 50ms both;
 }
 
 /* Custom Soft-Bar & Transit Lists */
@@ -383,10 +410,16 @@ DASHBOARD_CSS = """
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    transition: border-color 150ms var(--ease-out), transform 120ms var(--ease-out);
+    animation: mtaEnter 240ms var(--ease-out) both;
 }
-.mta-row:hover {
-    border-color: #CBD5E1;
-}
+.mta-row:nth-child(2) { animation-delay: 40ms; }
+.mta-row:nth-child(3) { animation-delay: 75ms; }
+.mta-row:nth-child(4) { animation-delay: 105ms; }
+.mta-row:nth-child(5) { animation-delay: 130ms; }
+.mta-row:nth-child(6) { animation-delay: 150ms; }
+.mta-row:nth-child(7) { animation-delay: 170ms; }
+.mta-row:nth-child(8) { animation-delay: 185ms; }
 .mta-bar-fill {
     position: absolute;
     left: 0;
@@ -394,6 +427,8 @@ DASHBOARD_CSS = """
     bottom: 0;
     background: rgba(0, 57, 166, 0.065);
     pointer-events: none;
+    transition: background-color 150ms var(--ease-out);
+    animation: mtaBarReveal 300ms var(--ease-out) 40ms both;
 }
 .mta-bar-fill-red {
     background: rgba(220, 38, 38, 0.07);
@@ -408,7 +443,7 @@ DASHBOARD_CSS = """
 }
 .mta-row-title {
     font-size: 12.5px;
-    font-weight: 700;
+    font-weight: 600;
     color: #0F172A;
     white-space: nowrap;
     overflow: hidden;
@@ -427,11 +462,13 @@ DASHBOARD_CSS = """
     flex-shrink: 0;
 }
 .mta-row-num {
-    font-size: 13.5px;
-    font-weight: 800;
+    font-family: var(--mta-mono);
+    font-size: 13px;
+    font-weight: 700;
     color: #0F172A;
 }
 .mta-row-ref {
+    font-family: var(--mta-mono);
     font-size: 10.5px;
     color: #64748B;
 }
@@ -450,7 +487,11 @@ DASHBOARD_CSS = """
     border-radius: 11px;
     padding: 10px 13px;
     background: #FFFFFF;
+    transition: border-color 150ms var(--ease-out);
+    animation: mtaEnter 240ms var(--ease-out) both;
 }
+.mta-mcard:nth-child(2) { animation-delay: 55ms; }
+.mta-mcard:nth-child(3) { animation-delay: 105ms; }
 .mta-mcard-active {
     border-color: #BFDBFE;
     border-left: 3px solid #0039A6;
@@ -472,8 +513,9 @@ DASHBOARD_CSS = """
     min-width: 0;
 }
 .mta-mcard-name {
-    font-size: 12.5px;
-    font-weight: 700;
+    font-family: var(--mta-mono);
+    font-size: 12px;
+    font-weight: 600;
     color: #0F172A;
 }
 .mta-mcard-hero {
@@ -483,19 +525,21 @@ DASHBOARD_CSS = """
     flex-shrink: 0;
 }
 .mta-mcard-r2-lbl {
-    font-size: 10px;
-    font-weight: 700;
+    font-family: var(--mta-mono);
+    font-size: 10.5px;
+    font-weight: 600;
     color: #64748B;
     text-transform: uppercase;
 }
 .mta-mcard-r2-val {
-    font-size: 18px;
-    font-weight: 800;
+    font-family: var(--mta-mono);
+    font-size: 17px;
+    font-weight: 700;
     color: #0039A6;
     letter-spacing: -0.02em;
 }
 .mta-mcard:not(.mta-mcard-active) .mta-mcard-r2-val {
-    font-size: 15px;
+    font-size: 14.5px;
     color: #475569;
 }
 .mta-metrics-grid {
@@ -519,15 +563,16 @@ DASHBOARD_CSS = """
     padding: 5px 7px;
 }
 .mta-mchip-lbl {
-    font-size: 9px;
-    font-weight: 700;
+    font-size: 10.5px;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.03em;
     color: #64748B;
 }
 .mta-mchip-val {
-    font-size: 12.5px;
-    font-weight: 700;
+    font-family: var(--mta-mono);
+    font-size: 12px;
+    font-weight: 600;
     color: #0F172A;
 }
 
@@ -565,6 +610,7 @@ DASHBOARD_CSS = """
     gap: 8px;
 }
 .mta-nav-mark {
+    font-family: var(--mta-mono);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -573,7 +619,7 @@ DASHBOARD_CSS = """
     background: #0039A6 !important;
     color: #FFFFFF !important;
     font-size: 10.5px;
-    font-weight: 800;
+    font-weight: 700;
     letter-spacing: 0.06em;
 }
 .mta-nav-brand {
@@ -613,13 +659,13 @@ DASHBOARD_CSS = """
     padding: 4px 10px;
     border-radius: 8px;
     background: transparent !important;
-    transition: background 140ms ease, color 140ms ease;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 120ms var(--ease-out);
 }
-.mta-nav a:hover {
-    color: #FFFFFF !important;
-    background: rgba(255, 255, 255, 0.10) !important;
+.mta-nav a:active {
+    transform: scale(0.97);
 }
 .mta-nav-hint {
+    font-family: var(--mta-mono);
     font-size: 11px;
     color: #94A3B8 !important;
 }
@@ -644,7 +690,10 @@ DASHBOARD_CSS = """
     padding: 6px 14px !important;
     margin: 0 !important;
     border-radius: 8px !important;
-    transition: background 150ms ease, color 150ms ease;
+    transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.dashboard-component-tabs .ant-tabs-tab:active {
+    transform: scale(0.97);
 }
 .dashboard-component-tabs .ant-tabs-tab .ant-tabs-tab-btn {
     color: #475569 !important;
@@ -661,6 +710,71 @@ DASHBOARD_CSS = """
 }
 .dashboard-component-tabs .ant-tabs-ink-bar {
     display: none !important;
+}
+
+/* Perceived performance: spinner lebih sigap */
+.ant-spin-dot,
+.loading img {
+    animation-duration: 0.75s !important;
+}
+
+/* Hover gated untuk perangkat pointer presisi (mencegah hover nyangkut di layar sentuh) */
+@media (hover: hover) and (pointer: fine) {
+    .dashboard-component-chart-holder:hover {
+        border-color: #CBD5E1 !important;
+        box-shadow: 0 8px 20px -12px rgba(15, 23, 42, 0.14) !important;
+    }
+    .mta-nav a:hover {
+        color: #FFFFFF !important;
+        background: rgba(255, 255, 255, 0.12) !important;
+    }
+    .mta-row:hover {
+        border-color: #CBD5E1;
+    }
+    .mta-row:hover .mta-bar-fill {
+        background: rgba(0, 57, 166, 0.11);
+    }
+    .mta-row:hover .mta-bar-fill-red {
+        background: rgba(220, 38, 38, 0.11);
+    }
+    .mta-mcard:hover {
+        border-color: #CBD5E1;
+    }
+    .mta-mcard-active:hover {
+        border-color: #93C5FD;
+    }
+}
+
+/* GPU-only Keyframes (transform, opacity, clip-path) */
+@keyframes mtaEnter {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes mtaBarReveal {
+    from { clip-path: inset(0 100% 0 0); }
+    to   { clip-path: inset(0 0 0 0); }
+}
+@keyframes mtaLivePulse {
+    0%   { transform: scale(1); opacity: 0.65; }
+    100% { transform: scale(2.3); opacity: 0; }
+}
+
+/* Aksesibilitas wajib: matikan animasi gerak saat prefers-reduced-motion aktif */
+@media (prefers-reduced-motion: reduce) {
+    .mta-kpi, .mta-share-item, .mta-row, .mta-mcard {
+        animation: mtaFadeOnly 150ms ease both !important;
+        animation-delay: 0ms !important;
+    }
+    .mta-rail-fill, .mta-share-bar, .mta-bar-fill, .mta-dot-live::after {
+        animation: none !important;
+    }
+    .mta-nav a:active, .dashboard-component-tabs .ant-tabs-tab:active {
+        transform: none !important;
+    }
+}
+@keyframes mtaFadeOnly {
+    from { opacity: 0; }
+    to   { opacity: 1; }
 }
 """.strip()
 
@@ -824,6 +938,7 @@ FROM {r_schema}.fact_ridership_daily_fare_class
 SELECT
     g.hour AS delay_hour,
     g.route_id,
+    'Jalur ' || g.route_id AS route_label,
     g.stop_id,
     coalesce(gs.display_name, g.stop_id) AS station_complex,
     CASE
@@ -956,6 +1071,7 @@ SELECT
     'ETL'::text AS pipeline,
     minute AS observed_minute,
     route_id,
+    'Jalur ' || route_id AS route_label,
     CASE direction WHEN 'N' THEN 'Utara' ELSE 'Selatan' END AS direction_label,
     observations,
     delay_observations,
@@ -969,6 +1085,7 @@ SELECT
     'ELT'::text AS pipeline,
     minute AS observed_minute,
     route_id,
+    'Jalur ' || route_id AS route_label,
     CASE direction WHEN 'N' THEN 'Utara' ELSE 'Selatan' END AS direction_label,
     observations,
     delay_observations,
@@ -1046,6 +1163,7 @@ def dataset(
     main_dttm_col="service_day",
     dttm_cols=None,
     sql=None,
+    cache_timeout=None,
 ):
     dttm_set = set(dttm_cols) if dttm_cols is not None else ({main_dttm_col} if main_dttm_col else set())
     source = db.session.query(SqlaTable).filter_by(
@@ -1060,6 +1178,7 @@ def dataset(
     source.description = description
     source.main_dttm_col = main_dttm_col
     source.sql = sql
+    source.cache_timeout = cache_timeout
 
     existing_columns = {col.column_name: col for col in source.columns}
     for name, label, dtype in columns:
@@ -2019,7 +2138,8 @@ def pipeline_datasets(op_db, pipe, queries):
         f"Ringkasan keterlambatan kereta GTFS-RT per jam, rute, dan stasiun dari jalur {tag}.",
         [
             ("delay_hour", "Jam (UTC)", "TIMESTAMPTZ"),
-            ("route_id", "Rute", "TEXT"),
+            ("route_id", "Kode Rute", "TEXT"),
+            ("route_label", "Jalur Subway", "TEXT"),
             ("stop_id", "Kode Stop", "TEXT"),
             ("station_complex", "Stasiun", "TEXT"),
             ("station_short", "Stasiun", "TEXT"),
@@ -2029,7 +2149,7 @@ def pipeline_datasets(op_db, pipe, queries):
             ("delay_observations", "Terukur", "INTEGER"),
             ("sum_delay_s", "Total Telat (dtk)", "DOUBLE PRECISION"),
         ],
-        ("delay_hour", "route_id", "stop_id", "station_complex", "station_short", "borough", "route_color"),
+        ("delay_hour", "route_id", "route_label", "stop_id", "station_complex", "station_short", "borough", "route_color"),
         [
             ("total_obs", "Observasi", "SUM(observations)", ",.0f"),
             ("avg_delay_min", "Telat (mnt)", "SUM(sum_delay_s) / NULLIF(SUM(delay_observations), 0) / 60.0", "+.2f"),
@@ -2115,8 +2235,9 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
                 "timeseries_limit_metric": "total_rides", "order_desc": True,
                 "x_axis_sort": "total_rides", "x_axis_sort_asc": True, "x_axis_label_interval": 0,
             }),
-            (f"{pipe}_trend_daily", "Tren Penumpang Harian", "echarts_timeseries_smooth", common_line | {
-                "x_axis": "service_day", "time_grain_sqla": "P1D", "x_axis_time_format": "%d %b %y",
+            (f"{pipe}_trend_daily", "Rata-rata Harian per Minggu", "echarts_timeseries_smooth", common_line | {
+                "metrics": ["avg_daily_rides"],
+                "x_axis": "service_day", "time_grain_sqla": "P1W", "x_axis_time_format": "%b '%y",
                 "markerEnabled": False, "area": True, "opacity": 0.14,
             }),
             (f"{pipe}_trend_monthly", "Rata-rata Harian per Bulan", "echarts_timeseries_smooth", common_line | {
@@ -2138,7 +2259,11 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
             f"{pipe}_transfers": f"[{tag}] Total Transfer",
             f"{pipe}_omny": f"[{tag}] Pangsa OMNY",
             f"{pipe}_avg_day": (f"[{tag}] Rata-rata Penumpang / Hari", "Rata-rata Penumpang / Hari"),
-            f"{pipe}_trend_daily": (f"[{tag}] Tren Penumpang Harian (Seluruh Periode)", "Tren Penumpang Harian (Seluruh Periode)"),
+            f"{pipe}_trend_daily": (
+                f"[{tag}] Tren Penumpang Harian (Seluruh Periode)",
+                "Tren Penumpang Harian (Seluruh Periode)",
+                "Tren Penumpang Harian",
+            ),
             f"{pipe}_trend_monthly": (f"[{tag}] Tren Penumpang Bulanan", "Tren Penumpang Bulanan"),
             f"{pipe}_borough": (f"[{tag}] Sebaran Penumpang per Borough", "Sebaran Penumpang per Borough", "Penumpang per Borough"),
             f"{pipe}_top_stations": (f"[{tag}] Top 15 Stasiun Terpadat", "Top 15 Stasiun Terpadat"),
@@ -2248,8 +2373,8 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
                 "y_axis_format": "+.1f", "color_scheme": "supersetColors", "show_legend": False,
                 "rich_tooltip": True, "area": True, "opacity": 0.14,
             }),
-            (f"{pipe}_gtfs_top_routes", "Top 12 Rute Terlambat (Menit)", "echarts_timeseries_bar", {
-                "x_axis": "route_id", "metrics": ["avg_delay_min"], "groupby": [], "row_limit": 12,
+            (f"{pipe}_gtfs_top_routes", "Top 12 Jalur Subway Terlambat (Menit)", "echarts_timeseries_bar", {
+                "x_axis": "route_label", "metrics": ["avg_delay_min"], "groupby": [], "row_limit": 12,
                 "orientation": "horizontal", "show_value": True, "y_axis_format": "+.2f",
                 "timeseries_limit_metric": "avg_delay_min", "order_desc": True,
                 "x_axis_sort": "avg_delay_min", "x_axis_sort_asc": True, "x_axis_label_interval": 0,
@@ -2273,6 +2398,7 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
                 f"[{tag}] Top 15 Rute dengan Keterlambatan Tertinggi (Menit)",
                 "Top 15 Rute dengan Keterlambatan Tertinggi (Menit)",
                 "Top 15 Rute Terlambat (Menit)",
+                "Top 12 Rute Terlambat (Menit)",
             ),
             f"{pipe}_gtfs_table": (
                 f"[{tag}] Rincian Keterlambatan per Stasiun & Rute",
@@ -2440,7 +2566,8 @@ def publish_live_gtfs_dashboard(op_db, queries):
         [
             ("pipeline", "Pipeline", "TEXT"),
             ("observed_minute", "Menit (UTC)", "TIMESTAMPTZ"),
-            ("route_id", "Rute", "TEXT"),
+            ("route_id", "Kode Rute", "TEXT"),
+            ("route_label", "Jalur Subway", "TEXT"),
             ("direction_label", "Arah", "TEXT"),
             ("observations", "Observasi", "INTEGER"),
             ("delay_observations", "Terukur", "INTEGER"),
@@ -2449,7 +2576,7 @@ def publish_live_gtfs_dashboard(op_db, queries):
             ("max_delay_s", "Maks Telat (dtk)", "DOUBLE PRECISION"),
             ("stopped_at", "Berhenti", "INTEGER"),
         ],
-        ("pipeline", "observed_minute", "route_id", "direction_label"),
+        ("pipeline", "observed_minute", "route_id", "route_label", "direction_label"),
         [
             ("total_obs", "Observasi", "SUM(observations)", ",.0f"),
             ("total_late", "Telat >5 mnt", "SUM(late_observations)", ",.0f"),
@@ -2470,6 +2597,7 @@ def publish_live_gtfs_dashboard(op_db, queries):
         main_dttm_col="observed_minute",
         dttm_cols=("observed_minute",),
         sql=queries["superset_live_gtfs_minute"],
+        cache_timeout=15,
     )
 
     batch_ds = dataset(
@@ -2505,6 +2633,7 @@ def publish_live_gtfs_dashboard(op_db, queries):
         main_dttm_col="processed_at",
         dttm_cols=("processed_at",),
         sql=queries["superset_live_stream_batches"],
+        cache_timeout=15,
     )
 
     batch_cards_tpl = """
@@ -2564,8 +2693,8 @@ def publish_live_gtfs_dashboard(op_db, queries):
                 "y_axis_format": ",.0f", "color_scheme": "supersetColors", "show_legend": True,
                 "legendType": "plain", "rich_tooltip": True,
             }),
-            ("live_top_routes", "Top 12 Rute Terlambat (>5 Mnt)", "echarts_timeseries_bar", {
-                "x_axis": "route_id", "metrics": ["total_late"], "groupby": ["pipeline"], "row_limit": 24,
+            ("live_top_routes", "Top 12 Jalur Subway Terlambat (>5 Mnt)", "echarts_timeseries_bar", {
+                "x_axis": "route_label", "metrics": ["total_late"], "groupby": ["pipeline"], "row_limit": 24,
                 "orientation": "horizontal", "show_value": False, "y_axis_format": ",.0f",
                 "timeseries_limit_metric": "total_late", "order_desc": True,
                 "x_axis_sort": "total_late", "x_axis_sort_asc": True, "x_axis_label_interval": 0,
@@ -2584,7 +2713,11 @@ def publish_live_gtfs_dashboard(op_db, queries):
                 "Kereta Telat (>5 Mnt) · ETL vs ELT",
                 "Kereta Telat >5 Mnt",
             ),
-            "live_top_routes": ("[LIVE] Top 12 Rute Paling Sering Terlambat (>5 Menit)", "Top 12 Rute Paling Sering Terlambat (>5 Menit)"),
+            "live_top_routes": (
+                "[LIVE] Top 12 Rute Paling Sering Terlambat (>5 Menit)",
+                "Top 12 Rute Paling Sering Terlambat (>5 Menit)",
+                "Top 12 Rute Terlambat (>5 Mnt)",
+            ),
         },
         granularity="observed_minute",
         time_range=LIVE_TIME_RANGE,
@@ -2647,8 +2780,8 @@ def publish_live_gtfs_dashboard(op_db, queries):
             all_charts.values(), [],
         ),
         native_filter(
-            "live-route", "Rute", "filter_select",
-            [{"datasetId": minute_ds.id, "column": {"name": "route_id"}}],
+            "live-route", "Jalur Subway", "filter_select",
+            [{"datasetId": minute_ds.id, "column": {"name": "route_label"}}],
             minute_charts.values(), [],
         ),
         native_filter(

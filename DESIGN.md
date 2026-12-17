@@ -38,12 +38,21 @@ colors:
   status-live: "#16A34A"      # Emerald — ONLY tiny LIVE 30s dot & CHAMPION AKTIF badge
 
 typography:
-  font-family: '"Inter", "Helvetica Neue", Helvetica, system-ui, -apple-system, sans-serif'
+  font-family-ui: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+  font-family-mono: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
   numeric-feature: "tabular-nums lining-nums"
   kpi-kicker: { fontSize: 11px, fontWeight: 700, letterSpacing: 0.055em, textTransform: uppercase }
-  kpi-value: { fontSize: 28px, fontWeight: 800, lineHeight: 1.08, letterSpacing: -0.035em }
-  chart-title: { fontSize: 13.5px, fontWeight: 700, letterSpacing: -0.02em }
+  kpi-value: { fontSize: "clamp(22px, 1.9vw, 27px)", fontWeight: 700, lineHeight: 1.1, letterSpacing: -0.035em }
+  chart-title: { fontSize: 13.5px, fontWeight: 600, letterSpacing: -0.02em }
   body: { fontSize: 12.5px, fontWeight: 500, lineHeight: 1.4 }
+
+motion:
+  ease-out: "cubic-bezier(0.23, 1, 0.32, 1)"
+  press-active: "scale(0.97) · 120ms var(--ease-out)"
+  entrance: "mtaEnter translateY(6px) + opacity · 240ms var(--ease-out) non-uniform stagger"
+  bar-reveal: "mtaBarReveal clip-path inset(0 100% 0 0) -> inset(0 0 0 0) · 300ms var(--ease-out)"
+  live-pulse: "mtaLivePulse scale(1 -> 2.3) · 2.2s infinite (ONLY on LIVE 30s dot)"
+  reduced-motion: "mandatory @media (prefers-reduced-motion: reduce) fallback to 150ms opacity fade"
 
 rounded:
   sm: 7px
@@ -66,6 +75,8 @@ rounded:
   - `Porsi per Borough` & `Klaster K-Means` memakai **Handlebars Proportional Share Cards** (bar proporsional Cobalt/Slate + angka & `%` rata kanan), menggantikan donut sempit yang angkanya keluar jalur.
   - `Pangsa Metode Bayar` (hanya 2 irisan: OMNY vs MetroCard) memakai donut berlabel `%` di luar ring dengan garis penunjuk rapi.
   - Nama stasiun terpanjang (`Times Sq-42 St`) diringkas bersih tanpa `...`.
+- **Tipografi & Motion (`/emil-design-eng`):** Pairing bawaan Superset `Inter` (UI & display KPI `700`) + `IBM Plex Mono` (kode model, badge, angka metrik teknis, jam), custom `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`, press feedback `:active scale(0.97)`, GPU-only staggered entrance + `clip-path` bar reveal, sonar pulse khusus titik `LIVE · 30 DTK`, hover digate `@media (hover: hover) and (pointer: fine)`, dan fallback `@media (prefers-reduced-motion: reduce)`.
+- **Performa & Kejelasan Grafik:** `FileSystemCache` (`300s` untuk batch/ML, `15s` khusus Live GTFS-RT) + Gunicorn `--threads 4`; `Rata-rata Harian per Minggu` (`P1W`) menggantikan zig-zag harian di kolom sempit; label rute diperjelas menjadi `Jalur 3`, `Jalur A`, dst.
 - **Peta Polos Fokus NYC:** `Esri World Light Gray Base` (`lat: 40.715`, `lon: -73.935`, `zoom: 10.15`, `autozoom: False`), tanpa label jalan/kota luar, tanpa watermark, tanpa API key.
 
 ---
