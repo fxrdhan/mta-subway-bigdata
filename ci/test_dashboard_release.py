@@ -296,9 +296,9 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                 chart_nodes = [n for n in layout.values() if isinstance(n, dict) and n.get("type") == "CHART"]
                 self.assertEqual({n["meta"]["chartId"] for n in chart_nodes}, slice_ids)
                 meta = json.loads(dash.json_metadata)
-                self.assertIn("#F8FAFC", meta["css"])
-                self.assertEqual(meta["label_colors"]["ETL"], "#1257E3")
-                self.assertEqual(meta["label_colors"]["ELT"], "#0D9488")
+                self.assertIn("#F4F5F7", meta["css"])
+                self.assertEqual(meta["label_colors"]["ETL"], "#0039A6")
+                self.assertEqual(meta["label_colors"]["ELT"], "#00933C")
                 filters_by_id = {f["id"]: f for f in meta["native_filter_configuration"]}
                 if slug in ("mta-nyc-etl", "mta-nyc-elt"):
                     pipe = "etl" if slug.endswith("etl") else "elt"
@@ -306,6 +306,10 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                         filters_by_id[f"NATIVE_FILTER-{pipe}-station"]["cascadeParentIds"],
                         [f"NATIVE_FILTER-{pipe}-borough"],
                     )
+                    # ML tab uses 1-click dropdowns (filter_select), never a time modal.
+                    for flt in meta["native_filter_configuration"]:
+                        if f"TAB-{pipe}-ml" in flt.get("scope", {}).get("rootPath", []):
+                            self.assertNotEqual(flt["filterType"], "filter_time")
                 for flt in meta["native_filter_configuration"]:
                     for target in flt["targets"]:
                         if not target:
@@ -322,6 +326,11 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                         self.assertLessEqual(len(slc.slice_name), 22, slc.slice_name)
                         self.assertLessEqual(params["header_font_size"], 0.35)
                         self.assertLessEqual(params["subheader_font_size"], 0.14)
+                    if slc.viz_type == "handlebars":
+                        self.assertTrue(params.get("handlebarsTemplate", "").strip())
+                    if slc.viz_type == "deck_scatter":
+                        self.assertIn("World_Light_Gray_Base", params.get("mapbox_style", ""))
+                        self.assertFalse(params.get("autozoom", True))
                     ds = tables_by_id[slc.datasource_id]
                     col_names = {c.column_name for c in ds.columns}
                     metric_names = {m.metric_name for m in ds.metrics}
@@ -336,7 +345,8 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                         self.assertIn(g, col_names)
                 if slug in ("mta-nyc-etl", "mta-nyc-elt"):
                     viz_set = {s.viz_type for s in dash.slices}
-                    self.assertTrue({"deck_scatter", "pie", "gauge_chart", "heatmap_v2"} <= viz_set)
+                    self.assertTrue({"deck_scatter", "pie", "gauge_chart", "handlebars"} <= viz_set)
+                    self.assertNotIn("heatmap_v2", viz_set)
                     self.assertFalse(meta["expand_filters"])
 
 

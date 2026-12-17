@@ -12,6 +12,12 @@ PUBLIC_ROLE_LIKE = "Public"
 ENABLE_PROXY_FIX = True
 PROXY_FIX_CONFIG = {"x_for": 1, "x_proto": 1, "x_host": 0, "x_port": 0, "x_prefix": 0}
 SESSION_COOKIE_SECURE = True
+HTML_SANITIZATION = True
+HTML_SANITIZATION_SCHEMA_EXTENSIONS = {
+    "attributes": {
+        "*": ["className", "style"],
+    },
+}
 APP_NAME = "Superset · MTA Tubes"
 HOME_SLUG = os.environ.get("SUPERSET_HOME_SLUG", "mta-nyc-elt").strip() or "mta-nyc-elt"
 
