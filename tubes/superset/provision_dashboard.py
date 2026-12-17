@@ -145,16 +145,21 @@ DASHBOARD_CSS = """
 .dashboard-component-chart-holder:has(.mta-kpi) {
     padding: 0 !important;
     border-radius: 14px !important;
+    display: flex !important;
+    flex-direction: column !important;
 }
 .dashboard-component-chart-holder:has(.mta-kpi) [data-test="slice-header"],
 .dashboard-component-chart-holder:has(.mta-kpi) .chart-header {
     display: none !important;
 }
+.dashboard-component-chart-holder:has(.mta-kpi) .dashboard-chart,
+.dashboard-component-chart-holder:has(.mta-kpi) .chart-container,
 .dashboard-component-chart-holder:has(.mta-kpi) .chart-slice,
 .dashboard-component-chart-holder:has(.mta-kpi) .slice_container,
 .dashboard-component-chart-holder:has(.mta-kpi) .handlebars,
 .dashboard-component-chart-holder:has(.mta-kpi) .handlebars > div,
-.dashboard-component-chart-holder:has(.mta-kpi) .handlebars > div > div {
+.dashboard-component-chart-holder:has(.mta-kpi) .handlebars > div > div:not(.mta-kpi) {
+    flex: 1 1 auto !important;
     height: 100% !important;
     min-height: 100% !important;
     max-height: none !important;
@@ -162,23 +167,31 @@ DASHBOARD_CSS = """
     padding: 0 !important;
     margin: 0 !important;
     overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    box-sizing: border-box !important;
 }
 .dashboard-component-chart-holder:has(.mta-list) .handlebars > div,
 .dashboard-component-chart-holder:has(.mta-card-grid) .handlebars > div,
 .dashboard-component-chart-holder:has(.mta-share-list) .handlebars > div {
-    padding: 2px 14px 10px 14px !important;
+    padding: 4px 16px 12px 16px !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
 }
 .mta-kpi {
-    height: 100%;
-    min-height: 98px;
-    padding: 13px 16px 12px 16px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    border-top: 2px solid transparent;
+    flex: 1 1 auto !important;
+    height: 100% !important;
+    width: 100% !important;
+    padding: 15px 18px 13px 18px !important;
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    border-top: 3px solid #E5E7EB;
     background: #FFFFFF;
     font-variant-numeric: tabular-nums lining-nums;
-    box-sizing: border-box;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
 }
 .mta-kpi-primary {
     border-top: 3px solid #0039A6;
@@ -205,24 +218,26 @@ DASHBOARD_CSS = """
     color: #64748B;
 }
 .mta-kpi-tag {
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 600;
     color: #475569;
     background: #F1F5F9;
     padding: 2px 7px;
     border-radius: 6px;
     letter-spacing: 0.01em;
+    white-space: nowrap;
 }
 .mta-kpi-tag-primary { background: rgba(0, 57, 166, 0.09); color: #0039A6; }
 .mta-kpi-tag-alert   { background: rgba(220, 38, 38, 0.10); color: #B91C1C; }
 .mta-kpi-tag-ok      { background: rgba(22, 163, 74, 0.10); color: #15803D; }
 .mta-kpi-val {
-    font-size: 28px;
+    font-size: clamp(22px, 1.9vw, 27px);
     font-weight: 800;
     color: #0F172A;
     letter-spacing: -0.035em;
-    line-height: 1.08;
-    margin: 4px 0 4px 0;
+    line-height: 1.1;
+    margin: 2px 0;
+    white-space: nowrap;
 }
 .mta-kpi-foot {
     display: flex;
@@ -232,7 +247,10 @@ DASHBOARD_CSS = """
     border-top: 1px solid #F1F5F9;
 }
 .mta-kpi-sub {
-    font-size: 11.5px;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-weight: 500;
     color: #64748B;
     line-height: 1.25;
