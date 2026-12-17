@@ -319,6 +319,7 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                     self.assertFalse(slc.slice_name.startswith(("[ETL]", "[ELT]", "[LIVE]")))
                     params = json.loads(slc.params)
                     if slc.viz_type == "big_number_total":
+                        self.assertLessEqual(len(slc.slice_name), 22, slc.slice_name)
                         self.assertLessEqual(params["header_font_size"], 0.35)
                         self.assertLessEqual(params["subheader_font_size"], 0.14)
                     ds = tables_by_id[slc.datasource_id]

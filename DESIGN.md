@@ -152,14 +152,16 @@ Seluruh dashboard berbagi **Bar Navigasi Portal** yang konsisten di bagian atas 
 1. **Struktur `position_json` wajib valid:**
    - Dashboard bertab (`mta-nyc-elt`, `mta-nyc-etl`, `mta-nyc-ridership`): `ROOT_ID` hanya berisi `TABS-*`; bar navigasi diletakkan di baris paling atas tab.
    - Dashboard tunggal tanpa tab (`mta-nyc-live-gtfs`): `ROOT_ID` hanya berisi `GRID_ID`; seluruh `ROW-*` berada di dalam `GRID_ID`.
-2. **Kartu KPI anti-scrollbar:**
-   - Baris KPI memakai 4 kartu sejajar (`width: 3` × 4) atau 3 kartu (`width: 4` × 3), tinggi `20` unit.
-   - Ukuran `header_font_size: 0.32` dan `subheader_font_size: 0.12` (lebih proporsional dari bawaan Superset) + CSS `overflow: hidden` agar tidak pernah muncul scrollbar kecil di sisi kartu.
-3. **Hierarki visual per layar:**
-   - Baris 1: Bar Navigasi Portal + Badge Sumber Aktif (`height: 8–9`).
-   - Baris 2: Strip 3–4 KPI utama (`height: 20`).
-   - Baris 3: Grafik tren utama selebar penuh (`width: 12`, `height: 42`) atau pasangan 6 + 6.
-   - Baris 4+: Perbandingan kategori (horizontal bar dengan nilai) + tabel rincian di bagian bawah.
+2. **Kartu KPI anti-scrollbar & anti-teks berlebih:**
+   - Baris KPI memakai 4 kartu sejajar (`width: 3` × 4) atau 3 kartu (`width: 4` × 3), tinggi `16` unit.
+   - Judul KPI maksimal **2–3 kata** (≤22 karakter) agar selalu 1 baris, sejajar horizontal, dan tidak pernah terpotong `...`.
+   - Tidak memakai subjudul filler yang mengulang judul; subjudul hanya dipakai bila memberi satuan atau konteks penting (`menit`, `detik`, `holdout 28 hari`).
+   - Ukuran `header_font_size: 0.34` dan `subheader_font_size: 0.14` + CSS `overflow: hidden`.
+3. **Hierarki visual per layar (tanpa paragraf pengantar panjang):**
+   - Baris 1: Bar Navigasi Portal **1 baris** (`height: 5`), tanpa paragraf penjelasan teknis di bawahnya.
+   - Baris 2: Strip 3–4 KPI utama (`height: 16`).
+   - Baris 3: Grafik tren utama selebar penuh (`width: 12`, `height: 40–42`) atau pasangan 6 + 6; grafik bulanan memakai `avg_daily_rides` agar bulan parsial tidak menukik palsu; bar horizontal diurutkan terbesar di atas; angka miliar memakai `SMART_NUMBER` (`1.4B`, bukan `1.4G`).
+   - Baris 4+: Tabel rincian diberi lebar penuh (`width: 12`) dengan maksimal 6 kolom inti agar tidak pernah terpotong horizontal.
 
 ---
 
@@ -167,11 +169,11 @@ Seluruh dashboard berbagi **Bar Navigasi Portal** yang konsisten di bagian atas 
 
 1. **Cascading Filter `Borough → Stasiun`:**
    - Filter `Stasiun` wajib memiliki `cascadeParentIds` menunjuk ke filter `Borough`. Memilih `Brooklyn` otomatis menyaring dropdown `Stasiun` hanya untuk stasiun di Brooklyn — mencegah kombinasi mustahil (`No data`).
-2. **Isolasi Scope Waktu Historis vs Prediksi ML:**
+2. **Isolasi Scope Waktu Historis vs Prediksi ML (Maks 6 filter aktif per tab):**
    - `Periode Historis` hanya berlaku pada tab historis (`Ringkasan & Tren`, `Pola Jam & Tarif`, `Keterlambatan GTFS-RT`).
-   - Filter prediksi (`Horizon 1–30 Hari`, `Rentang Hari 1/3/7/14/30`, `Tanggal Prediksi`, `Jam 00–23`, `Tipe Kawasan`, `Status Jam Padat`) hanya berlaku pada tab `Prediksi ML · 30 Hari`, sehingga memilih rentang historis 2025–2026 tidak pernah mengosongkan prediksi masa depan.
-3. **Default Ringan di Live GTFS-RT:**
-   - Rentang default `6 hours ago : now` agar auto-refresh setiap **30 detik** tetap responsif dan tidak membebani PostgreSQL.
+   - Tab `Prediksi ML · 30 Hari` memakai 4 filter khusus (`Rentang Hari 1/3/7/14/30`, `Tanggal Prediksi`, `Jam 00–23`, `Tipe Kawasan`) + 2 filter bersama (`Borough`, `Stasiun`) sehingga sidebar tetap bersih tanpa scrollbar.
+3. **Default Tahan Jeda di Live GTFS-RT:**
+   - Rentang default `24 hours ago : now` dengan auto-refresh **30 detik** agar responsif namun tidak langsung kosong bila stream sempat jeda beberapa jam.
 
 ---
 
