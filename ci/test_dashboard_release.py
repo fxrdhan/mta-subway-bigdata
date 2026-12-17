@@ -202,6 +202,7 @@ class _FakeDashboard:
         self.slices = []
         self.position_json = "{}"
         self.json_metadata = "{}"
+        self.css = ""
 
 
 class _FakeSecurity:
@@ -295,6 +296,16 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                 chart_nodes = [n for n in layout.values() if isinstance(n, dict) and n.get("type") == "CHART"]
                 self.assertEqual({n["meta"]["chartId"] for n in chart_nodes}, slice_ids)
                 meta = json.loads(dash.json_metadata)
+                self.assertIn("#F8FAFC", meta["css"])
+                self.assertEqual(meta["label_colors"]["ETL"], "#1257E3")
+                self.assertEqual(meta["label_colors"]["ELT"], "#0D9488")
+                filters_by_id = {f["id"]: f for f in meta["native_filter_configuration"]}
+                if slug in ("mta-nyc-etl", "mta-nyc-elt"):
+                    pipe = "etl" if slug.endswith("etl") else "elt"
+                    self.assertEqual(
+                        filters_by_id[f"NATIVE_FILTER-{pipe}-station"]["cascadeParentIds"],
+                        [f"NATIVE_FILTER-{pipe}-borough"],
+                    )
                 for flt in meta["native_filter_configuration"]:
                     for target in flt["targets"]:
                         if not target:
@@ -305,7 +316,11 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                         self.assertIn(col_name, cols)
                         self.assertTrue(cols[col_name].filterable)
                 for slc in dash.slices:
+                    self.assertFalse(slc.slice_name.startswith(("[ETL]", "[ELT]", "[LIVE]")))
                     params = json.loads(slc.params)
+                    if slc.viz_type == "big_number_total":
+                        self.assertLessEqual(params["header_font_size"], 0.35)
+                        self.assertLessEqual(params["subheader_font_size"], 0.14)
                     ds = tables_by_id[slc.datasource_id]
                     col_names = {c.column_name for c in ds.columns}
                     metric_names = {m.metric_name for m in ds.metrics}
