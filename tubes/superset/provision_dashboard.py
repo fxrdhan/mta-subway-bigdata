@@ -681,9 +681,9 @@ def service_charts(source):
 
 def position(chart):
     layout, root, add, row, markdown = make_layout_builder(TITLE)
-    markdown("nav-legacy", root, NAV_LINKS, height=6)
     tabs = add("TABS-trend", "TABS", root)
     daily = add("TAB-daily", "TAB", tabs, text="Ringkasan · Harian")
+    markdown("nav-legacy", daily, NAV_LINKS, height=6)
     monthly = add("TAB-monthly", "TAB", tabs, text="Tren bulanan")
     weather = add("TAB-weather", "TAB", tabs, text="Cuaca · ERA5")
     service = add("TAB-service", "TAB", tabs, text="Keterlambatan · GTFS-RT")
@@ -1169,7 +1169,6 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple):
         f"Streaming `{pipe}.gtfs_*` · Batch Prediction ML 30 hari dari `public.mart_ml_forecast`). "
         "Dashboard historis & ML diperbarui otomatis oleh pipeline harian/mingguan (tanpa auto-refresh)."
     )
-    markdown(f"nav-{pipe}", root, f"{NAV_LINKS}\n\n{pipe_note}", height=10)
     tabs = add(f"TABS-{pipe}", "TABS", root)
     t_over = add("TAB-overview", "TAB", tabs, text="Ringkasan & Tren")
     t_hour = add("TAB-hourly", "TAB", tabs, text="Pola Jam & Tarif")
@@ -1177,6 +1176,7 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple):
     t_gtfs = add("TAB-delay", "TAB", tabs, text="Keterlambatan · GTFS-RT")
 
     # Tab 1: Ringkasan & Tren
+    markdown(f"nav-{pipe}", t_over, f"{NAV_LINKS}\n\n{pipe_note}", height=10)
     row(f"{pipe}-kpis", t_over, all_charts, [
         (f"{pipe}_rides", 3), (f"{pipe}_transfers", 3), (f"{pipe}_omny", 3), (f"{pipe}_avg_day", 3),
     ], 22)
@@ -1413,19 +1413,20 @@ def publish_live_gtfs_dashboard(op_db, queries):
 
     all_charts = minute_charts | batch_charts
     layout, root, add, row, markdown = make_layout_builder(LIVE_TITLE)
+    grid = add("GRID_ID", "GRID", root)
     markdown(
-        "nav-live", root,
+        "nav-live", grid,
         f"{NAV_LINKS}\n\n"
         f"**Monitoring Streaming Real-Time (Auto-Refresh setiap {LIVE_REFRESH_SECONDS} detik).** "
         "Halaman ini dipisahkan dari dashboard historis agar refresh otomatis hanya menembak tabel streaming ringan "
         "(`etl.gtfs_delay_minute`, `elt.gtfs_delay_minute`, dan log micro-batch Spark).",
         height=10,
     )
-    row("live-kpis", root, all_charts, [
+    row("live-kpis", grid, all_charts, [
         ("live_obs", 3), ("live_avg_delay", 3), ("live_late_ratio", 3), ("live_batch_latency", 3),
     ], 22)
-    row("live-ts", root, all_charts, [("live_delay_ts", 6), ("live_late_ts", 6)], 44)
-    row("live-bottom", root, all_charts, [("live_top_routes", 6), ("live_batch_table", 6)], 46)
+    row("live-ts", grid, all_charts, [("live_delay_ts", 6), ("live_late_ts", 6)], 44)
+    row("live-bottom", grid, all_charts, [("live_top_routes", 6), ("live_batch_table", 6)], 46)
 
     native_filters = [
         native_filter(

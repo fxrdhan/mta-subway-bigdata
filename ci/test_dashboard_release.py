@@ -288,6 +288,10 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                 self.assertTrue(dash.published)
                 slice_ids = {s.id for s in dash.slices}
                 layout = json.loads(dash.position_json)
+                root_children = layout["ROOT_ID"]["children"]
+                self.assertTrue(root_children)
+                for cid in root_children:
+                    self.assertIn(layout[cid]["type"], {"TABS", "GRID"})
                 chart_nodes = [n for n in layout.values() if isinstance(n, dict) and n.get("type") == "CHART"]
                 self.assertEqual({n["meta"]["chartId"] for n in chart_nodes}, slice_ids)
                 meta = json.loads(dash.json_metadata)
