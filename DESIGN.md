@@ -157,11 +157,14 @@ Seluruh dashboard berbagi **Bar Navigasi Portal** yang konsisten di bagian atas 
    - Judul KPI maksimal **2–3 kata** (≤22 karakter) agar selalu 1 baris, sejajar horizontal, dan tidak pernah terpotong `...`.
    - Tidak memakai subjudul filler yang mengulang judul; subjudul hanya dipakai bila memberi satuan atau konteks penting (`menit`, `detik`, `holdout 28 hari`).
    - Ukuran `header_font_size: 0.34` dan `subheader_font_size: 0.14` + CSS `overflow: hidden`.
-3. **Hierarki visual per layar (tanpa paragraf pengantar panjang):**
+3. **Hierarki visual Cockpit (ala Streamlit, sidebar filter default tertutup `expand_filters: False`):**
    - Baris 1: Bar Navigasi Portal **1 baris** (`height: 5`), tanpa paragraf penjelasan teknis di bawahnya.
-   - Baris 2: Strip 3–4 KPI utama (`height: 16`).
-   - Baris 3: Grafik tren utama selebar penuh (`width: 12`, `height: 40–42`) atau pasangan 6 + 6; grafik bulanan memakai `avg_daily_rides` agar bulan parsial tidak menukik palsu; bar horizontal diurutkan terbesar di atas; angka miliar memakai `SMART_NUMBER` (`1.4B`, bukan `1.4G`).
-   - Baris 4+: Tabel rincian diberi lebar penuh (`width: 12`) dengan maksimal 6 kolom inti agar tidak pernah terpotong horizontal.
+   - Baris 2: Strip 3–4 KPI utama (`height: 15`).
+   - Baris 3 (**Cockpit Utama**):
+     - Tab `Ringkasan`: **Peta Stasiun NYC 428 titik (`deck_scatter`, OSM)** (`width: 7`, warna = klaster K-Means, ukuran = volume harian) + **Top 12 Stasiun Tersibuk** (`width: 5`), diikuti baris **Tren Harian + Rata-rata Harian per Bulan + Donut Porsi Borough**.
+     - Tab `Pola Jam & Tarif`: **Heatmap Kepadatan Jam × Hari (`heatmap_v2`)** (`width: 7`) + **Profil 24 Jam Smooth Spline** (`width: 5`), diikuti **Donut Metode Bayar (`pie`)** + **Kategori Tarif**.
+     - Tab `Prediksi ML · 30 Hari`: **Peta Klaster & Ambang P80 NYC (`deck_scatter`)** (`width: 5`) + **Kurva Prediksi 24 Jam vs Baseline & P80** (`width: 7`), diikuti **Prediksi 30 Hari + Donut Klaster + Gauge Jam Padat (`gauge_chart`)**, lalu **Tabel Jadwal Jam Padat + Evaluasi Model & Gate**.
+     - Dashboard `Live GTFS-RT`: 4 KPI → **Tren Keterlambatan + Kereta Telat + Gauge Tingkat Tepat Waktu** → **Top 12 Rute Terlambat + Tabel Latensi Micro-Batch**.
 
 ---
 

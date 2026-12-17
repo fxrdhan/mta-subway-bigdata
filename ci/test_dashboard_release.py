@@ -331,8 +331,13 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                         self.assertIn(m, metric_names)
                     if "x_axis" in params:
                         self.assertIn(params["x_axis"], col_names)
-                    for g in params.get("groupby", []):
+                    gb = params.get("groupby", [])
+                    for g in ([gb] if isinstance(gb, str) else gb):
                         self.assertIn(g, col_names)
+                if slug in ("mta-nyc-etl", "mta-nyc-elt"):
+                    viz_set = {s.viz_type for s in dash.slices}
+                    self.assertTrue({"deck_scatter", "pie", "gauge_chart", "heatmap_v2"} <= viz_set)
+                    self.assertFalse(meta["expand_filters"])
 
 
 if __name__ == "__main__":
