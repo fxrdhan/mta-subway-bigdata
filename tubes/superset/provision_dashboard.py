@@ -177,6 +177,23 @@ DASHBOARD_CSS = """
     font-size: 13.5px !important;
     letter-spacing: -0.02em;
 }
+.dashboard-component-chart-holder .header-controls {
+    opacity: 0.32;
+    transition: opacity 140ms var(--ease-out);
+}
+@media (hover: none) {
+    .dashboard-component-chart-holder .header-controls {
+        opacity: 0.85;
+    }
+}
+.dashboard-header-container .anticon-sync,
+.dashboard-header-container [aria-label="reload"] {
+    transition: transform 180ms var(--ease-out);
+}
+.dashboard-header-container .anticon-sync:active,
+.dashboard-header-container [aria-label="reload"]:active {
+    transform: scale(0.93);
+}
 /* Custom Editorial KPI Cards: satu sistem warna netral + Cobalt/Signal Red */
 .dashboard-component-chart-holder:has(.mta-kpi) {
     padding: 0 !important;
@@ -426,12 +443,12 @@ DASHBOARD_CSS = """
     display: flex;
     flex-direction: column;
     gap: 5px;
-    animation: mtaEnter 240ms var(--ease-out) both;
+    animation: mtaEnter 180ms var(--ease-out) both;
 }
-.mta-share-item:nth-child(2) { animation-delay: 40ms; }
-.mta-share-item:nth-child(3) { animation-delay: 75ms; }
-.mta-share-item:nth-child(4) { animation-delay: 105ms; }
-.mta-share-item:nth-child(5) { animation-delay: 130ms; }
+.mta-share-item:nth-child(2) { animation-delay: 15ms; }
+.mta-share-item:nth-child(3) { animation-delay: 30ms; }
+.mta-share-item:nth-child(4) { animation-delay: 45ms; }
+.mta-share-item:nth-child(5) { animation-delay: 60ms; }
 .mta-share-head {
     display: flex;
     align-items: baseline;
@@ -576,10 +593,10 @@ DASHBOARD_CSS = """
     padding: 10px 13px;
     background: #FFFFFF;
     transition: border-color 150ms var(--ease-out);
-    animation: mtaEnter 240ms var(--ease-out) both;
+    animation: mtaEnter 180ms var(--ease-out) both;
 }
-.mta-mcard:nth-child(2) { animation-delay: 55ms; }
-.mta-mcard:nth-child(3) { animation-delay: 105ms; }
+.mta-mcard:nth-child(2) { animation-delay: 25ms; }
+.mta-mcard:nth-child(3) { animation-delay: 50ms; }
 .mta-mcard-active {
     border-color: #BFDBFE;
     border-left: 3px solid #0039A6;
@@ -852,14 +869,30 @@ DASHBOARD_CSS = """
 }
 .dashboard-component-tabs .ant-tabs-tab,
 .dashboard-component-tabs .ant-tabs-card > .ant-tabs-nav .ant-tabs-tab {
+    position: relative;
     background: transparent !important;
     border: none !important;
-    border-bottom: 2.5px solid transparent !important;
+    border-bottom: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
-    padding: 9px 2px 9px 2px !important;
-    margin: 0 0 -1px 0 !important;
-    transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 120ms var(--ease-out);
+    padding: 9px 2px 11px 2px !important;
+    margin: 0 !important;
+    transition: color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.dashboard-component-tabs .ant-tabs-tab::after,
+.dashboard-component-tabs .ant-tabs-card > .ant-tabs-nav .ant-tabs-tab::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2.5px;
+    border-radius: 999px;
+    background: #0039A6;
+    transform: scaleX(0);
+    transform-origin: center;
+    opacity: 0;
+    transition: transform 180ms var(--ease-out), opacity 160ms var(--ease-out), background-color 160ms var(--ease-out);
 }
 .dashboard-component-tabs .ant-tabs-tab:active {
     transform: scale(0.98);
@@ -869,16 +902,24 @@ DASHBOARD_CSS = """
     font-weight: 500 !important;
     font-size: 13.5px !important;
     letter-spacing: -0.01em;
+    transition: color 150ms var(--ease-out);
 }
 .dashboard-component-tabs .ant-tabs-tab-active,
 .dashboard-component-tabs .ant-tabs-card > .ant-tabs-nav .ant-tabs-tab-active {
     background: transparent !important;
-    border-bottom-color: #0039A6 !important;
     box-shadow: none !important;
+}
+.dashboard-component-tabs .ant-tabs-tab-active::after,
+.dashboard-component-tabs .ant-tabs-card > .ant-tabs-nav .ant-tabs-tab-active::after {
+    transform: scaleX(1);
+    opacity: 1;
 }
 .dashboard-component-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
     color: #0039A6 !important;
     font-weight: 700 !important;
+}
+.dashboard-component-tabs .ant-tabs-tabpane-active {
+    animation: mtaTabEnter 160ms var(--ease-out) both;
 }
 .dashboard-component-tabs .ant-tabs-ink-bar {
     display: none !important;
@@ -984,11 +1025,34 @@ DASHBOARD_CSS = """
     border-radius: 6px !important;
     font-weight: 600 !important;
     font-size: 12px !important;
+    animation: mtaChipIn 140ms var(--ease-out) both;
 }
 [data-test="filter-bar"] .ant-select-single .ant-select-selection-item {
     background: transparent !important;
     border: none !important;
     color: #0F172A !important;
+    animation: none !important;
+}
+[data-test="filter-bar"] .ant-select-arrow {
+    transition: transform 160ms var(--ease-out);
+}
+[data-test="filter-bar"] .ant-select-open .ant-select-arrow {
+    transform: rotate(180deg);
+}
+[data-test="filter-bar"] .ant-collapse-expand-icon svg {
+    transition: transform 160ms var(--ease-out);
+}
+/* Origin-aware Popovers & Filter Dropdowns (never scale(0)) */
+.ant-select-dropdown,
+.ant-dropdown,
+.ant-popover {
+    transform-origin: top center;
+    animation: mtaPopoverIn 150ms var(--ease-out);
+}
+.ant-select-dropdown {
+    border: 1px solid #E2E8F0 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.16) !important;
 }
 [data-test="filter-bar"] .ant-collapse {
     background: #F8FAFC !important;
@@ -1067,6 +1131,14 @@ DASHBOARD_CSS = """
             0 2px 4px rgba(15, 23, 42, 0.05),
             0 12px 24px -10px rgba(15, 23, 42, 0.14) !important;
     }
+    .dashboard-component-chart-holder:hover .header-controls,
+    .dashboard-component-chart-holder:focus-within .header-controls {
+        opacity: 1;
+    }
+    .dashboard-header-container .anticon-sync:hover,
+    .dashboard-header-container [aria-label="reload"]:hover {
+        transform: rotate(45deg);
+    }
     .mta-nav a:hover {
         color: #FFFFFF !important;
         background: rgba(255, 255, 255, 0.12) !important;
@@ -1075,8 +1147,10 @@ DASHBOARD_CSS = """
         opacity: 1;
         transform: translate(1.5px, -1.5px);
     }
-    .dashboard-component-tabs .ant-tabs-tab:not(.ant-tabs-tab-active):hover {
-        border-bottom-color: #CBD5E1 !important;
+    .dashboard-component-tabs .ant-tabs-tab:not(.ant-tabs-tab-active):hover::after {
+        background: #CBD5E1;
+        transform: scaleX(0.5);
+        opacity: 1;
     }
     .dashboard-component-tabs .ant-tabs-tab:not(.ant-tabs-tab-active):hover .ant-tabs-tab-btn {
         color: #0F172A !important;
@@ -1128,6 +1202,18 @@ DASHBOARD_CSS = """
     from { opacity: 0; transform: translateY(6px); }
     to   { opacity: 1; transform: translateY(0); }
 }
+@keyframes mtaTabEnter {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes mtaPopoverIn {
+    from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes mtaChipIn {
+    from { opacity: 0; transform: scale(0.92); }
+    to   { opacity: 1; transform: scale(1); }
+}
 @keyframes mtaBarReveal {
     from { clip-path: inset(0 100% 0 0); }
     to   { clip-path: inset(0 0 0 0); }
@@ -1139,14 +1225,21 @@ DASHBOARD_CSS = """
 
 /* Aksesibilitas wajib: matikan animasi gerak saat prefers-reduced-motion aktif */
 @media (prefers-reduced-motion: reduce) {
-    .mta-kpi, .mta-share-item, .mta-row, .mta-mcard {
-        animation: mtaFadeOnly 150ms ease both !important;
+    .mta-kpi, .mta-share-item, .mta-row, .mta-mcard,
+    .dashboard-component-tabs .ant-tabs-tabpane-active,
+    .ant-select-dropdown, .ant-dropdown, .ant-popover,
+    [data-test="filter-bar"] .ant-select-selection-item {
+        animation: mtaFadeOnly 140ms ease both !important;
         animation-delay: 0ms !important;
     }
     .mta-rail-fill, .mta-share-bar, .mta-bar-fill, .mta-dot-live::after {
         animation: none !important;
     }
     .dashboard-component-chart-holder:hover,
+    .dashboard-header-container .anticon-sync:hover,
+    .dashboard-header-container .anticon-sync:active,
+    .dashboard-header-container [aria-label="reload"]:hover,
+    .dashboard-header-container [aria-label="reload"]:active,
     .mta-nav a:active,
     .mta-nav a:hover .mta-nav-ext,
     .dashboard-component-tabs .ant-tabs-tab:active,
