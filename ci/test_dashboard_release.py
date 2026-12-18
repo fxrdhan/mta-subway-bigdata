@@ -337,11 +337,19 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                     charts_by_name = {s.slice_name: s.id for s in dash.slices}
                     date_flt = filters_by_id[f"NATIVE_FILTER-{pipe}-ml-date"]
                     hour_flt = filters_by_id[f"NATIVE_FILTER-{pipe}-ml-hour"]
-                    # Selecting 1 date keeps 30-day trend intact; selecting 1 hour keeps 24h curve & daily total intact.
+                    # Selecting 1 date keeps 30-day trend intact; selecting 1 hour keeps 24h curve & daily total intact,
+                    # while updating Perkiraan / Jam, Jam Padat (≥P80), and Top 6 Stasiun Tersibuk.
                     self.assertIn(charts_by_name["Prediksi Harian (30 Hari)"], date_flt["scope"]["excluded"])
                     self.assertIn(charts_by_name["Prediksi 24 Jam vs Baseline & P80"], hour_flt["scope"]["excluded"])
-                    self.assertIn(charts_by_name["Total Prediksi"], hour_flt["scope"]["excluded"])
-                    self.assertIn(charts_by_name["Puncak / Jam"], hour_flt["chartsInScope"])
+                    self.assertIn(charts_by_name["Perkiraan / Hari"], hour_flt["scope"]["excluded"])
+                    self.assertIn(charts_by_name["Perkiraan / Jam"], hour_flt["chartsInScope"])
+                    self.assertIn(charts_by_name["Jam Padat (≥P80)"], hour_flt["chartsInScope"])
+                    self.assertIn(charts_by_name["Top 6 Stasiun Tersibuk (Prediksi / Jam)"], hour_flt["chartsInScope"])
+                    curve_params = json.loads(
+                        next(s for s in dash.slices if s.slice_name == "Prediksi 24 Jam vs Baseline & P80").params
+                    )
+                    self.assertEqual(curve_params["metrics"], ["net_predicted", "net_baseline", "net_peak_threshold"])
+                    self.assertFalse(curve_params["showTooltipTotal"])
                 for flt in meta["native_filter_configuration"]:
                     for target in flt["targets"]:
                         if not target:
@@ -383,10 +391,13 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                         self.assertIn(g, col_names)
                 if slug in ("mta-nyc-etl", "mta-nyc-elt"):
                     viz_set = {s.viz_type for s in dash.slices}
-                    self.assertTrue({"deck_scatter", "pie", "gauge_chart", "handlebars"} <= viz_set)
+                    self.assertTrue({"deck_scatter", "pie", "handlebars"} <= viz_set)
                     self.assertNotIn("heatmap_v2", viz_set)
+                    self.assertNotIn("Jam Padat (%)", {s.slice_name for s in dash.slices})
                     self.assertIn("Distribusi Penumpang Harian per Stasiun", {s.slice_name for s in dash.slices})
                     self.assertFalse(meta["expand_filters"])
+                if slug == "mta-nyc-live-gtfs":
+                    self.assertIn("gauge_chart", {s.viz_type for s in dash.slices})
 
         # Existing operational DB password must not be wiped when MTA_OP_PGPASSWORD is unset.
         op_db_obj = next(d for d in session.store[_FakeDatabase] if d.database_name == provision.OP_DATABASE)

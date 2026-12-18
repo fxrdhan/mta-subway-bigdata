@@ -83,10 +83,13 @@ LABEL_COLORS = {
     "total_predicted": "#0039A6",
     "Total Prediksi": "#0039A6",
     "avg_predicted": "#0039A6",
+    "net_predicted": "#0039A6",
     "Prediksi": "#0039A6",
     "avg_baseline": "#94A3B8",
+    "net_baseline": "#94A3B8",
     "Baseline": "#94A3B8",
     "avg_peak_threshold": "#DC2626",
+    "net_peak_threshold": "#DC2626",
     "Batas P80": "#DC2626",
     "avg_delay_min": "#0039A6",
     "Telat (mnt)": "#0039A6",
@@ -181,6 +184,8 @@ DASHBOARD_CSS = """
     padding: 4px 16px 12px 16px !important;
     box-sizing: border-box !important;
     overflow-x: hidden !important;
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
 }
 .mta-kpi {
     flex: 1 1 auto !important;
@@ -196,7 +201,7 @@ DASHBOARD_CSS = """
     font-variant-numeric: tabular-nums lining-nums;
     box-sizing: border-box !important;
     overflow: hidden !important;
-    animation: mtaEnter 240ms var(--ease-out) both;
+    animation: mtaEnter 180ms var(--ease-out) both;
 }
 .mta-kpi-primary {
     border-top: 3px solid #0039A6;
@@ -462,15 +467,15 @@ DASHBOARD_CSS = """
     justify-content: space-between;
     gap: 10px;
     transition: border-color 150ms var(--ease-out), transform 120ms var(--ease-out);
-    animation: mtaEnter 240ms var(--ease-out) both;
+    animation: mtaEnter 180ms var(--ease-out) both;
 }
-.mta-row:nth-child(2) { animation-delay: 40ms; }
-.mta-row:nth-child(3) { animation-delay: 75ms; }
-.mta-row:nth-child(4) { animation-delay: 105ms; }
-.mta-row:nth-child(5) { animation-delay: 130ms; }
-.mta-row:nth-child(6) { animation-delay: 150ms; }
-.mta-row:nth-child(7) { animation-delay: 170ms; }
-.mta-row:nth-child(8) { animation-delay: 185ms; }
+.mta-row:nth-child(2) { animation-delay: 15ms; }
+.mta-row:nth-child(3) { animation-delay: 30ms; }
+.mta-row:nth-child(4) { animation-delay: 45ms; }
+.mta-row:nth-child(5) { animation-delay: 60ms; }
+.mta-row:nth-child(6) { animation-delay: 75ms; }
+.mta-row:nth-child(7) { animation-delay: 90ms; }
+.mta-row:nth-child(8) { animation-delay: 105ms; }
 .mta-bar-fill {
     position: absolute;
     left: 0;
@@ -479,10 +484,13 @@ DASHBOARD_CSS = """
     background: rgba(0, 57, 166, 0.065);
     pointer-events: none;
     transition: background-color 150ms var(--ease-out);
-    animation: mtaBarReveal 300ms var(--ease-out) 40ms both;
+    animation: mtaBarReveal 240ms var(--ease-out) 30ms both;
 }
 .mta-bar-fill-red {
-    background: rgba(220, 38, 38, 0.07);
+    background: rgba(220, 38, 38, 0.08);
+}
+.mta-bar-fill-green {
+    background: rgba(22, 163, 74, 0.075);
 }
 .mta-row-main {
     position: relative;
@@ -870,9 +878,9 @@ DASHBOARD_CSS = """
     color: #64748B !important;
 }
 [data-test="filter-bar"] > div.open:not([data-test="filter-bar__collapsable"]) > div:first-child {
-    padding: 12px 14px 10px 14px !important;
+    padding: 10px 14px 8px 14px !important;
     border-bottom: 1px solid #EEF2F6;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 [data-test="filter-bar"] > div.open:not([data-test="filter-bar__collapsable"]) > div:first-child span {
     font-size: 13px !important;
@@ -890,14 +898,14 @@ DASHBOARD_CSS = """
     transform: scale(0.95);
 }
 [data-test="filter-bar"] .ant-form-item {
-    margin-bottom: 11px !important;
+    margin-bottom: 8px !important;
 }
 [data-test="filter-bar"] .ant-form-item-label {
-    padding-bottom: 4px !important;
+    padding-bottom: 3px !important;
 }
 [data-test="filter-bar"] .ant-form-item-label > label,
 [data-test="filter-bar"] h4 {
-    font-size: 11px !important;
+    font-size: 10.5px !important;
     font-weight: 700 !important;
     letter-spacing: 0.045em !important;
     text-transform: uppercase !important;
@@ -910,13 +918,13 @@ DASHBOARD_CSS = """
     background: #FFFFFF !important;
     border: 1px solid #DCE2EA !important;
     border-radius: 9px !important;
-    min-height: 36px !important;
+    min-height: 34px !important;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
     transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out) !important;
 }
-[data-test="filter-bar"] .ant-select-focused .ant-select-selector,
+[data-test="filter-bar"] .ant-select-open .ant-select-selector,
 [data-test="filter-bar"] .ant-picker-focused,
-[data-test="filter-bar"] .ant-input:focus {
+[data-test="filter-bar"] .ant-input:focus-visible {
     border-color: #0039A6 !important;
     box-shadow: 0 0 0 3px rgba(0, 57, 166, 0.12) !important;
 }
@@ -1049,7 +1057,10 @@ DASHBOARD_CSS = """
         background: rgba(0, 57, 166, 0.11);
     }
     .mta-row:hover .mta-bar-fill-red {
-        background: rgba(220, 38, 38, 0.11);
+        background: rgba(220, 38, 38, 0.13);
+    }
+    .mta-row:hover .mta-bar-fill-green {
+        background: rgba(22, 163, 74, 0.13);
     }
     .mta-mcard:hover {
         border-color: #CBD5E1;
@@ -2129,6 +2140,12 @@ def ml_datasets(op_db, queries):
         ),
         [
             ("total_predicted", "Total Prediksi", "SUM(predicted_ridership)", ",.0f"),
+            ("net_predicted", "Prediksi",
+             "SUM(predicted_ridership) / NULLIF(COUNT(DISTINCT forecast_day), 0)", ",.0f"),
+            ("net_baseline", "Baseline",
+             "SUM(baseline_ridership) / NULLIF(COUNT(DISTINCT forecast_day), 0)", ",.0f"),
+            ("net_peak_threshold", "Batas P80",
+             "SUM(peak_threshold) / NULLIF(COUNT(DISTINCT forecast_day), 0)", ",.0f"),
             ("avg_predicted", "Prediksi", "AVG(predicted_ridership)", ",.0f"),
             ("max_predicted", "Puncak / Jam", "MAX(predicted_ridership)", ",.0f"),
             ("avg_baseline", "Baseline", "AVG(baseline_ridership)", ",.0f"),
@@ -2136,6 +2153,14 @@ def ml_datasets(op_db, queries):
             ("peak_hours_count", "Jam Padat", "SUM(CASE WHEN is_peak THEN 1 ELSE 0 END)", ",.0f"),
             ("peak_share", "Jam Padat", "AVG(CASE WHEN is_peak THEN 1.0 ELSE 0.0 END)", ".1%"),
             ("peak_pct", "Jam Padat (%)", "100.0 * AVG(CASE WHEN is_peak THEN 1.0 ELSE 0.0 END)", ".1f"),
+            ("daily_pred_fmt", "Perkiraan Harian Teks",
+             "CASE WHEN SUM(predicted_ridership) / NULLIF(COUNT(DISTINCT forecast_day), 0) >= 1e6 "
+             "THEN to_char(SUM(predicted_ridership) / NULLIF(COUNT(DISTINCT forecast_day), 0) / 1e6, 'FM999,990.00') || ' Jt' "
+             "ELSE to_char(COALESCE(SUM(predicted_ridership) / NULLIF(COUNT(DISTINCT forecast_day), 0), 0), 'FM999,999,990') END", ""),
+            ("hourly_pred_fmt", "Perkiraan Jam Teks",
+             "CASE WHEN SUM(predicted_ridership) / NULLIF(COUNT(DISTINCT (forecast_day::text || '-' || hour_of_day::text)), 0) >= 1e6 "
+             "THEN to_char(SUM(predicted_ridership) / NULLIF(COUNT(DISTINCT (forecast_day::text || '-' || hour_of_day::text)), 0) / 1e6, 'FM999,990.00') || ' Jt' "
+             "ELSE to_char(COALESCE(SUM(predicted_ridership) / NULLIF(COUNT(DISTINCT (forecast_day::text || '-' || hour_of_day::text)), 0), 0), 'FM999,999,990') END", ""),
             ("total_pred_fmt", "Total Prediksi Teks",
              "CASE WHEN SUM(predicted_ridership) >= 1e6 THEN to_char(SUM(predicted_ridership)/1e6, 'FM999,990.0') || ' Jt' "
              "ELSE to_char(COALESCE(SUM(predicted_ridership), 0), 'FM999,999,990') END", ""),
@@ -2144,6 +2169,13 @@ def ml_datasets(op_db, queries):
              "to_char(100.0 * COALESCE(AVG(CASE WHEN is_peak THEN 1.0 ELSE 0.0 END), 0), 'FM990.0') || '%'", ""),
             ("avg_pred_fmt", "Prediksi Teks", "to_char(COALESCE(AVG(predicted_ridership), 0), 'FM999,999,990')", ""),
             ("avg_p80_fmt", "Batas P80 Teks", "to_char(COALESCE(AVG(peak_threshold), 0), 'FM999,999,990')", ""),
+            ("station_status", "Status Stasiun",
+             "CASE WHEN AVG(predicted_ridership) >= AVG(peak_threshold) THEN 'PADAT' ELSE 'NORMAL' END", ""),
+            ("station_tone", "Tone Stasiun",
+             "CASE WHEN AVG(predicted_ridership) >= AVG(peak_threshold) THEN 'red' ELSE 'green' END", ""),
+            ("rank_num", "Peringkat", "ROW_NUMBER() OVER (ORDER BY AVG(predicted_ridership) DESC)", ",.0f"),
+            ("rel_bar_pct", "Porsi Bar Relatif",
+             "LEAST(100, GREATEST(12, ROUND(100.0 * AVG(predicted_ridership) / NULLIF(MAX(AVG(predicted_ridership)) OVER (), 0))::int))", ",.0f"),
             ("bar_pct", "Porsi Bar",
              "LEAST(100, GREATEST(16, ROUND(100.0 * AVG(predicted_ridership) / 22000.0)))", ",.0f"),
             ("peak_rail_pct", "Rail Padat",
@@ -2257,12 +2289,12 @@ def shared_ml_charts(forecast_ds, clusters_ds, metrics_ds):
 <div class="mta-list">
 {{#each data}}
   <div class="mta-row">
-    <div class="mta-bar-fill mta-bar-fill-{{peak_tone}}" style="width: {{bar_pct}}%;"></div>
+    <div class="mta-bar-fill mta-bar-fill-{{station_tone}}" style="width: {{rel_bar_pct}}%;"></div>
     <div class="mta-row-main">
-      <span class="mta-pill mta-pill-muted">{{hour_label}}</span>
+      <span class="mta-pill mta-pill-muted">#{{rank_num}}</span>
       <div>
         <div class="mta-row-title">{{station_short}}</div>
-        <div class="mta-row-sub">{{borough}} · {{forecast_label}}</div>
+        <div class="mta-row-sub">{{borough}}</div>
       </div>
     </div>
     <div class="mta-row-right">
@@ -2270,7 +2302,7 @@ def shared_ml_charts(forecast_ds, clusters_ds, metrics_ds):
         <div class="mta-row-num">{{avg_pred_fmt}}</div>
         <div class="mta-row-ref">P80: {{avg_p80_fmt}}</div>
       </div>
-      <span class="mta-pill mta-pill-{{peak_tone}}">{{peak_status}}</span>
+      <span class="mta-pill mta-pill-{{station_tone}}">{{station_status}}</span>
     </div>
   </div>
 {{/each}}
@@ -2325,48 +2357,47 @@ def shared_ml_charts(forecast_ds, clusters_ds, metrics_ds):
 """.strip()
 
     fc_defs = [
-        ("ml_total", "Total Prediksi", "handlebars", {
-            "query_mode": "aggregate", "groupby": [], "metrics": ["total_pred_fmt"], "row_limit": 1,
+        ("ml_total", "Perkiraan / Hari", "handlebars", {
+            "query_mode": "aggregate", "groupby": [], "metrics": ["daily_pred_fmt"], "row_limit": 1,
             "handlebarsTemplate": mta_kpi_template(
-                "primary", "TOTAL PREDIKSI", "total_pred_fmt", "FILTER AKTIF",
-                "Total periode & stasiun terpilih", tag_cls="mta-kpi-tag-primary",
+                "primary", "PERKIRAAN / HARI", "daily_pred_fmt", "24 JAM",
+                "Total harian pada stasiun & tanggal aktif", tag_cls="mta-kpi-tag-primary",
             ),
         }),
-        ("ml_peak", "Puncak / Jam", "handlebars", {
-            "query_mode": "aggregate", "groupby": [], "metrics": ["max_pred_fmt"], "row_limit": 1,
+        ("ml_peak", "Perkiraan / Jam", "handlebars", {
+            "query_mode": "aggregate", "groupby": [], "metrics": ["hourly_pred_fmt"], "row_limit": 1,
             "handlebarsTemplate": mta_kpi_template(
-                "neutral", "BEBAN JAM / PUNCAK", "max_pred_fmt", "PER JAM",
-                "Jam terpilih atau puncak tertinggi",
+                "neutral", "PERKIRAAN / JAM", "hourly_pred_fmt", "JAM AKTIF",
+                "Total penumpang per jam (sinkron kurva 24 jam)",
             ),
         }),
         ("ml_peak_share", "Jam Padat (≥P80)", "handlebars", {
             "query_mode": "aggregate", "groupby": [], "metrics": ["peak_share_fmt", "peak_rail_pct"], "row_limit": 1,
             "handlebarsTemplate": mta_kpi_template(
-                "alert", "JAM PADAT ≥P80", "peak_share_fmt", "RISIKO",
-                "Proporsi jam di atas ambang padat", tag_cls="mta-kpi-tag-alert",
+                "alert", "STASIUN / JAM PADAT", "peak_share_fmt", "≥ BATAS P80",
+                "Proporsi melampaui ambang padat pada filter aktif", tag_cls="mta-kpi-tag-alert",
                 rail_key="peak_rail_pct", rail_cls="mta-rail-fill-alert",
             ),
         }),
-        ("ml_peak_gauge", "Jam Padat (%)", "gauge_chart", gauge_params("peak_pct", max_val=100, suffix="%")),
         ("ml_curve_24h", "Prediksi 24 Jam vs Baseline & P80", "echarts_timeseries_smooth", {
             "x_axis": "hour_of_day",
-            "metrics": ["avg_predicted", "avg_baseline", "avg_peak_threshold"],
+            "metrics": ["net_predicted", "net_baseline", "net_peak_threshold"],
             "groupby": [], "row_limit": 24,
             "x_axis_sort": "hour_of_day", "x_axis_sort_asc": True, "order_desc": False,
             "x_axis_number_format": "02d", "y_axis_format": "SMART_NUMBER",
             "color_scheme": "supersetColors", "show_legend": True, "legendType": "plain",
-            "rich_tooltip": True, "markerEnabled": False,
+            "rich_tooltip": True, "showTooltipTotal": False, "markerEnabled": False,
         }),
         ("ml_daily_30d", "Prediksi Harian (30 Hari)", "echarts_timeseries_smooth", {
             "x_axis": "forecast_day", "time_grain_sqla": "P1D", "x_axis_time_format": "%d/%m",
             "metrics": ["total_predicted"], "groupby": [], "row_limit": 60,
             "y_axis_format": "SMART_NUMBER", "color_scheme": "supersetColors", "show_legend": False,
-            "rich_tooltip": True, "markerEnabled": False, "area": True, "opacity": 0.14,
+            "rich_tooltip": True, "showTooltipTotal": False, "markerEnabled": False, "area": True, "opacity": 0.14,
         }),
-        ("ml_peak_table", "Jadwal Jam Padat Teratas", "handlebars", {
+        ("ml_peak_table", "Top 6 Stasiun Tersibuk (Prediksi / Jam)", "handlebars", {
             "query_mode": "aggregate",
-            "groupby": ["forecast_label", "hour_label", "station_short", "borough", "peak_status", "peak_tone"],
-            "metrics": ["avg_predicted", "avg_pred_fmt", "avg_p80_fmt", "bar_pct"],
+            "groupby": ["station_short", "borough"],
+            "metrics": ["avg_predicted", "avg_pred_fmt", "avg_p80_fmt", "station_status", "station_tone", "rank_num", "rel_bar_pct"],
             "timeseries_limit_metric": "avg_predicted", "order_desc": True,
             "row_limit": 6,
             "handlebarsTemplate": peak_list_tpl,
@@ -2405,13 +2436,17 @@ def shared_ml_charts(forecast_ds, clusters_ds, metrics_ds):
     ]
     return (
         save_charts(forecast_ds, fc_defs, {
-            "ml_total": "Total Prediksi Penumpang",
-            "ml_peak": "Puncak Prediksi per Jam",
+            "ml_total": ("Total Prediksi Penumpang", "Total Prediksi"),
+            "ml_peak": ("Puncak Prediksi per Jam", "Puncak / Jam"),
             "ml_peak_share": "Proporsi Jam Padat (≥P80)",
-            "ml_peak_gauge": "Rasio Jam Padat (≥P80)",
             "ml_curve_24h": "Kurva Prediksi 24 Jam vs Baseline & Ambang P80",
             "ml_daily_30d": "Tren Prediksi Harian (H+1 s.d. H+30)",
-            "ml_peak_table": ("Jadwal Jam Padat (P80) & Detail Prediksi Stasiun", "Jadwal Jam Padat & Prediksi Stasiun", "Jadwal Jam Padat & Prediksi"),
+            "ml_peak_table": (
+                "Jadwal Jam Padat (P80) & Detail Prediksi Stasiun",
+                "Jadwal Jam Padat & Prediksi Stasiun",
+                "Jadwal Jam Padat & Prediksi",
+                "Jadwal Jam Padat Teratas",
+            ),
         }, granularity="forecast_day")
         | save_charts(clusters_ds, cl_defs, {
             "ml_clusters": ("Sebaran Stasiun per Tipe Kawasan (PCA-2 + K-Means)", "Klaster Stasiun (K-Means)", "Proporsi Klaster K-Means"),
@@ -2702,7 +2737,7 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
                 "row_limit": 48, "x_axis_sort": "hour_of_day", "x_axis_sort_asc": True, "order_desc": False,
                 "x_axis_number_format": "02d", "y_axis_format": "SMART_NUMBER",
                 "color_scheme": "supersetColors", "show_legend": True, "legendType": "plain",
-                "rich_tooltip": True, "markerEnabled": False, "area": True, "opacity": 0.12,
+                "rich_tooltip": True, "showTooltipTotal": False, "markerEnabled": False, "area": True, "opacity": 0.12,
             }),
             (f"{pipe}_payment", "Pangsa Metode Bayar", "pie", donut_params("payment_method", "total_rides")),
         ],
@@ -2855,14 +2890,7 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
         (f"{pipe}_ridership_hist", 6), (f"{pipe}_fare_class", 6),
     ], 38)
 
-    # Tab 3: Cockpit Prediksi ML 30 Hari (KPI Editorial, Peta Bersih, Soft-Bar, Benchmark Cards)
-    markdown(
-        f"{pipe}-ml-note", t_ml,
-        '<div class="mta-context"><strong>Model ML Bersama (Layer Silver):</strong> Pilih <strong>Stasiun</strong>, '
-        '<strong>Pilih Tanggal</strong> (30 hari ke depan), dan <strong>Jam (00–23)</strong> di panel filter kiri. '
-        'Kurva 24 jam dan tren 30 hari tetap tampil penuh sebagai konteks saat kamu memfilter jam tertentu.</div>',
-        height=6,
-    )
+    # Tab 3: Cockpit Prediksi ML 30 Hari (CEO-ready: total jaringan atau 1 stasiun, tanpa duplikasi gauge/banner)
     row(f"{pipe}-ml-kpis", t_ml, all_charts, [
         ("ml_total", 3), ("ml_peak", 3), ("ml_peak_share", 3), ("ml_r2", 3),
     ], 14)
@@ -2870,11 +2898,11 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
         ("ml_map", 5), ("ml_curve_24h", 7),
     ], 44)
     row(f"{pipe}-ml-mid", t_ml, all_charts, [
-        ("ml_daily_30d", 4), ("ml_clusters", 4), ("ml_peak_gauge", 4),
+        ("ml_daily_30d", 7), ("ml_clusters", 5),
     ], 34)
     row(f"{pipe}-ml-cards", t_ml, all_charts, [
         ("ml_peak_table", 6), ("ml_metrics_table", 6),
-    ], 52)
+    ], 58)
 
     # Tab 4: Keterlambatan GTFS-RT
     row(f"{pipe}-gtfs-kpis", t_gtfs, all_charts, [
@@ -2885,13 +2913,13 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
     ], 40)
     row(f"{pipe}-gtfs-list", t_gtfs, all_charts, [(f"{pipe}_gtfs_table", 12)], 52)
 
-    # --- Native Filters (Alur simpel ala Streamlit: Stasiun + Pilih Tanggal + Jam tanpa bentrok) ---
+    # --- Native Filters (Alur CEO ala Streamlit: Stasiun + Pilih Tanggal + Jam tanpa bentrok) ---
     hist_charts = list(daily_charts.values()) + list(hourly_charts.values()) + list(fare_charts.values()) + list(gtfs_charts.values())
-    ml_fc_charts = [ml_map[k] for k in ("ml_total", "ml_peak", "ml_peak_share", "ml_peak_gauge", "ml_curve_24h", "ml_daily_30d", "ml_peak_table")]
-    ml_date_charts = [ml_map[k] for k in ("ml_total", "ml_peak", "ml_peak_share", "ml_peak_gauge", "ml_curve_24h", "ml_peak_table")]
+    ml_fc_charts = [ml_map[k] for k in ("ml_total", "ml_peak", "ml_peak_share", "ml_curve_24h", "ml_daily_30d", "ml_peak_table")]
+    ml_date_charts = [ml_map[k] for k in ("ml_total", "ml_peak", "ml_peak_share", "ml_curve_24h", "ml_peak_table")]
     ml_date_excluded = [ml_map[k] for k in ("ml_daily_30d", "ml_map", "ml_clusters", "ml_metrics_table", "ml_r2")]
-    ml_hour_charts = [ml_map[k] for k in ("ml_peak", "ml_peak_table")]
-    ml_hour_excluded = [ml_map[k] for k in ("ml_total", "ml_peak_share", "ml_peak_gauge", "ml_curve_24h", "ml_daily_30d", "ml_map", "ml_clusters", "ml_metrics_table", "ml_r2")]
+    ml_hour_charts = [ml_map[k] for k in ("ml_peak", "ml_peak_share", "ml_peak_table")]
+    ml_hour_excluded = [ml_map[k] for k in ("ml_total", "ml_curve_24h", "ml_daily_30d", "ml_map", "ml_clusters", "ml_metrics_table", "ml_r2")]
     ml_cluster_charts = [ml_map["ml_map"], ml_map["ml_clusters"]]
     borough_filter_id = f"NATIVE_FILTER-{pipe}-borough"
 
@@ -3106,7 +3134,7 @@ def publish_live_gtfs_dashboard(op_db, queries):
                 "x_axis": "observed_minute", "time_grain_sqla": "PT1M", "x_axis_time_format": "%H:%M",
                 "metrics": ["avg_delay_min"], "groupby": ["pipeline"], "row_limit": 5000,
                 "y_axis_format": "+.1f", "color_scheme": "supersetColors", "show_legend": True,
-                "legendType": "plain", "rich_tooltip": True, "area": False,
+                "legendType": "plain", "rich_tooltip": True, "showTooltipTotal": False, "area": False,
             }),
             ("live_late_ts", "Kereta Telat >5 Mnt (per Jam)", "echarts_timeseries_bar", {
                 "x_axis": "observed_minute", "time_grain_sqla": "PT1H", "x_axis_time_format": "%H:%M",
