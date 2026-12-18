@@ -91,9 +91,9 @@ spec:
             - {name: MTA_OP_PGPORT, value: "5432"}
             - {name: MTA_OP_PGDATABASE, value: "mta"}
             - name: MTA_OP_PGUSER
-              valueFrom: {secretKeyRef: {name: mta-app-db, key: username, optional: true}}
+              valueFrom: {secretKeyRef: {name: mta-app-db, key: username}}
             - name: MTA_OP_PGPASSWORD
-              valueFrom: {secretKeyRef: {name: mta-app-db, key: password, optional: true}}
+              valueFrom: {secretKeyRef: {name: mta-app-db, key: password}}
           securityContext:
             runAsUser: 1000
             allowPrivilegeEscalation: false
@@ -109,10 +109,13 @@ spec:
             timeoutSeconds: 5
           volumeMounts:
             - {name: state, mountPath: /state/superset, subPath: superset}
+            - {name: cache, mountPath: /tmp/superset-cache}
             - {name: code, mountPath: /opt/tubes, readOnly: true}
       volumes:
         - name: code
           configMap: {name: mta-superset-code}
+        - name: cache
+          emptyDir: {sizeLimit: 256Mi}
         - name: state
           persistentVolumeClaim: {claimName: mta-superset-state}
 ---

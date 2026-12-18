@@ -311,9 +311,17 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                         [f"NATIVE_FILTER-{pipe}-borough"],
                     )
                     # ML tab uses 1-click dropdowns (filter_select), never a time modal.
-                    for flt in meta["native_filter_configuration"]:
-                        if f"TAB-{pipe}-ml" in flt.get("scope", {}).get("rootPath", []):
-                            self.assertNotEqual(flt["filterType"], "filter_time")
+                    ml_tab_filters = [
+                        flt for flt in meta["native_filter_configuration"]
+                        if "TAB-ml" in flt.get("scope", {}).get("rootPath", [])
+                    ]
+                    self.assertTrue(ml_tab_filters)
+                    for flt in ml_tab_filters:
+                        self.assertNotEqual(flt["filterType"], "filter_time")
+                    bucket_flt = filters_by_id[f"NATIVE_FILTER-{pipe}-ml-bucket"]
+                    self.assertFalse(bucket_flt["controlValues"]["multiSelect"])
+                    self.assertTrue(bucket_flt["controlValues"]["enableEmptyFilter"])
+                    self.assertEqual(bucket_flt["defaultDataMask"]["filterState"]["value"], ["30 Hari"])
                 for flt in meta["native_filter_configuration"]:
                     for target in flt["targets"]:
                         if not target:
@@ -326,8 +334,9 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                 for slc in dash.slices:
                     self.assertFalse(slc.slice_name.startswith(("[ETL]", "[ELT]", "[LIVE]")))
                     params = json.loads(slc.params)
-                    if slc.viz_type == "big_number_total":
+                    if slc.viz_type == "big_number_total" and slug != "mta-nyc-ridership":
                         self.assertLessEqual(len(slc.slice_name), 22, slc.slice_name)
+                    if slc.viz_type == "big_number_total":
                         self.assertLessEqual(params["header_font_size"], 0.35)
                         self.assertLessEqual(params["subheader_font_size"], 0.14)
                     if slc.viz_type == "handlebars":
@@ -335,6 +344,11 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                     if slc.viz_type == "deck_scatter":
                         self.assertIn("World_Light_Gray_Base", params.get("mapbox_style", ""))
                         self.assertFalse(params.get("autozoom", True))
+                    if slc.slice_name == "Keterlambatan · ETL vs ELT":
+                        self.assertGreaterEqual(params["row_limit"], 3000)
+                    if slc.slice_name == "Evaluasi Model & Champion–Challenger Gate":
+                        self.assertIn("trained_at", params["groupby"])
+                        self.assertEqual(params["timeseries_limit_metric"], "trained_epoch")
                     ds = tables_by_id[slc.datasource_id]
                     col_names = {c.column_name for c in ds.columns}
                     metric_names = {m.metric_name for m in ds.metrics}
@@ -351,7 +365,15 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                     viz_set = {s.viz_type for s in dash.slices}
                     self.assertTrue({"deck_scatter", "pie", "gauge_chart", "handlebars"} <= viz_set)
                     self.assertNotIn("heatmap_v2", viz_set)
+                    self.assertIn("Distribusi Penumpang Harian per Stasiun", {s.slice_name for s in dash.slices})
                     self.assertFalse(meta["expand_filters"])
+
+        # Existing operational DB password must not be wiped when MTA_OP_PGPASSWORD is unset.
+        op_db_obj = next(d for d in session.store[_FakeDatabase] if d.database_name == provision.OP_DATABASE)
+        op_db_obj.set_sqlalchemy_uri("postgresql+psycopg2://mta_grafana:existing-secret@pg:5432/mta")
+        with patch.multiple(provision, create=True, db=fake_db, Database=_FakeDatabase):
+            provision.operational_database_connection(env={"MTA_OP_PGHOST": "pg", "MTA_OP_PGUSER": "mta_grafana"})
+        self.assertEqual(op_db_obj.sqlalchemy_uri, "postgresql+psycopg2://mta_grafana:existing-secret@pg:5432/mta")
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 # --- Dashboard slugs & judul ---
 SLUG = "mta-nyc-ridership"
-TITLE = "MTA NYC · Snapshot ERA5 (Jan–Feb 2026)"
+TITLE = "Penumpang MTA New York · Januari–Februari 2026"
 
 ETL_SLUG = "mta-nyc-etl"
 ETL_TITLE = "Dashboard ETL · MTA Subway NYC"
@@ -245,6 +245,49 @@ DASHBOARD_CSS = """
     margin: 2px 0;
     white-space: nowrap;
     font-feature-settings: "tnum", "lnum", "cv11";
+}
+.mta-kpi-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 2px 0;
+}
+.mta-kpi-side {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+.mta-kpi-side-lbl {
+    font-family: var(--mta-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+.mta-side-etl { color: #0039A6; }
+.mta-side-elt { color: #0F766E; }
+.mta-kpi-side-val {
+    font-size: clamp(16px, 1.35vw, 20px);
+    font-weight: 700;
+    color: #0F172A;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    white-space: nowrap;
+    font-feature-settings: "tnum", "lnum", "cv11";
+}
+.mta-context {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-left: 3px solid #0039A6;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #334155;
+}
+.mta-context strong {
+    color: #0F172A;
+    font-weight: 600;
 }
 .mta-kpi-foot {
     display: flex;
@@ -496,6 +539,16 @@ DASHBOARD_CSS = """
     border-color: #BFDBFE;
     border-left: 3px solid #0039A6;
     background: linear-gradient(180deg, #F8FAFF 0%, #FFFFFF 100%);
+}
+.mta-mcard-rejected {
+    border-color: #FECACA;
+    border-left: 3px solid #DC2626;
+    background: linear-gradient(180deg, #FEF2F2 0%, #FFFFFF 100%);
+}
+.mta-mcard-date {
+    font-family: var(--mta-mono);
+    font-size: 10.5px;
+    color: #64748B;
 }
 .mta-mcard-etl { border-left: 3px solid #0039A6; }
 .mta-mcard-elt { border-left: 3px solid #0F766E; }
@@ -783,14 +836,14 @@ def portal_nav_markdown(active_slug):
     """Bar navigasi portal obsidian 1 baris tanpa warna pelangi."""
     items = [
         (ELT_SLUG, "ELT · Utama", False),
-        (ETL_SLUG, "ETL · Pembanding", False),
+        (ETL_SLUG, "ETL · Snapshot", False),
         (LIVE_SLUG, "Live GTFS-RT · 30 dtk", True),
         (SLUG, "Arsip Cuaca ERA5", False),
     ]
     hints = {
-        ELT_SLUG: "701 Hari · dbt Mart + ML 30 Hari",
-        ETL_SLUG: "701 Hari · Verifikasi Parity ETL",
-        LIVE_SLUG: "Streaming Real-Time ETL vs ELT",
+        ELT_SLUG: "Batch Harian (DuckDB + MinIO) · skema public + ML 30 Hari",
+        ETL_SLUG: "Snapshot ETL (skema etl · jadwal terpisah) + ML 30 Hari",
+        LIVE_SLUG: "Perbandingan Streaming Spark ETL vs ELT (30 dtk)",
         SLUG: "Analisis Hujan ERA5 · Jan–Feb 2026",
     }
     links = []
@@ -809,6 +862,27 @@ def portal_nav_markdown(active_slug):
         '  </div>'
         f'  <span class="mta-nav-hint">{hints.get(active_slug, "")}</span>'
         '</div>'
+    )
+
+
+def mta_compare_kpi_template(accent, kicker, etl_key, elt_key, tag_text, sub_text, *, tag_cls="mta-kpi-tag"):
+    """Kartu KPI perbandingan berdampingan ETL vs ELT (tanpa penjumlahan ganda)."""
+    return (
+        "{{#each data}}"
+        f'<div class="mta-kpi mta-kpi-{accent}">'
+        '  <div class="mta-kpi-top">'
+        f'    <span class="mta-kpi-kicker">{kicker}</span>'
+        f'    <span class="mta-kpi-tag {tag_cls}">{tag_text}</span>'
+        '  </div>'
+        '  <div class="mta-kpi-pair">'
+        f'    <div class="mta-kpi-side"><span class="mta-kpi-side-lbl mta-side-etl">ETL</span><span class="mta-kpi-side-val">{{{{{etl_key}}}}}</span></div>'
+        f'    <div class="mta-kpi-side"><span class="mta-kpi-side-lbl mta-side-elt">ELT</span><span class="mta-kpi-side-val">{{{{{elt_key}}}}}</span></div>'
+        '  </div>'
+        '  <div class="mta-kpi-foot">'
+        f'    <span class="mta-kpi-sub">{sub_text}</span>'
+        '  </div>'
+        '</div>'
+        "{{/each}}"
     )
 
 
@@ -892,6 +966,7 @@ SELECT
         ELSE 'Lainnya'
     END AS cluster_label,
     f.ridership::bigint AS rides,
+    LEAST((FLOOR(GREATEST(f.ridership, 0) / 2000.0)::int * 2000), 30000)::int AS rides_bin,
     f.transfers::bigint AS transfer_rides,
     f.omny_ridership::bigint AS omny_rides,
     GREATEST(f.ridership - f.omny_ridership, 0)::bigint AS non_omny_rides
@@ -961,54 +1036,57 @@ LEFT JOIN {r_schema}.dim_station AS s ON s.station_complex_id = gs.station_compl
 
     queries["superset_ml_forecast"] = """
 SELECT
-    forecast_date::timestamp AS forecast_day,
-    to_char(forecast_date, 'DD Mon') || ' (' ||
-        CASE day_of_week
+    f.forecast_date::timestamp AS forecast_day,
+    to_char(f.forecast_date, 'DD Mon') || ' (' ||
+        CASE f.day_of_week
             WHEN 1 THEN 'Sen' WHEN 2 THEN 'Sel' WHEN 3 THEN 'Rab'
             WHEN 4 THEN 'Kam' WHEN 5 THEN 'Jum' WHEN 6 THEN 'Sab'
             ELSE 'Min'
-        END || CASE WHEN is_holiday THEN ' · Libur' ELSE '' END || ')' AS forecast_label,
-    horizon_day,
-    CASE
-        WHEN horizon_day = 1 THEN '1 · Besok (1 Hari)'
-        WHEN horizon_day <= 3 THEN '2 · 3 Hari'
-        WHEN horizon_day <= 7 THEN '3 · 7 Hari'
-        WHEN horizon_day <= 14 THEN '4 · 14 Hari'
-        ELSE '5 · 30 Hari'
-    END AS horizon_bucket,
-    hour_of_day,
-    lpad(hour_of_day::text, 2, '0') || ':00' AS hour_label,
-    CASE day_of_week
+        END || CASE WHEN f.is_holiday THEN ' · Libur' ELSE '' END || ')' AS forecast_label,
+    f.horizon_day,
+    b.horizon_bucket,
+    f.hour_of_day,
+    lpad(f.hour_of_day::text, 2, '0') || ':00' AS hour_label,
+    CASE f.day_of_week
         WHEN 1 THEN 'Senin' WHEN 2 THEN 'Selasa' WHEN 3 THEN 'Rabu'
         WHEN 4 THEN 'Kamis' WHEN 5 THEN 'Jumat' WHEN 6 THEN 'Sabtu'
         ELSE 'Minggu'
     END AS day_name,
-    station_complex_id,
-    station_complex,
+    f.station_complex_id,
+    f.station_complex,
     CASE
-        WHEN length(trim(regexp_replace(station_complex, '\\s*\\([^)]*\\)', '', 'g'))) > 26
-        THEN left(trim(regexp_replace(station_complex, '\\s*\\([^)]*\\)', '', 'g')), 25) || '…'
-        ELSE trim(regexp_replace(station_complex, '\\s*\\([^)]*\\)', '', 'g'))
+        WHEN f.station_complex ILIKE 'Times Sq-42 St%' THEN 'Times Sq-42 St'
+        WHEN length(trim(regexp_replace(f.station_complex, '\\s*\\([^)]*\\)', '', 'g'))) > 26
+        THEN left(trim(regexp_replace(f.station_complex, '\\s*\\([^)]*\\)', '', 'g')), 25) || '…'
+        ELSE trim(regexp_replace(f.station_complex, '\\s*\\([^)]*\\)', '', 'g'))
     END AS station_short,
-    borough,
-    cluster_id,
-    CASE cluster_label
+    f.borough,
+    f.cluster_id,
+    CASE f.cluster_label
         WHEN 'Commercial core' THEN 'Kawasan Perkantoran'
         WHEN 'Mixed and transfer hubs' THEN 'Pusat Transit'
         WHEN 'Residential' THEN 'Kawasan Permukiman'
-        ELSE cluster_label
+        ELSE f.cluster_label
     END AS cluster_label,
-    CASE WHEN is_peak THEN 'PADAT' ELSE 'NORMAL' END AS peak_status,
-    CASE WHEN is_peak THEN 'red' ELSE 'green' END AS peak_tone,
-    CASE WHEN is_holiday THEN 'Libur AS' ELSE 'Biasa' END AS holiday_status,
-    is_peak,
-    is_holiday,
-    is_bridge_day,
-    predicted_ridership,
-    baseline_ridership,
-    peak_threshold,
-    trained_at
-FROM public.mart_ml_forecast
+    CASE WHEN f.is_peak THEN 'PADAT' ELSE 'NORMAL' END AS peak_status,
+    CASE WHEN f.is_peak THEN 'red' ELSE 'green' END AS peak_tone,
+    CASE WHEN f.is_holiday THEN 'Libur AS' ELSE 'Biasa' END AS holiday_status,
+    f.is_peak,
+    f.is_holiday,
+    f.is_bridge_day,
+    f.predicted_ridership,
+    f.baseline_ridership,
+    f.peak_threshold,
+    f.trained_at
+FROM public.mart_ml_forecast AS f
+JOIN (
+    VALUES
+        ('1 Hari', 1),
+        ('3 Hari', 3),
+        ('7 Hari', 7),
+        ('14 Hari', 14),
+        ('30 Hari', 30)
+) AS b(horizon_bucket, max_h) ON f.horizon_day <= b.max_h
 """.strip()
 
     queries["superset_ml_clusters"] = """
@@ -1039,11 +1117,24 @@ WHERE s.latitude IS NOT NULL AND s.longitude IS NOT NULL
 SELECT
     name,
     trained_at,
+    to_char(trained_at AT TIME ZONE 'Asia/Jakarta', 'DD Mon YYYY HH24:MI') || ' WIB' AS trained_label,
     data_start,
     data_end,
-    CASE WHEN is_current THEN 'CHAMPION AKTIF' ELSE 'ARSIP' END AS model_status,
-    CASE WHEN is_current THEN 'mta-mcard-active' ELSE '' END AS card_cls,
-    CASE WHEN is_current THEN 'mta-pill-green' ELSE 'mta-pill-muted' END AS badge_cls,
+    CASE
+        WHEN is_current THEN 'CHAMPION AKTIF'
+        WHEN NOT gate_passed THEN 'DITOLAK GATE'
+        ELSE 'ARSIP'
+    END AS model_status,
+    CASE
+        WHEN is_current THEN 'mta-mcard-active'
+        WHEN NOT gate_passed THEN 'mta-mcard-rejected'
+        ELSE ''
+    END AS card_cls,
+    CASE
+        WHEN is_current THEN 'mta-pill-green'
+        WHEN NOT gate_passed THEN 'mta-pill-red'
+        ELSE 'mta-pill-muted'
+    END AS badge_cls,
     is_current,
     gate_passed,
     gate_reason,
@@ -1133,12 +1224,14 @@ FROM elt.gtfs_transform_batch
 # Helper koneksi, dataset, dan chart Superset
 # =============================================================================
 
-def _database_connection(name, uri):
+def _database_connection(name, uri, *, preserve_if_no_password=False):
     database = db.session.query(Database).filter_by(database_name=name).one_or_none()
-    if database is None:
+    is_new = database is None
+    if is_new:
         database = Database(database_name=name, expose_in_sqllab=False)
         db.session.add(database)
-    database.set_sqlalchemy_uri(uri)
+    if is_new or not preserve_if_no_password:
+        database.set_sqlalchemy_uri(uri)
     db.session.flush()
     return database
 
@@ -1147,8 +1240,10 @@ def database_connection():
     return _database_connection(DATABASE, DB_URI)
 
 
-def operational_database_connection():
-    return _database_connection(OP_DATABASE, operational_db_uri())
+def operational_database_connection(env=None):
+    env = os.environ if env is None else env
+    has_creds = bool(env.get("MTA_OP_DB_URI", "").strip() or env.get("MTA_OP_PGPASSWORD", ""))
+    return _database_connection(OP_DATABASE, operational_db_uri(env), preserve_if_no_password=not has_creds)
 
 
 def dataset(
@@ -1257,7 +1352,7 @@ def save_charts(source, definitions, previous_titles=None, *, granularity="servi
 
 
 def nyc_map_params(metric_name, *, dimension="cluster_label", multiplier=0.015, min_radius=4, max_radius=18):
-    """Peta fokus NYC murni tanpa label jalan/kota luar (Carto Positron Light No-Labels)."""
+    """Peta fokus NYC murni tanpa label jalan/kota luar (Esri World Light Gray Base)."""
     return {
         "mapbox_style": NYC_MAP_STYLE,
         "spatial": {"latCol": "latitude", "lonCol": "longitude", "type": "latlong"},
@@ -1371,12 +1466,19 @@ def native_filter(
     cascade_parent_ids=None,
     multi_select=True,
     default_time_range=None,
+    default_values=None,
+    enable_empty_filter=False,
 ):
     default_mask = {"extraFormData": {}, "filterState": {}, "ownState": {}}
     if default_time_range:
         default_mask["extraFormData"] = {"time_range": default_time_range}
         default_mask["filterState"] = {"value": default_time_range}
-    control_values = {"enableEmptyFilter": False}
+    elif default_values and targets and targets[0].get("column"):
+        col_name = targets[0]["column"]["name"]
+        vals = list(default_values)
+        default_mask["extraFormData"] = {"filters": [{"col": col_name, "op": "IN", "val": vals}]}
+        default_mask["filterState"] = {"value": vals, "label": ", ".join(str(v) for v in vals)}
+    control_values = {"enableEmptyFilter": enable_empty_filter}
     if kind == "filter_select":
         control_values.update({"defaultToFirstItem": False, "multiSelect": multi_select})
     return {
@@ -1520,44 +1622,43 @@ def service_dataset(database):
 
 def charts(source):
     cards = [
-        ("rides", "Total penumpang", "total_rides", ",.0f"),
-        ("transfers", "Total transfer", "total_transfers", ",.0f"),
-        ("omny", "Pangsa OMNY", "omny_share", ".1%"),
-        ("monthly_delta", "Februari vs Januari", "month_delta", "+.1%"),
+        ("rides", "Total penumpang", "total_rides", ",.0f", "Perjalanan masuk jaringan"),
+        ("transfers", "Total transfer", "total_transfers", ",.0f", "Tercakup dalam total penumpang"),
+        ("omny", "Pangsa OMNY", "omny_share", ".1%", "OMNY ÷ total penumpang"),
+        ("monthly_delta", "Februari vs Januari", "month_delta", "+.1%", "Perubahan total pada filter aktif"),
     ]
     definitions = [
-        (key, title, "big_number_total", {"metric": metric, "y_axis_format": fmt})
-        for key, title, metric, fmt in cards
+        (key, title, "big_number_total", {"metric": metric, "y_axis_format": fmt, "subheader": caption})
+        for key, title, metric, fmt, caption in cards
     ]
     common = {
         "metrics": ["total_rides"], "groupby": [], "row_limit": 1000, "show_legend": False,
-        "y_axis_format": "SMART_NUMBER", "color_scheme": "supersetColors", "rich_tooltip": True,
+        "y_axis_format": ".2s", "color_scheme": "supersetColors", "rich_tooltip": True,
     }
     for key, title, grain, date_format in (
-        ("daily", "Penumpang Harian (Jan–Feb 2026)", "P1D", "%d %b"),
-        ("monthly", "Penumpang Bulanan (Jan–Feb 2026)", "P1M", "%b %Y"),
+        ("daily", "Rata-rata penumpang harian lebih tinggi di Februari", "P1D", "%d %b"),
+        ("monthly", "Total penumpang bulanan lebih tinggi di Januari", "P1M", "%b %Y"),
     ):
-        definitions.append((key, title, "echarts_timeseries_smooth", common | {
+        definitions.append((key, title, "echarts_timeseries_line", common | {
             "x_axis": "service_day", "time_grain_sqla": grain, "x_axis_time_format": date_format,
-            "markerEnabled": grain == "P1M", "area": grain == "P1D", "opacity": 0.14,
+            "markerEnabled": grain == "P1M",
         }))
     definitions.extend([
-        ("histogram", "Distribusi Penumpang per Observasi", "echarts_timeseries_bar", common | {
+        ("histogram", "84,7% observasi berisi 0–49 penumpang", "echarts_timeseries_bar", common | {
             "x_axis": "rides_bin", "metrics": ["fact_observations"], "row_limit": 50,
             "x_axis_sort": "rides_bin", "x_axis_sort_asc": True, "order_desc": False,
             "x_axis_number_format": ",d", "orientation": "vertical",
         }),
-        ("borough", "Penumpang per Borough", "echarts_timeseries_bar", common | {
+        ("borough", "Manhattan mencatat 55,6% penumpang", "echarts_timeseries_bar", common | {
             "x_axis": "borough", "row_limit": 10, "orientation": "horizontal", "show_value": True,
-            "timeseries_limit_metric": "total_rides", "order_desc": True,
-            "x_axis_sort": "total_rides", "x_axis_sort_asc": True,
+            "x_axis_sort": "total_rides", "x_axis_sort_asc": False,
         }),
     ])
     previous_titles = {
-        "daily": ("Pergerakan penumpang harian", "Rata-rata penumpang harian lebih tinggi di Februari"),
-        "monthly": ("Volume penumpang per bulan", "Total penumpang bulanan lebih tinggi di Januari"),
-        "histogram": ("Distribusi penumpang per observasi", "84,7% observasi berisi 0–49 penumpang"),
-        "borough": ("Perbandingan penumpang per borough", "Manhattan mencatat 55,6% penumpang"),
+        "daily": ("Pergerakan penumpang harian", "Penumpang Harian (Jan–Feb 2026)"),
+        "monthly": ("Volume penumpang per bulan", "Penumpang Bulanan (Jan–Feb 2026)"),
+        "histogram": ("Distribusi penumpang per observasi", "Distribusi Penumpang per Observasi"),
+        "borough": ("Perbandingan penumpang per borough", "Penumpang per Borough"),
     }
     return save_charts(source, definitions, previous_titles)
 
@@ -1567,12 +1668,12 @@ def weather_charts(source):
     comparison = {
         "x_axis": "local_hour", "metrics": averages, "groupby": [], "row_limit": 50,
         "x_axis_sort": "local_hour", "x_axis_sort_asc": True, "order_desc": False,
-        "x_axis_number_format": "02d", "y_axis_format": "SMART_NUMBER",
+        "x_axis_number_format": "02d", "y_axis_format": ".2s",
         "color_scheme": "supersetColors", "show_legend": True, "rich_tooltip": True,
         "orientation": "vertical",
     }
     definitions = [
-        (key, f"{day_type} · Rata-rata per Jam", "echarts_timeseries_bar", comparison | {
+        (key, f"{day_type} · Rata-rata penumpang per jam", "echarts_timeseries_bar", comparison | {
             "adhoc_filters": [{
                 "clause": "WHERE", "expressionType": "SIMPLE",
                 "subject": "day_type", "operator": "==", "comparator": day_type,
@@ -1581,7 +1682,7 @@ def weather_charts(source):
         for key, day_type in (("weather_weekday", "Hari kerja"), ("weather_weekend", "Akhir pekan"))
     ]
     definitions.append((
-        "weather_samples", "Sampel Jam & Selisih Rata-rata", "table", {
+        "weather_samples", "Jumlah jam sampel dan selisih rata-rata", "table", {
             "query_mode": "aggregate", "groupby": ["day_type", "local_hour"],
             "metrics": [*averages, "hours_rain", "hours_dry", "rain_delta"],
             "timeseries_limit_metric": "hours_rain", "order_desc": True,
@@ -1595,24 +1696,24 @@ def weather_charts(source):
         },
     ))
     return save_charts(source, definitions, {
-        "weather_weekday": "Hari kerja · Rata-rata penumpang per jam",
-        "weather_weekend": "Akhir pekan · Rata-rata penumpang per jam",
-        "weather_samples": "Jumlah jam sampel dan selisih rata-rata",
+        "weather_weekday": "Hari kerja · Rata-rata per Jam",
+        "weather_weekend": "Akhir pekan · Rata-rata per Jam",
+        "weather_samples": "Sampel Jam & Selisih Rata-rata",
     })
 
 
 def service_charts(source):
     metrics = ["delayed_rides", "reference_rides"]
     definitions = [
-        ("service_pairs", "Stasiun × Jam", "big_number_total",
+        ("service_pairs", "Stasiun × jam dengan pembanding", "big_number_total",
          {"metric": "paired_hours", "y_axis_format": ",d"}),
-        ("service_actual", "Saat Terlambat", "big_number_total",
+        ("service_actual", "Rata-rata saat ada keterlambatan", "big_number_total",
          {"metric": "delayed_rides", "y_axis_format": ",.1f"}),
-        ("service_reference", "Jam Acuan", "big_number_total",
+        ("service_reference", "Rata-rata pada jam acuan", "big_number_total",
          {"metric": "reference_rides", "y_axis_format": ",.1f"}),
     ]
     for key, condition in (("service_rain", "Hujan"), ("service_dry", "Kering")):
-        definitions.append((key, f"{condition} · Penumpang per Jam", "echarts_timeseries_bar", {
+        definitions.append((key, f"{condition} · Penumpang per stasiun per jam", "echarts_timeseries_bar", {
             "x_axis": "local_hour", "metrics": metrics, "groupby": [], "row_limit": 48,
             "x_axis_sort": "local_hour", "x_axis_sort_asc": True, "order_desc": False,
             "x_axis_number_format": "02d", "y_axis_format": ",.0f", "show_legend": True,
@@ -1620,37 +1721,71 @@ def service_charts(source):
             "adhoc_filters": [{"clause": "WHERE", "expressionType": "SIMPLE", "operator": "==",
                                "subject": "weather_condition", "comparator": condition}],
         }))
-    definitions.append(("service_groups", "Perbandingan Cuaca & Jenis Hari", "table", {
+    definitions.append(("service_groups", "Perbandingan menurut cuaca dan jenis hari", "table", {
         "query_mode": "aggregate", "groupby": ["weather_condition", "day_type"],
         "metrics": ["paired_hours", *metrics, "service_delta"], "row_limit": 10,
         "timeseries_limit_metric": "paired_hours", "order_desc": True, "show_cell_bars": False,
         "column_config": {"service_delta": {"d3NumberFormat": "+.1%"}},
     }))
     return save_charts(source, definitions, {
-        "service_pairs": "Stasiun × jam dengan pembanding",
-        "service_actual": ("Penumpang saat ada keterlambatan", "Rata-rata saat ada keterlambatan"),
-        "service_reference": ("Penumpang pada jam acuan", "Rata-rata pada jam acuan"),
-        "service_rain": "Hujan · Penumpang per stasiun per jam",
-        "service_dry": "Kering · Penumpang per stasiun per jam",
-        "service_groups": "Perbandingan menurut cuaca dan jenis hari",
+        "service_pairs": "Stasiun × Jam",
+        "service_actual": ("Penumpang saat ada keterlambatan", "Saat Terlambat"),
+        "service_reference": ("Penumpang pada jam acuan", "Jam Acuan"),
+        "service_rain": "Hujan · Penumpang per Jam",
+        "service_dry": "Kering · Penumpang per Jam",
+        "service_groups": "Perbandingan Cuaca & Jenis Hari",
     })
 
 
 def position(chart):
     layout, root, add, row, markdown = make_layout_builder(TITLE)
     tabs = add("TABS-trend", "TABS", root)
-    daily = add("TAB-daily", "TAB", tabs, text="Ringkasan")
-    monthly = add("TAB-monthly", "TAB", tabs, text="Bulanan")
+    daily = add("TAB-daily", "TAB", tabs, text="Ringkasan · Harian")
+    monthly = add("TAB-monthly", "TAB", tabs, text="Tren bulanan")
     weather = add("TAB-weather", "TAB", tabs, text="Cuaca · ERA5")
     service = add("TAB-service", "TAB", tabs, text="Keterlambatan · GTFS-RT")
-    markdown("nav-legacy", daily, portal_nav_markdown(SLUG), height=5)
-    row("kpis", daily, chart, [("rides", 3), ("transfers", 3), ("omny", 3), ("monthly_delta", 3)], 15)
-    row("daily", daily, chart, [("daily", 12)], 40)
+    nav_html = portal_nav_markdown(SLUG)
+    markdown("nav-legacy-daily", daily, nav_html, height=5)
+    row("kpis", daily, chart, [("rides", 3), ("transfers", 3), ("omny", 3), ("monthly_delta", 3)], 23)
+    markdown(
+        "context-daily", daily,
+        '<div class="mta-context">Judul temuan merujuk ke seluruh snapshot. Angka dan grafik mengikuti filter aktif. '
+        'Histogram memakai interval 50 penumpang dan menggabungkan nilai ≥1.000.</div>',
+        height=6,
+    )
+    row("daily", daily, chart, [("daily", 12)], 39)
     row("details", daily, chart, [("histogram", 7), ("borough", 5)], 40)
+
+    markdown("nav-legacy-monthly", monthly, nav_html, height=5)
+    markdown(
+        "context-monthly", monthly,
+        '<div class="mta-context">Judul temuan merujuk ke seluruh snapshot. Angka dan grafik mengikuti filter aktif.</div>',
+        height=6,
+    )
     row("monthly", monthly, chart, [("monthly", 12)], 48)
+
+    markdown("nav-legacy-weather", weather, nav_html, height=5)
+    markdown(
+        "context-weather", weather,
+        '<div class="mta-context"><strong>Bandingkan penumpang pada jam New York dan jenis hari yang sama.</strong> '
+        'Hujan berarti ERA5 mencatat curah hujan di atas 0 mm. Kering berarti tanpa presipitasi. '
+        'Grafik menampilkan pasangan dengan sampel di kedua kondisi. Lihat jumlah jam sampel di tabel.</div>',
+        height=9,
+    )
     row("weather-charts", weather, chart, [("weather_weekday", 6), ("weather_weekend", 6)], 48)
     row("weather-samples", weather, chart, [("weather_samples", 12)], 54)
-    row("service-kpis", service, chart, [("service_pairs", 4), ("service_actual", 4), ("service_reference", 4)], 15)
+
+    markdown("nav-legacy-service", service, nav_html, height=5)
+    markdown(
+        "context-service", service,
+        '<div class="mta-context"><strong>Satu sampel berarti satu stasiun dalam satu jam dengan minimal satu '
+        'kedatangan lebih dari 5 menit di atas jadwal.</strong> Acuan memakai jam tanpa keterlambatan sebesar itu '
+        'di stasiun, jam lokal, jenis hari dan cuaca yang sama selama Januari–Februari. Filter periode memilih '
+        'sampel, acuan tetap. Waktu tiba merupakan estimasi GTFS-RT dari Subway Data NYC. Selisih bersifat '
+        'deskriptif.</div>',
+        height=11,
+    )
+    row("service-kpis", service, chart, [("service_pairs", 4), ("service_actual", 4), ("service_reference", 4)], 20)
     row("service-groups", service, chart, [("service_groups", 12)], 32)
     row("service-weather", service, chart, [("service_rain", 6), ("service_dry", 6)], 47)
     return layout
@@ -1804,6 +1939,7 @@ def ml_datasets(op_db, queries):
         [
             ("name", "Model", "TEXT"),
             ("trained_at", "Training", "TIMESTAMPTZ"),
+            ("trained_label", "Waktu Training", "TEXT"),
             ("data_start", "Awal Data", "TIMESTAMP"),
             ("data_end", "Akhir Data", "TIMESTAMP"),
             ("model_status", "Status", "TEXT"),
@@ -1829,15 +1965,16 @@ def ml_datasets(op_db, queries):
             ("silhouette_k4", "Sil k=4", "DOUBLE PRECISION"),
             ("silhouette_k5", "Sil k=5", "DOUBLE PRECISION"),
         ],
-        ("name", "trained_at", "model_status", "card_cls", "badge_cls", "is_current", "gate_passed", "gate_reason"),
+        ("name", "trained_at", "trained_label", "model_status", "card_cls", "badge_cls", "is_current", "gate_passed", "gate_reason"),
         [
             ("active_r2", "R²", "MAX(r2) FILTER (WHERE is_current)", ".4f"),
             ("active_r2_fmt", "R² Teks", "to_char(COALESCE(MAX(r2) FILTER (WHERE is_current), 0), 'FM0.0000')", ""),
             ("avg_mae", "MAE", "AVG(mae)", ",.2f"),
             ("avg_r2", "R²", "AVG(r2)", ".4f"),
-            ("mae_fmt", "MAE Teks", "to_char(AVG(mae), 'FM990.00')", ""),
-            ("rmse_fmt", "RMSE Teks", "to_char(AVG(rmse), 'FM990.00')", ""),
-            ("wmape_fmt", "WMAPE Teks", "to_char(100.0 * AVG(wmape), 'FM990.00') || '%'", ""),
+            ("trained_epoch", "Urutan Waktu", "MAX(EXTRACT(EPOCH FROM trained_at))", ",.0f"),
+            ("mae_fmt", "MAE Teks", "to_char(AVG(mae), 'FM999,990.00')", ""),
+            ("rmse_fmt", "RMSE Teks", "to_char(AVG(rmse), 'FM999,990.00')", ""),
+            ("wmape_fmt", "WMAPE Teks", "to_char(AVG(wmape), 'FM9990.00') || '%'", ""),
             ("r2_fmt", "R² Kartu", "to_char(AVG(r2), 'FM0.0000')", ""),
             ("f1_fmt", "Peak F1 Teks", "to_char(AVG(peak_f1), 'FM0.0000')", ""),
             ("sil_fmt", "Sil k=3 Teks", "to_char(AVG(silhouette_k3), 'FM0.0000')", ""),
@@ -1888,6 +2025,7 @@ def shared_ml_charts(forecast_ds, clusters_ds, metrics_ds):
       <div class="mta-mcard-title-grp">
         <span class="mta-mcard-name">{{name}}</span>
         <span class="mta-pill {{badge_cls}}">{{model_status}}</span>
+        <span class="mta-mcard-date">{{trained_label}}</span>
       </div>
       <div class="mta-mcard-hero">
         <span class="mta-mcard-r2-lbl">R²</span>
@@ -1996,9 +2134,9 @@ def shared_ml_charts(forecast_ds, clusters_ds, metrics_ds):
         }),
         ("ml_metrics_table", "Evaluasi Model & Champion–Challenger Gate", "handlebars", {
             "query_mode": "aggregate",
-            "groupby": ["name", "model_status", "card_cls", "badge_cls"],
-            "metrics": ["avg_r2", "mae_fmt", "rmse_fmt", "wmape_fmt", "r2_fmt", "f1_fmt", "sil_fmt", "r2_bar_pct"],
-            "timeseries_limit_metric": "avg_r2", "order_desc": True,
+            "groupby": ["name", "trained_at", "trained_label", "model_status", "card_cls", "badge_cls"],
+            "metrics": ["trained_epoch", "mae_fmt", "rmse_fmt", "wmape_fmt", "r2_fmt", "f1_fmt", "sil_fmt", "r2_bar_pct"],
+            "timeseries_limit_metric": "trained_epoch", "order_desc": True,
             "row_limit": 5,
             "handlebarsTemplate": model_cards_tpl,
         }),
@@ -2046,16 +2184,18 @@ def pipeline_datasets(op_db, pipe, queries):
             ("longitude", "Longitude", "DOUBLE PRECISION"),
             ("cluster_label", "Tipe Kawasan", "TEXT"),
             ("rides", "Penumpang", "BIGINT"),
+            ("rides_bin", "Interval Penumpang Harian", "INTEGER"),
             ("transfer_rides", "Transfer", "BIGINT"),
             ("omny_rides", "OMNY", "BIGINT"),
             ("non_omny_rides", "Non-OMNY", "BIGINT"),
         ],
         (
             "service_day", "year", "month", "day_type", "station_complex_id", "station_complex",
-            "station_short", "borough", "cluster_label", "latitude", "longitude",
+            "station_short", "borough", "cluster_label", "latitude", "longitude", "rides_bin",
         ),
         [
             ("total_rides", "Penumpang", "SUM(rides)", ",.0f"),
+            ("station_day_obs", "Stasiun × Hari", "COUNT(*)", ",.0f"),
             ("total_transfers", "Transfer", "SUM(transfer_rides)", ",.0f"),
             ("omny_share", "Pangsa OMNY", "COALESCE(SUM(omny_rides), 0)::numeric / NULLIF(SUM(rides), 0)", ".1%"),
             ("avg_daily_rides", "Rata-rata / Hari", "SUM(rides)::numeric / NULLIF(COUNT(DISTINCT service_day), 0)", ",.0f"),
@@ -2195,6 +2335,11 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
 </div>
 """.strip()
 
+    source_sub = (
+        "Skema public · update harian otomatis (DuckDB + MinIO)"
+        if pipe == "elt"
+        else "Skema etl · snapshot jalur ETL (jadwal terpisah)"
+    )
     daily_charts = save_charts(
         daily_ds,
         [
@@ -2202,7 +2347,7 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
                 "query_mode": "aggregate", "groupby": [], "metrics": ["rides_fmt"], "row_limit": 1,
                 "handlebarsTemplate": mta_kpi_template(
                     "primary", "TOTAL PENUMPANG", "rides_fmt", f"JALUR {tag}",
-                    "Akumulasi penuh 701 hari operasi", tag_cls="mta-kpi-tag-primary",
+                    source_sub, tag_cls="mta-kpi-tag-primary",
                 ),
             }),
             (f"{pipe}_transfers", "Total Transfer", "handlebars", {
@@ -2252,6 +2397,11 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
                 "timeseries_limit_metric": "total_rides", "order_desc": True,
                 "row_limit": 6,
                 "handlebarsTemplate": borough_share_tpl,
+            }),
+            (f"{pipe}_ridership_hist", "Distribusi Penumpang Harian per Stasiun", "echarts_timeseries_bar", common_line | {
+                "x_axis": "rides_bin", "metrics": ["station_day_obs"], "row_limit": 40,
+                "x_axis_sort": "rides_bin", "x_axis_sort_asc": True, "order_desc": False,
+                "x_axis_number_format": "SMART_NUMBER", "orientation": "vertical",
             }),
         ],
         previous_titles={
@@ -2420,7 +2570,8 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
     t_gtfs = add("TAB-delay", "TAB", tabs, text="Keterlambatan · GTFS-RT")
 
     # Tab 1: Cockpit Ringkasan
-    markdown(f"nav-{pipe}", t_over, portal_nav_markdown(slug), height=5)
+    nav_html = portal_nav_markdown(slug)
+    markdown(f"nav-{pipe}-over", t_over, nav_html, height=5)
     row(f"{pipe}-kpis", t_over, all_charts, [
         (f"{pipe}_rides", 3), (f"{pipe}_transfers", 3), (f"{pipe}_omny", 3), (f"{pipe}_avg_day", 3),
     ], 14)
@@ -2431,7 +2582,8 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
         (f"{pipe}_trend_daily", 4), (f"{pipe}_trend_monthly", 4), (f"{pipe}_borough", 4),
     ], 38)
 
-    # Tab 2: Pola Waktu & Tarif (mudah dipahami orang awam, tanpa heatmap)
+    # Tab 2: Pola Waktu, Distribusi & Tarif (mudah dipahami orang awam, tanpa heatmap)
+    markdown(f"nav-{pipe}-hour", t_hour, nav_html, height=5)
     row(f"{pipe}-day-zone", t_hour, all_charts, [
         (f"{pipe}_weekday_bar", 6), (f"{pipe}_timezone_bar", 6),
     ], 40)
@@ -2439,10 +2591,19 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
         (f"{pipe}_hourly_profile", 7), (f"{pipe}_payment", 5),
     ], 40)
     row(f"{pipe}-fare-row", t_hour, all_charts, [
-        (f"{pipe}_fare_class", 12),
-    ], 34)
+        (f"{pipe}_ridership_hist", 6), (f"{pipe}_fare_class", 6),
+    ], 38)
 
     # Tab 3: Cockpit Prediksi ML 30 Hari (KPI Editorial, Peta Bersih, Soft-Bar, Benchmark Cards)
+    markdown(f"nav-{pipe}-ml", t_ml, nav_html, height=5)
+    markdown(
+        f"{pipe}-ml-note", t_ml,
+        '<div class="mta-context"><strong>Model ML Bersama (Layer Silver):</strong> Prediksi 30 hari '
+        '(<code>mart_ml_forecast</code>), klaster K-Means, dan riwayat metrik berasal dari 1 model terlatih '
+        'bersama yang ditampilkan pada dashboard ELT dan ETL. Pilih <strong>Rentang Prediksi</strong> '
+        '(1 / 3 / 7 / 14 / 30 Hari kumulatif) di panel filter kiri.</div>',
+        height=6,
+    )
     row(f"{pipe}-ml-kpis", t_ml, all_charts, [
         ("ml_total", 3), ("ml_peak", 3), ("ml_peak_share", 3), ("ml_r2", 3),
     ], 14)
@@ -2454,24 +2615,10 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
     ], 34)
     row(f"{pipe}-ml-cards", t_ml, all_charts, [
         ("ml_peak_table", 7), ("ml_metrics_table", 5),
-    ], 46)
+    ], 48)
 
     # Tab 4: Keterlambatan GTFS-RT
-    markdown(
-        f"{pipe}-gtfs-link", t_gtfs,
-        f'<div class="mta-nav">'
-        f'  <div class="mta-nav-left">'
-        f'    <span class="mta-nav-mark">GTFS</span>'
-        f'    <span class="mta-nav-brand">ARSIP · {tag}</span>'
-        f'    <div class="mta-nav-links">'
-        f'      <span class="mta-nav-active">Ringkasan Historis</span>'
-        f'      <a href="/superset/dashboard/{LIVE_SLUG}/"><span class="mta-dot-live"></span>Buka Monitoring Live 30 Detik →</a>'
-        f'    </div>'
-        f'  </div>'
-        f'  <span class="mta-nav-hint">Pembanding jadwal statis vs real-time</span>'
-        f'</div>',
-        height=5,
-    )
+    markdown(f"nav-{pipe}-gtfs", t_gtfs, nav_html, height=5)
     row(f"{pipe}-gtfs-kpis", t_gtfs, all_charts, [
         (f"{pipe}_gtfs_obs", 4), (f"{pipe}_gtfs_delay", 4), (f"{pipe}_gtfs_routes", 4),
     ], 14)
@@ -2519,6 +2666,7 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
             f"{pipe}-ml-bucket", "Rentang Prediksi", "filter_select",
             [{"datasetId": forecast_ds.id, "column": {"name": "horizon_bucket"}}],
             ml_fc_charts, ["TAB-ml"], root_path=["TAB-ml"],
+            multi_select=False, default_values=["30 Hari"], enable_empty_filter=True,
         ),
         native_filter(
             f"{pipe}-ml-date", "Pilih Tanggal", "filter_select",
@@ -2586,10 +2734,22 @@ def publish_live_gtfs_dashboard(op_db, queries):
             ("max_delay_min", "Maks (mnt)", "MAX(max_delay_s) / 60.0", "+.1f"),
             ("total_stopped", "Di Peron", "SUM(stopped_at)", ",.0f"),
             ("obs_fmt", "Observasi Teks", "to_char(COALESCE(SUM(observations), 0), 'FM999,999,990')", ""),
+            ("etl_obs_fmt", "Observasi ETL",
+             "to_char(COALESCE(SUM(observations) FILTER (WHERE pipeline = 'ETL'), 0), 'FM999,999,990')", ""),
+            ("elt_obs_fmt", "Observasi ELT",
+             "to_char(COALESCE(SUM(observations) FILTER (WHERE pipeline = 'ELT'), 0), 'FM999,999,990')", ""),
             ("delay_fmt", "Telat Teks",
-             "to_char(COALESCE(SUM(sum_delay_s) / NULLIF(SUM(delay_observations), 0) / 60.0, 0), 'FMSG990.00') || ' mnt'", ""),
+             "to_char(COALESCE(SUM(sum_delay_s) / NULLIF(SUM(delay_observations), 0) / 60.0, 0), 'FMSG9990.00') || ' mnt'", ""),
+            ("etl_delay_fmt", "Telat ETL",
+             "to_char(COALESCE((SUM(sum_delay_s) FILTER (WHERE pipeline = 'ETL')) / NULLIF(SUM(delay_observations) FILTER (WHERE pipeline = 'ETL'), 0) / 60.0, 0), 'FMSG9990.00') || ' mnt'", ""),
+            ("elt_delay_fmt", "Telat ELT",
+             "to_char(COALESCE((SUM(sum_delay_s) FILTER (WHERE pipeline = 'ELT')) / NULLIF(SUM(delay_observations) FILTER (WHERE pipeline = 'ELT'), 0) / 60.0, 0), 'FMSG9990.00') || ' mnt'", ""),
             ("late_fmt", "Proporsi Telat Teks",
              "to_char(100.0 * COALESCE(SUM(late_observations)::numeric / NULLIF(SUM(delay_observations), 0), 0), 'FM990.0') || '%'", ""),
+            ("etl_late_fmt", "Telat >5 Mnt ETL",
+             "to_char(100.0 * COALESCE((SUM(late_observations) FILTER (WHERE pipeline = 'ETL'))::numeric / NULLIF(SUM(delay_observations) FILTER (WHERE pipeline = 'ETL'), 0), 0), 'FM990.0') || '%'", ""),
+            ("elt_late_fmt", "Telat >5 Mnt ELT",
+             "to_char(100.0 * COALESCE((SUM(late_observations) FILTER (WHERE pipeline = 'ELT'))::numeric / NULLIF(SUM(delay_observations) FILTER (WHERE pipeline = 'ELT'), 0), 0), 'FM990.0') || '%'", ""),
             ("late_rail_pct", "Rail Telat",
              "LEAST(100, GREATEST(4, ROUND(100.0 * COALESCE(SUM(late_observations)::numeric / NULLIF(SUM(delay_observations), 0), 0))))", ",.0f"),
         ],
@@ -2624,8 +2784,12 @@ def publish_live_gtfs_dashboard(op_db, queries):
             ("avg_duration_s", "Durasi (dtk)", "AVG(duration_s)", ".2f"),
             ("avg_latency_s", "Latensi (dtk)", "AVG(e2e_latency_s)", ".1f"),
             ("latest_batch", "Batch Akhir", "MAX(batch_id)", ",.0f"),
-            ("latency_fmt", "Latensi Teks", "to_char(COALESCE(AVG(e2e_latency_s), 0), 'FM990.0') || ' dtk'", ""),
-            ("duration_fmt", "Durasi Teks", "to_char(COALESCE(AVG(duration_s), 0), 'FM990.00') || ' dtk'", ""),
+            ("latency_fmt", "Latensi Teks", "to_char(COALESCE(AVG(e2e_latency_s), 0), 'FM999,990.0') || ' dtk'", ""),
+            ("etl_latency_fmt", "Latensi ETL",
+             "to_char(COALESCE(AVG(e2e_latency_s) FILTER (WHERE pipeline = 'ETL'), 0), 'FM999,990.0') || ' dtk'", ""),
+            ("elt_latency_fmt", "Latensi ELT",
+             "to_char(COALESCE(AVG(e2e_latency_s) FILTER (WHERE pipeline = 'ELT'), 0), 'FM999,990.0') || ' dtk'", ""),
+            ("duration_fmt", "Durasi Teks", "to_char(COALESCE(AVG(duration_s), 0), 'FM999,990.00') || ' dtk'", ""),
             ("batches_fmt", "Batch Teks", "to_char(COUNT(*), 'FM999,990')", ""),
             ("msgs_fmt", "Pesan Teks", "to_char(COALESCE(SUM(messages), 0), 'FM999,999,990')", ""),
         ],
@@ -2659,31 +2823,30 @@ def publish_live_gtfs_dashboard(op_db, queries):
         minute_ds,
         [
             ("live_obs", "Observasi", "handlebars", {
-                "query_mode": "aggregate", "groupby": [], "metrics": ["obs_fmt"], "row_limit": 1,
-                "handlebarsTemplate": mta_kpi_template(
-                    "primary", "OBSERVASI KERETA", "obs_fmt", "24 JAM",
-                    "Total telemetri masuk · ETL + ELT", tag_cls="mta-kpi-tag-primary",
+                "query_mode": "aggregate", "groupby": [], "metrics": ["etl_obs_fmt", "elt_obs_fmt"], "row_limit": 1,
+                "handlebarsTemplate": mta_compare_kpi_template(
+                    "primary", "OBSERVASI KERETA", "etl_obs_fmt", "elt_obs_fmt", "24 JAM",
+                    "Telemetri masuk per jalur (tidak dijumlah ganda)", tag_cls="mta-kpi-tag-primary",
                 ),
             }),
             ("live_avg_delay", "Telat (Mnt)", "handlebars", {
-                "query_mode": "aggregate", "groupby": [], "metrics": ["delay_fmt"], "row_limit": 1,
-                "handlebarsTemplate": mta_kpi_template(
-                    "neutral", "RATA-RATA TELAT", "delay_fmt", "DEV. JADWAL",
-                    "Selisih terhadap jadwal statis MTA",
+                "query_mode": "aggregate", "groupby": [], "metrics": ["etl_delay_fmt", "elt_delay_fmt"], "row_limit": 1,
+                "handlebarsTemplate": mta_compare_kpi_template(
+                    "neutral", "RATA-RATA TELAT", "etl_delay_fmt", "elt_delay_fmt", "DEV. JADWAL",
+                    "Selisih terhadap jadwal statis MTA per jalur",
                 ),
             }),
             ("live_late_ratio", "Telat >5 Mnt", "handlebars", {
-                "query_mode": "aggregate", "groupby": [], "metrics": ["late_fmt", "late_rail_pct"], "row_limit": 1,
-                "handlebarsTemplate": mta_kpi_template(
-                    "alert", "KERETA TELAT >5 MNT", "late_fmt", "GANGGUAN",
-                    "Ambang keterlambatan signifikan MTA", tag_cls="mta-kpi-tag-alert",
-                    rail_key="late_rail_pct", rail_cls="mta-rail-fill-alert",
+                "query_mode": "aggregate", "groupby": [], "metrics": ["etl_late_fmt", "elt_late_fmt"], "row_limit": 1,
+                "handlebarsTemplate": mta_compare_kpi_template(
+                    "alert", "KERETA TELAT >5 MNT", "etl_late_fmt", "elt_late_fmt", "GANGGUAN",
+                    "Proporsi kereta melewati ambang 5 menit", tag_cls="mta-kpi-tag-alert",
                 ),
             }),
             ("live_ontime_gauge", "Tepat Waktu (%)", "gauge_chart", gauge_params("ontime_pct", max_val=100, suffix="%")),
             ("live_delay_ts", "Keterlambatan · ETL vs ELT", "echarts_timeseries_smooth", {
                 "x_axis": "observed_minute", "time_grain_sqla": "PT1M", "x_axis_time_format": "%H:%M",
-                "metrics": ["avg_delay_min"], "groupby": ["pipeline"], "row_limit": 1500,
+                "metrics": ["avg_delay_min"], "groupby": ["pipeline"], "row_limit": 5000,
                 "y_axis_format": "+.1f", "color_scheme": "supersetColors", "show_legend": True,
                 "legendType": "plain", "rich_tooltip": True, "area": False,
             }),
@@ -2727,10 +2890,10 @@ def publish_live_gtfs_dashboard(op_db, queries):
         batch_ds,
         [
             ("live_batch_latency", "Latensi (Dtk)", "handlebars", {
-                "query_mode": "aggregate", "groupby": [], "metrics": ["latency_fmt"], "row_limit": 1,
-                "handlebarsTemplate": mta_kpi_template(
-                    "neutral", "LATENSI STREAMING", "latency_fmt", "LIVE 30 DTK",
-                    "Waktu end-to-end feed → PostgreSQL", tag_cls="mta-kpi-tag-ok",
+                "query_mode": "aggregate", "groupby": [], "metrics": ["etl_latency_fmt", "elt_latency_fmt"], "row_limit": 1,
+                "handlebarsTemplate": mta_compare_kpi_template(
+                    "neutral", "LATENSI STREAMING E2E", "etl_latency_fmt", "elt_latency_fmt", "LIVE 30 DTK",
+                    "Feed GTFS-RT → PostgreSQL per jalur", tag_cls="mta-kpi-tag-ok",
                 ),
             }),
             ("live_batch_table", "Kesehatan & Latensi Micro-Batch", "handlebars", {

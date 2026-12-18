@@ -85,7 +85,7 @@ rounded:
 
 | Dashboard | Slug | Refresh | Fungsi Utama |
 | --- | --- | --- | --- |
-| **Dashboard ELT · Utama** | `mta-nyc-elt` | Batch harian (`0`) | Dashboard operasional utama jalur **ELT** (raw masuk PostgreSQL lalu ditransformasi dbt) — data penuh **701 hari** (428 stasiun), Pola Waktu & Tarif, **Prediksi ML 30 hari**, dan arsip keterlambatan GTFS-RT. |
-| **Dashboard ETL · Pembanding** | `mta-nyc-etl` | Batch harian (`0`) | Dashboard pembanding jalur **ETL** (transformasi di PySpark/Python sebelum masuk PostgreSQL) — dipakai untuk memverifikasi kesetaraan (*parity*) 100% antara hasil ETL dan ELT. |
-| **Live GTFS-RT · 30 dtk** | `mta-nyc-live-gtfs` | Auto-refresh **30 detik** | Pemantauan kereta real-time: keterlambatan per menit, kereta telat >5 menit, tingkat tepat waktu, dan perbandingan latensi micro-batch streaming **ETL vs ELT**. |
-| **Arsip Cuaca ERA5** | `mta-nyc-ridership` | Arsip (`0`) | Dashboard arsip khusus periode **Jan–Feb 2026** untuk analisis dampak **cuaca hujan (ERA5)** dan arsip keterlambatan GTFS-RT awal (dipertahankan untuk kompatibilitas rilis Tubes). |
+| **Dashboard ELT · Utama** | `mta-nyc-elt` | Batch harian (`0`) | Dashboard operasional utama jalur **ELT** (`public`, batch harian **DuckDB + MinIO Parquet**) — data penuh **701+ hari** (428 stasiun), Pola Waktu, Distribusi & Tarif, **Prediksi ML 30 hari** (1 model bersama layer silver), dan keterlambatan GTFS-RT. |
+| **Dashboard ETL · Snapshot** | `mta-nyc-etl` | Batch (`0`) | Dashboard pembanding jalur **ETL** (`etl`, snapshot jalur ETL dengan jadwal pembaruan terpisah dari `public`) — menampilkan metrik ridership, distribusi, keterlambatan GTFS-RT `etl.*`, dan **Prediksi ML 30 hari** bersama. |
+| **Live GTFS-RT · 30 dtk** | `mta-nyc-live-gtfs` | Auto-refresh **30 detik** | Perbandingan streaming **Spark ETL vs Spark ELT** real-time: KPI berdampingan ETL vs ELT (tanpa penjumlahan ganda), keterlambatan per menit (`row_limit: 5000`), kereta telat >5 menit, tingkat tepat waktu, dan latensi micro-batch. |
+| **Arsip Cuaca ERA5** | `mta-nyc-ridership` | Arsip (`0`) | Dashboard arsip khusus periode **Jan–Feb 2026** untuk analisis dampak **cuaca hujan (ERA5)** dan arsip keterlambatan GTFS-RT awal (judul temuan & konteks laporan dipertahankan utuh, dilengkapi nav bar portal). |
