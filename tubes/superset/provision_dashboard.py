@@ -186,7 +186,7 @@ DASHBOARD_CSS = """
     flex: 1 1 auto !important;
     height: 100% !important;
     width: 100% !important;
-    padding: 15px 18px 13px 18px !important;
+    padding: 13px 14px 11px 14px !important;
     margin: 0 !important;
     display: flex !important;
     flex-direction: column !important;
@@ -213,31 +213,37 @@ DASHBOARD_CSS = """
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 6px;
+    min-width: 0;
 }
 .mta-kpi-kicker {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
-    letter-spacing: 0.055em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: #64748B;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
 .mta-kpi-tag {
     font-family: var(--mta-mono);
-    font-size: 10.5px;
+    font-size: 9.5px;
     font-weight: 600;
     color: #475569;
     background: #F1F5F9;
-    padding: 2px 7px;
-    border-radius: 6px;
+    padding: 2px 6px;
+    border-radius: 5px;
     letter-spacing: 0.01em;
     white-space: nowrap;
+    flex-shrink: 0;
 }
 .mta-kpi-tag-primary { background: rgba(0, 57, 166, 0.09); color: #0039A6; }
 .mta-kpi-tag-alert   { background: rgba(220, 38, 38, 0.10); color: #B91C1C; }
 .mta-kpi-tag-ok      { background: rgba(22, 163, 74, 0.10); color: #15803D; }
 .mta-kpi-val {
-    font-size: clamp(22px, 1.9vw, 27px);
+    font-size: clamp(20px, 1.65vw, 26px);
     font-weight: 700;
     color: #0F172A;
     letter-spacing: -0.035em;
@@ -629,7 +635,7 @@ DASHBOARD_CSS = """
     color: #0F172A;
 }
 
-/* Navigasi Portal Obsidian Minimalis (tanpa warna-warni pelangi) */
+/* Navigasi Portal Obsidian Minimalis — Level 1 (pindah 4 dashboard URL di atas sub-tab) */
 .dashboard-markdown,
 .dashboard-markdown > div,
 .dashboard-markdown > div > div,
@@ -644,23 +650,31 @@ DASHBOARD_CSS = """
 .dashboard-markdown p {
     margin: 0 !important;
 }
+[data-test="grid-content"] > div:has(.mta-nav) {
+    margin-bottom: 6px !important;
+}
 .mta-nav {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 8px 12px;
+    min-height: 44px;
     background: #0F172A !important;
     border-radius: 12px;
-    padding: 7px 12px;
+    padding: 7px 14px;
     color: #CBD5E1 !important;
     font-size: 12.5px !important;
     line-height: 1.35 !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
 }
 .mta-nav-left {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
+    min-width: 0;
 }
 .mta-nav-mark {
     font-family: var(--mta-mono);
@@ -674,21 +688,26 @@ DASHBOARD_CSS = """
     font-size: 10.5px;
     font-weight: 700;
     letter-spacing: 0.06em;
+    flex-shrink: 0;
 }
 .mta-nav-brand {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
+    font-family: var(--mta-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #94A3B8 !important;
     padding-right: 10px;
     border-right: 1px solid rgba(255, 255, 255, 0.14);
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 .mta-nav-links {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 4px;
+    min-width: 0;
 }
 .mta-nav-active {
     display: inline-flex;
@@ -696,73 +715,261 @@ DASHBOARD_CSS = """
     gap: 6px;
     color: #0F172A !important;
     background: #FFFFFF !important;
-    padding: 4px 12px;
+    padding: 4px 11px;
     border-radius: 8px;
     font-weight: 700 !important;
     font-size: 12px !important;
+    white-space: nowrap;
 }
 .mta-nav a {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     color: #CBD5E1 !important;
     font-weight: 500 !important;
     font-size: 12px !important;
     text-decoration: none !important;
-    padding: 4px 10px;
+    padding: 4px 9px;
     border-radius: 8px;
     background: transparent !important;
+    white-space: nowrap;
     transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 120ms var(--ease-out);
 }
 .mta-nav a:active {
     transform: scale(0.97);
 }
+.mta-nav-ext {
+    font-size: 10.5px;
+    line-height: 1;
+    opacity: 0.55;
+    display: inline-block;
+    transition: transform 140ms var(--ease-out), opacity 140ms var(--ease-out);
+}
 .mta-nav-hint {
     font-family: var(--mta-mono);
     font-size: 11px;
     color: #94A3B8 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 1;
+}
+@media (max-width: 1280px) {
+    .mta-nav-hint {
+        display: none !important;
+    }
 }
 
-/* Segmented Pill Tabs (menggantikan tab garis bawah bawaan Superset) */
-.dashboard-component-tabs .ant-tabs-nav {
+/* Editorial Underline Sub-Tabs — Level 2 (pindah instan dalam 1 dashboard, terpisah jelas dari Portal Bar) */
+.dashboard-component-tabs,
+.grid-container .dashboard-component-tabs {
     background: transparent !important;
-    border-bottom: none !important;
-    padding: 6px 0 10px 0 !important;
-    margin-bottom: 4px !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+.dashboard-component-tabs .dashboard-component-tabs-content {
+    background: transparent !important;
+    padding: 14px 0 0 0 !important;
+}
+.dashboard-component-tabs .ant-tabs-nav,
+.dashboard-component-tabs .ant-tabs-card > .ant-tabs-nav {
+    background: transparent !important;
+    border-bottom: 1px solid #E2E8F0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
 }
 .dashboard-component-tabs .ant-tabs-nav::before {
-    border-bottom: none !important;
+    border-bottom: 1px solid #E2E8F0 !important;
 }
 .dashboard-component-tabs .ant-tabs-nav-list {
-    background: #E9EDF3 !important;
-    padding: 4px !important;
-    border-radius: 11px !important;
-    gap: 4px !important;
+    background: transparent !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    gap: 22px !important;
 }
-.dashboard-component-tabs .ant-tabs-tab {
-    padding: 6px 14px !important;
-    margin: 0 !important;
-    border-radius: 8px !important;
-    transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out);
+.dashboard-component-tabs .ant-tabs-tab,
+.dashboard-component-tabs .ant-tabs-card > .ant-tabs-nav .ant-tabs-tab {
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 2.5px solid transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 9px 2px 9px 2px !important;
+    margin: 0 0 -1px 0 !important;
+    transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 120ms var(--ease-out);
 }
 .dashboard-component-tabs .ant-tabs-tab:active {
-    transform: scale(0.97);
+    transform: scale(0.98);
 }
 .dashboard-component-tabs .ant-tabs-tab .ant-tabs-tab-btn {
-    color: #475569 !important;
-    font-weight: 600 !important;
-    font-size: 13px !important;
+    color: #64748B !important;
+    font-weight: 500 !important;
+    font-size: 13.5px !important;
+    letter-spacing: -0.01em;
 }
-.dashboard-component-tabs .ant-tabs-tab-active {
-    background: #FFFFFF !important;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+.dashboard-component-tabs .ant-tabs-tab-active,
+.dashboard-component-tabs .ant-tabs-card > .ant-tabs-nav .ant-tabs-tab-active {
+    background: transparent !important;
+    border-bottom-color: #0039A6 !important;
+    box-shadow: none !important;
 }
 .dashboard-component-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
-    color: #0F172A !important;
+    color: #0039A6 !important;
     font-weight: 700 !important;
 }
 .dashboard-component-tabs .ant-tabs-ink-bar {
     display: none !important;
+}
+
+/* Panel Filter Kiri (Restyle Vertical Sidebar agar rapi, modern, dan selaras Cobalt/Slate) */
+[data-test="dashboard-filters-panel"] {
+    background: #FAFBFC !important;
+    border-right: 1px solid #E5E7EB !important;
+    font-family: var(--mta-sans);
+}
+[data-test="dashboard-filters-panel"] [data-test="filter-bar"] > div.open:not([data-test="filter-bar__collapsable"]) {
+    background: #FAFBFC !important;
+    border-right: 1px solid #E5E7EB !important;
+    border-bottom: none !important;
+}
+[data-test="filter-bar__collapsable"] {
+    background: #FFFFFF !important;
+    border-right: 1px solid #E5E7EB !important;
+    transition: background-color 150ms var(--ease-out);
+}
+[data-test="filter-bar__expand-button"],
+[data-test="filter-bar__expand-button"] svg {
+    color: #0039A6 !important;
+}
+[data-test="filter-bar__filter-icon"],
+[data-test="filter-bar__filter-icon"] svg {
+    color: #64748B !important;
+}
+[data-test="filter-bar"] > div.open:not([data-test="filter-bar__collapsable"]) > div:first-child {
+    padding: 12px 14px 10px 14px !important;
+    border-bottom: 1px solid #EEF2F6;
+    margin-bottom: 10px;
+}
+[data-test="filter-bar"] > div.open:not([data-test="filter-bar__collapsable"]) > div:first-child span {
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: #0F172A !important;
+    letter-spacing: -0.015em;
+}
+[data-test="filter-bar"] [data-test="filterbar-orientation-icon"],
+[data-test="filter-bar__collapse-button"] {
+    color: #64748B !important;
+    border-radius: 7px !important;
+    transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 120ms var(--ease-out);
+}
+[data-test="filter-bar__collapse-button"]:active {
+    transform: scale(0.95);
+}
+[data-test="filter-bar"] .ant-form-item {
+    margin-bottom: 11px !important;
+}
+[data-test="filter-bar"] .ant-form-item-label {
+    padding-bottom: 4px !important;
+}
+[data-test="filter-bar"] .ant-form-item-label > label,
+[data-test="filter-bar"] h4 {
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.045em !important;
+    text-transform: uppercase !important;
+    color: #475569 !important;
+}
+[data-test="filter-bar"] .ant-select-selector,
+[data-test="filter-bar"] .ant-picker,
+[data-test="filter-bar"] .ant-input,
+[data-test="filter-bar"] [data-test="time-range-trigger"] {
+    background: #FFFFFF !important;
+    border: 1px solid #DCE2EA !important;
+    border-radius: 9px !important;
+    min-height: 36px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+    transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out) !important;
+}
+[data-test="filter-bar"] .ant-select-focused .ant-select-selector,
+[data-test="filter-bar"] .ant-picker-focused,
+[data-test="filter-bar"] .ant-input:focus {
+    border-color: #0039A6 !important;
+    box-shadow: 0 0 0 3px rgba(0, 57, 166, 0.12) !important;
+}
+[data-test="filter-bar"] .ant-select-selection-placeholder {
+    color: #94A3B8 !important;
+    font-size: 12.5px !important;
+}
+[data-test="filter-bar"] .ant-select-selection-item {
+    background: rgba(0, 57, 166, 0.09) !important;
+    color: #0039A6 !important;
+    border: 1px solid rgba(0, 57, 166, 0.16) !important;
+    border-radius: 6px !important;
+    font-weight: 600 !important;
+    font-size: 12px !important;
+}
+[data-test="filter-bar"] .ant-select-single .ant-select-selection-item {
+    background: transparent !important;
+    border: none !important;
+    color: #0F172A !important;
+}
+[data-test="filter-bar"] .ant-collapse {
+    background: #F1F5F9 !important;
+    border: 1px solid #E2E8F0 !important;
+    border-radius: 9px !important;
+    margin-top: 8px !important;
+    overflow: hidden;
+}
+[data-test="filter-bar"] .ant-collapse > .ant-collapse-item {
+    border-bottom: none !important;
+}
+[data-test="filter-bar"] .ant-collapse-header {
+    padding: 8px 11px !important;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    color: #64748B !important;
+}
+[data-test="filter-bar"] .ant-collapse-content-box {
+    padding: 6px 11px 10px 11px !important;
+    background: #F8FAFC !important;
+}
+[data-test="filterbar-action-buttons"] {
+    background: #FAFBFC !important;
+    border-top: 1px solid #E5E7EB !important;
+    padding: 12px 16px 14px 16px !important;
+    gap: 6px !important;
+}
+[data-test="filter-bar__apply-button"] {
+    width: 100% !important;
+    height: 36px !important;
+    border-radius: 9px !important;
+    font-weight: 600 !important;
+    font-size: 13px !important;
+    margin-bottom: 2px !important;
+    background: #0039A6 !important;
+    border-color: #0039A6 !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 1px 2px rgba(0, 57, 166, 0.22) !important;
+    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 120ms var(--ease-out) !important;
+}
+[data-test="filter-bar__apply-button"]:active:not([disabled]) {
+    transform: scale(0.97);
+}
+[data-test="filter-bar__apply-button"][disabled] {
+    background: #E2E8F0 !important;
+    border-color: #E2E8F0 !important;
+    color: #94A3B8 !important;
+    box-shadow: none !important;
+}
+[data-test="filter-bar__clear-button"] {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    color: #64748B !important;
+    transition: color 140ms var(--ease-out), transform 120ms var(--ease-out) !important;
+}
+[data-test="filter-bar__clear-button"]:active:not([disabled]) {
+    transform: scale(0.97);
 }
 
 /* Perceived performance: spinner lebih sigap */
@@ -780,6 +987,37 @@ DASHBOARD_CSS = """
     .mta-nav a:hover {
         color: #FFFFFF !important;
         background: rgba(255, 255, 255, 0.12) !important;
+    }
+    .mta-nav a:hover .mta-nav-ext {
+        opacity: 1;
+        transform: translate(1.5px, -1.5px);
+    }
+    .dashboard-component-tabs .ant-tabs-tab:not(.ant-tabs-tab-active):hover {
+        border-bottom-color: #CBD5E1 !important;
+    }
+    .dashboard-component-tabs .ant-tabs-tab:not(.ant-tabs-tab-active):hover .ant-tabs-tab-btn {
+        color: #0F172A !important;
+    }
+    [data-test="filter-bar__collapsable"]:hover {
+        background: #F1F5F9 !important;
+    }
+    [data-test="filter-bar"] [data-test="filterbar-orientation-icon"]:hover,
+    [data-test="filter-bar__collapse-button"]:hover {
+        color: #0F172A !important;
+        background: #EEF2F6 !important;
+    }
+    [data-test="filter-bar"] .ant-select-selector:hover,
+    [data-test="filter-bar"] .ant-picker:hover,
+    [data-test="filter-bar"] .ant-input:hover,
+    [data-test="filter-bar"] [data-test="time-range-trigger"]:hover {
+        border-color: #94A3B8 !important;
+    }
+    [data-test="filter-bar__apply-button"]:hover:not([disabled]) {
+        background: #002D82 !important;
+        border-color: #002D82 !important;
+    }
+    [data-test="filter-bar__clear-button"]:hover:not([disabled]) {
+        color: #0039A6 !important;
     }
     .mta-row:hover {
         border-color: #CBD5E1;
@@ -821,7 +1059,12 @@ DASHBOARD_CSS = """
     .mta-rail-fill, .mta-share-bar, .mta-bar-fill, .mta-dot-live::after {
         animation: none !important;
     }
-    .mta-nav a:active, .dashboard-component-tabs .ant-tabs-tab:active {
+    .mta-nav a:active,
+    .mta-nav a:hover .mta-nav-ext,
+    .dashboard-component-tabs .ant-tabs-tab:active,
+    [data-test="filter-bar__apply-button"]:active,
+    [data-test="filter-bar__clear-button"]:active,
+    [data-test="filter-bar__collapse-button"]:active {
         transform: none !important;
     }
 }
@@ -833,7 +1076,7 @@ DASHBOARD_CSS = """
 
 
 def portal_nav_markdown(active_slug):
-    """Bar navigasi portal obsidian 1 baris tanpa warna pelangi."""
+    """Bar navigasi portal obsidian Level 1 di atas sub-tab (tanda ↗ untuk pindah URL dashboard)."""
     items = [
         (ELT_SLUG, "ELT · Utama", False),
         (ETL_SLUG, "ETL · Snapshot", False),
@@ -841,10 +1084,10 @@ def portal_nav_markdown(active_slug):
         (SLUG, "Arsip Cuaca ERA5", False),
     ]
     hints = {
-        ELT_SLUG: "Batch Harian (DuckDB + MinIO) · skema public + ML 30 Hari",
-        ETL_SLUG: "Snapshot ETL (skema etl · jadwal terpisah) + ML 30 Hari",
-        LIVE_SLUG: "Perbandingan Streaming Spark ETL vs ELT (30 dtk)",
-        SLUG: "Analisis Hujan ERA5 · Jan–Feb 2026",
+        ELT_SLUG: "Batch Harian · public + ML",
+        ETL_SLUG: "Snapshot ETL · etl + ML",
+        LIVE_SLUG: "Streaming 30 dtk · ETL vs ELT",
+        SLUG: "Arsip Hujan ERA5 · Jan–Feb '26",
     }
     links = []
     for slug, label, is_live in items:
@@ -852,12 +1095,15 @@ def portal_nav_markdown(active_slug):
         if slug == active_slug:
             links.append(f'<span class="mta-nav-active">{dot}{label}</span>')
         else:
-            links.append(f'<a href="/superset/dashboard/{slug}/">{dot}{label}</a>')
+            links.append(
+                f'<a href="/superset/dashboard/{slug}/" title="Buka dashboard {label}">'
+                f'{dot}<span>{label}</span><span class="mta-nav-ext" aria-hidden="true">↗</span></a>'
+            )
     return (
         '<div class="mta-nav">'
         '  <div class="mta-nav-left">'
         '    <span class="mta-nav-mark">MTA</span>'
-        '    <span class="mta-nav-brand">SUBWAY NYC</span>'
+        '    <span class="mta-nav-brand">PORTAL</span>'
         f'   <div class="mta-nav-links">{"".join(links)}</div>'
         '  </div>'
         f'  <span class="mta-nav-hint">{hints.get(active_slug, "")}</span>'
@@ -1739,13 +1985,13 @@ def service_charts(source):
 
 def position(chart):
     layout, root, add, row, markdown = make_layout_builder(TITLE)
-    tabs = add("TABS-trend", "TABS", root)
+    grid = add("GRID_ID", "GRID", root)
+    markdown("nav-legacy", grid, portal_nav_markdown(SLUG), height=6)
+    tabs = add("TABS-trend", "TABS", grid)
     daily = add("TAB-daily", "TAB", tabs, text="Ringkasan · Harian")
     monthly = add("TAB-monthly", "TAB", tabs, text="Tren bulanan")
     weather = add("TAB-weather", "TAB", tabs, text="Cuaca · ERA5")
     service = add("TAB-service", "TAB", tabs, text="Keterlambatan · GTFS-RT")
-    nav_html = portal_nav_markdown(SLUG)
-    markdown("nav-legacy-daily", daily, nav_html, height=5)
     row("kpis", daily, chart, [("rides", 3), ("transfers", 3), ("omny", 3), ("monthly_delta", 3)], 23)
     markdown(
         "context-daily", daily,
@@ -1756,7 +2002,6 @@ def position(chart):
     row("daily", daily, chart, [("daily", 12)], 39)
     row("details", daily, chart, [("histogram", 7), ("borough", 5)], 40)
 
-    markdown("nav-legacy-monthly", monthly, nav_html, height=5)
     markdown(
         "context-monthly", monthly,
         '<div class="mta-context">Judul temuan merujuk ke seluruh snapshot. Angka dan grafik mengikuti filter aktif.</div>',
@@ -1764,7 +2009,6 @@ def position(chart):
     )
     row("monthly", monthly, chart, [("monthly", 12)], 48)
 
-    markdown("nav-legacy-weather", weather, nav_html, height=5)
     markdown(
         "context-weather", weather,
         '<div class="mta-context"><strong>Bandingkan penumpang pada jam New York dan jenis hari yang sama.</strong> '
@@ -1775,7 +2019,6 @@ def position(chart):
     row("weather-charts", weather, chart, [("weather_weekday", 6), ("weather_weekend", 6)], 48)
     row("weather-samples", weather, chart, [("weather_samples", 12)], 54)
 
-    markdown("nav-legacy-service", service, nav_html, height=5)
     markdown(
         "context-service", service,
         '<div class="mta-context"><strong>Satu sampel berarti satu stasiun dalam satu jam dengan minimal satu '
@@ -2353,7 +2596,7 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
             (f"{pipe}_transfers", "Total Transfer", "handlebars", {
                 "query_mode": "aggregate", "groupby": [], "metrics": ["transfers_fmt"], "row_limit": 1,
                 "handlebarsTemplate": mta_kpi_template(
-                    "neutral", "TOTAL TRANSFER", "transfers_fmt", "PINDAH JALUR",
+                    "neutral", "TOTAL TRANSFER", "transfers_fmt", "TRANSIT",
                     "Perpindahan antar-jalur & bus tercatat",
                 ),
             }),
@@ -2561,17 +2804,17 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
 
     all_charts = daily_charts | hourly_charts | fare_charts | gtfs_charts | ml_map
 
-    # --- Layout Cockpit NYC Transit Signage ---
+    # --- Layout Cockpit NYC Transit Signage (Portal Bar Level 1 di atas Sub-Tabs Level 2) ---
     layout, root, add, row, markdown = make_layout_builder(title)
-    tabs = add(f"TABS-{pipe}", "TABS", root)
+    grid = add("GRID_ID", "GRID", root)
+    markdown(f"nav-{pipe}", grid, portal_nav_markdown(slug), height=6)
+    tabs = add(f"TABS-{pipe}", "TABS", grid)
     t_over = add("TAB-overview", "TAB", tabs, text="Ringkasan")
     t_hour = add("TAB-hourly", "TAB", tabs, text="Pola Waktu & Tarif")
     t_ml = add("TAB-ml", "TAB", tabs, text="Prediksi ML · 30 Hari")
     t_gtfs = add("TAB-delay", "TAB", tabs, text="Keterlambatan · GTFS-RT")
 
     # Tab 1: Cockpit Ringkasan
-    nav_html = portal_nav_markdown(slug)
-    markdown(f"nav-{pipe}-over", t_over, nav_html, height=5)
     row(f"{pipe}-kpis", t_over, all_charts, [
         (f"{pipe}_rides", 3), (f"{pipe}_transfers", 3), (f"{pipe}_omny", 3), (f"{pipe}_avg_day", 3),
     ], 14)
@@ -2583,7 +2826,6 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
     ], 38)
 
     # Tab 2: Pola Waktu, Distribusi & Tarif (mudah dipahami orang awam, tanpa heatmap)
-    markdown(f"nav-{pipe}-hour", t_hour, nav_html, height=5)
     row(f"{pipe}-day-zone", t_hour, all_charts, [
         (f"{pipe}_weekday_bar", 6), (f"{pipe}_timezone_bar", 6),
     ], 40)
@@ -2595,7 +2837,6 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
     ], 38)
 
     # Tab 3: Cockpit Prediksi ML 30 Hari (KPI Editorial, Peta Bersih, Soft-Bar, Benchmark Cards)
-    markdown(f"nav-{pipe}-ml", t_ml, nav_html, height=5)
     markdown(
         f"{pipe}-ml-note", t_ml,
         '<div class="mta-context"><strong>Model ML Bersama (Layer Silver):</strong> Prediksi 30 hari '
@@ -2618,7 +2859,6 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
     ], 48)
 
     # Tab 4: Keterlambatan GTFS-RT
-    markdown(f"nav-{pipe}-gtfs", t_gtfs, nav_html, height=5)
     row(f"{pipe}-gtfs-kpis", t_gtfs, all_charts, [
         (f"{pipe}_gtfs_obs", 4), (f"{pipe}_gtfs_delay", 4), (f"{pipe}_gtfs_routes", 4),
     ], 14)
@@ -2920,7 +3160,7 @@ def publish_live_gtfs_dashboard(op_db, queries):
     all_charts = minute_charts | batch_charts
     layout, root, add, row, markdown = make_layout_builder(LIVE_TITLE)
     grid = add("GRID_ID", "GRID", root)
-    markdown("nav-live", grid, portal_nav_markdown(LIVE_SLUG), height=5)
+    markdown("nav-live", grid, portal_nav_markdown(LIVE_SLUG), height=6)
     row("live-kpis", grid, all_charts, [
         ("live_obs", 3), ("live_avg_delay", 3), ("live_late_ratio", 3), ("live_batch_latency", 3),
     ], 14)

@@ -1,5 +1,5 @@
 ---
-version: 3.1
+version: 3.2
 name: NYC Transit Editorial (One System)
 product: MTA Subway NYC Big Data Portal (Apache Superset + Streamlit)
 mode: light-only
@@ -41,8 +41,8 @@ typography:
   font-family-ui: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
   font-family-mono: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
   numeric-feature: "tabular-nums lining-nums"
-  kpi-kicker: { fontSize: 11px, fontWeight: 700, letterSpacing: 0.055em, textTransform: uppercase }
-  kpi-value: { fontSize: "clamp(22px, 1.9vw, 27px)", fontWeight: 700, lineHeight: 1.1, letterSpacing: -0.035em }
+  kpi-kicker: { fontSize: 10.5px, fontWeight: 700, letterSpacing: 0.04em, textTransform: uppercase }
+  kpi-value: { fontSize: "clamp(20px, 1.65vw, 26px)", fontWeight: 700, lineHeight: 1.1, letterSpacing: -0.035em }
   chart-title: { fontSize: 13.5px, fontWeight: 600, letterSpacing: -0.02em }
   body: { fontSize: 12.5px, fontWeight: 500, lineHeight: 1.4 }
 
@@ -68,9 +68,11 @@ rounded:
 - **Disiplin Warna (Bukan Warna-Warni Pelangi):** 90% layar adalah netral terang (`#F5F6F8` + `#FFFFFF` + tinta `#0F172A`), dengan **1 aksen utama Cobalt `#0039A6`** dan gradasi Cobalt→Slate untuk kategori jamak. Merah `#DC2626` **hanya** muncul pada peringatan nyata (`Jam Padat ≥P80`, `Telat >5 mnt`), dan hijau `#16A34A` **hanya** pada indikator kecil `LIVE · 30 DTK` / `CHAMPION AKTIF`. Tidak ada kuning, oranye, ungu, atau warna pelangi bawaan Superset.
 - **Identitas Unik (Bukan Template Superset Bawaan):**
   - Chrome bawaan Superset yang berisik (`Published`, `Not available`, `3 minutes ago`, bintang) disembunyikan.
-  - Tab navigasi memakai **Segmented Pill Tray** (`#E9EDF3` + pill aktif putih `#FFFFFF`), bukan tab garis bawah polos bawaan Superset.
-  - Bar portal teratas obsidian `#0F172A` tanpa bulatan pelangi — menampilkan monogram `MTA`, tab aktif putih bersih, deskripsi fungsi dashboard di kanan, dan 1 titik hijau kecil khusus `Live GTFS-RT`.
-  - Kartu KPI editorial seragam dengan **micro-progress rail** pada metrik rasio/akurasi (`OMNY`, `Jam Padat`, `R²`, `Telat >5 mnt`).
+  - **Hierarki Navigasi 2 Tingkat yang Tegas:**
+    - **Level 1 (Atas — Portal Switcher Obsidian `#0F172A`):** diletakkan di baris paling atas (`GRID_ID[0]`, satu kali per dashboard, persis di atas sub-tab) dengan label `MTA · PORTAL`, pill aktif putih bersih, ikon **`↗`** pada 3 link dashboard lain (penanda pindah URL dashboard), dan 1 titik hijau kecil khusus `Live GTFS-RT`.
+    - **Level 2 (Bawah — Editorial Underline Sub-Tabs):** tab sub-halaman instan dalam 1 dashboard memakai garis bawah Cobalt `2.5px` (`#0039A6`) tanpa pill abu-abu, sehingga langsung terbedakan secara visual dari bar portal di atasnya.
+  - **Panel Filter Kiri Ter-restyle (`#FAFBFC`):** tetap di sisi kiri (vertical sidebar) dengan header ringkas, label uppercase `11px`, input rounded `9px` ber-focus halo Cobalt, section `Filters out of scope` terbungkus rapi, serta tombol `Apply filters` Cobalt solid dengan press feedback `:active scale(0.97)`.
+  - Kartu KPI editorial seragam dengan **micro-progress rail** pada metrik rasio/akurasi (`OMNY`, `Jam Padat`, `R²`, `Telat >5 mnt`) serta proteksi `white-space: nowrap` + ellipsis agar tidak pernah wrap/terpotong saat sidebar filter 260px dibuka.
 - **Zero Angka Keluar Jalur / Terpotong:**
   - `Porsi per Borough` & `Klaster K-Means` memakai **Handlebars Proportional Share Cards** (bar proporsional Cobalt/Slate + angka & `%` rata kanan), menggantikan donut sempit yang angkanya keluar jalur.
   - `Pangsa Metode Bayar` (hanya 2 irisan: OMNY vs MetroCard) memakai donut berlabel `%` di luar ring dengan garis penunjuk rapi.

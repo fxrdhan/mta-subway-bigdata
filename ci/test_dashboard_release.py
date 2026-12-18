@@ -290,9 +290,20 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                 slice_ids = {s.id for s in dash.slices}
                 layout = json.loads(dash.position_json)
                 root_children = layout["ROOT_ID"]["children"]
-                self.assertTrue(root_children)
-                for cid in root_children:
-                    self.assertIn(layout[cid]["type"], {"TABS", "GRID"})
+                self.assertEqual(root_children, ["GRID_ID"])
+                grid_children = layout["GRID_ID"]["children"]
+                self.assertTrue(grid_children)
+                # Portal switcher bar must sit at the top of GRID_ID (above TABS/KPIs), never duplicated inside tabs.
+                nav_rows = [
+                    nid for nid, node in layout.items()
+                    if isinstance(node, dict) and node.get("type") == "MARKDOWN" and "mta-nav" in node.get("meta", {}).get("code", "")
+                ]
+                self.assertEqual(len(nav_rows), 1)
+                self.assertEqual(layout[grid_children[0]]["children"], nav_rows)
+                nav_html = layout[nav_rows[0]]["meta"]["code"]
+                self.assertEqual(nav_html.count("mta-nav-ext"), 3)
+                if slug != "mta-nyc-live-gtfs":
+                    self.assertEqual(layout[grid_children[1]]["type"], "TABS")
                 chart_nodes = [n for n in layout.values() if isinstance(n, dict) and n.get("type") == "CHART"]
                 self.assertEqual({n["meta"]["chartId"] for n in chart_nodes}, slice_ids)
                 meta = json.loads(dash.json_metadata)
@@ -300,6 +311,8 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                 self.assertIn("IBM Plex Mono", meta["css"])
                 self.assertIn("--ease-out", meta["css"])
                 self.assertIn("prefers-reduced-motion", meta["css"])
+                self.assertIn('data-test="dashboard-filters-panel"', meta["css"])
+                self.assertIn('data-test="filter-bar__apply-button"', meta["css"])
                 self.assertEqual(meta["label_colors"]["ETL"], "#0039A6")
                 self.assertEqual(meta["label_colors"]["ELT"], "#0F766E")
                 self.assertEqual(meta["map_label_colors"]["Manhattan"], "#0039A6")
