@@ -351,10 +351,12 @@ DASHBOARD_CSS = """
     gap: 6px;
     padding: 2px 8px;
     border-radius: 999px;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 600;
     line-height: 1.35;
     letter-spacing: 0.01em;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 .mta-pill-blue   { background: rgba(0, 57, 166, 0.09); color: #0039A6; }
 .mta-pill-green  { background: rgba(22, 163, 74, 0.11); color: #15803D; }
@@ -555,33 +557,45 @@ DASHBOARD_CSS = """
     font-family: var(--mta-mono);
     font-size: 10.5px;
     color: #64748B;
+    white-space: nowrap;
 }
 .mta-mcard-etl { border-left: 3px solid #0039A6; }
 .mta-mcard-elt { border-left: 3px solid #0F766E; }
 .mta-mcard-head {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 6px;
+    gap: 10px;
+    margin-bottom: 8px;
 }
-.mta-mcard-title-grp {
+.mta-mcard-title-col {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+.mta-mcard-meta {
     display: flex;
     align-items: center;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 6px;
     min-width: 0;
 }
 .mta-mcard-name {
     font-family: var(--mta-mono);
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 600;
     color: #0F172A;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .mta-mcard-hero {
     display: flex;
     align-items: baseline;
     gap: 4px;
     flex-shrink: 0;
+    white-space: nowrap;
 }
 .mta-mcard-r2-lbl {
     font-family: var(--mta-mono);
@@ -604,8 +618,8 @@ DASHBOARD_CSS = """
 .mta-metrics-grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
-    margin-top: 7px;
+    gap: 5px;
+    margin-top: 8px;
 }
 .mta-metrics-grid-4 {
     display: grid;
@@ -616,23 +630,32 @@ DASHBOARD_CSS = """
 .mta-mchip {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 2px;
+    min-width: 0;
     background: #F8FAFC;
     border: 1px solid #EEF2F6;
     border-radius: 7px;
-    padding: 5px 7px;
+    padding: 5px 6px;
 }
 .mta-mchip-lbl {
-    font-size: 10.5px;
+    font-size: 9.5px;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.025em;
     color: #64748B;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
 }
 .mta-mchip-val {
     font-family: var(--mta-mono);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
     color: #0F172A;
+    white-space: nowrap;
 }
 
 /* Navigasi Portal Obsidian Minimalis — Level 1 (pindah 4 dashboard URL di atas sub-tab) */
@@ -2236,10 +2259,10 @@ def shared_ml_charts(forecast_ds, clusters_ds, metrics_ds):
   <div class="mta-row">
     <div class="mta-bar-fill mta-bar-fill-{{peak_tone}}" style="width: {{bar_pct}}%;"></div>
     <div class="mta-row-main">
-      <span class="mta-pill mta-pill-muted">{{forecast_label}} · {{hour_label}}</span>
+      <span class="mta-pill mta-pill-muted">{{hour_label}}</span>
       <div>
         <div class="mta-row-title">{{station_short}}</div>
-        <div class="mta-row-sub">{{borough}}</div>
+        <div class="mta-row-sub">{{borough}} · {{forecast_label}}</div>
       </div>
     </div>
     <div class="mta-row-right">
@@ -2259,10 +2282,12 @@ def shared_ml_charts(forecast_ds, clusters_ds, metrics_ds):
 {{#each data}}
   <div class="mta-mcard {{card_cls}}">
     <div class="mta-mcard-head">
-      <div class="mta-mcard-title-grp">
+      <div class="mta-mcard-title-col">
         <span class="mta-mcard-name">{{name}}</span>
-        <span class="mta-pill {{badge_cls}}">{{model_status}}</span>
-        <span class="mta-mcard-date">{{trained_label}}</span>
+        <div class="mta-mcard-meta">
+          <span class="mta-pill {{badge_cls}}">{{model_status}}</span>
+          <span class="mta-mcard-date">{{trained_label}}</span>
+        </div>
       </div>
       <div class="mta-mcard-hero">
         <span class="mta-mcard-r2-lbl">R²</span>
@@ -2848,8 +2873,8 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
         ("ml_daily_30d", 4), ("ml_clusters", 4), ("ml_peak_gauge", 4),
     ], 34)
     row(f"{pipe}-ml-cards", t_ml, all_charts, [
-        ("ml_peak_table", 7), ("ml_metrics_table", 5),
-    ], 48)
+        ("ml_peak_table", 6), ("ml_metrics_table", 6),
+    ], 52)
 
     # Tab 4: Keterlambatan GTFS-RT
     row(f"{pipe}-gtfs-kpis", t_gtfs, all_charts, [
