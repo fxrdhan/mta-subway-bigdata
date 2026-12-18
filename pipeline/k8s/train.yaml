@@ -49,7 +49,7 @@ spec:
               pip install --no-cache-dir --quiet --disable-pip-version-check --root-user-action=ignore
               duckdb==1.5.6 pyarrow==25.0.1 "psycopg[binary]>=3.2" "requests>=2.34.2" "pytz>=2025.2"
               scikit-learn==1.9.1 pandas==3.1.1 numpy==2.5.4 joblib==1.6.0 boto3==1.44.3
-              && exec python -m mta_pipeline.train --days 365
+              && exec python -m mta_pipeline.train --days 730
             workingDir: /app
             env:
             - { name: PYTHONPATH, value: /app }

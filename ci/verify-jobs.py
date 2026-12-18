@@ -36,8 +36,11 @@ def build(local=False):
                      "volumeMounts": [mount(role, "/package"), mount("mta-tools", "/opt/mta", True),
                                       mount("mta-releases", "/releases", True)]})
         install, entry = field(role, "containers[0].args[0]", local).split("&& exec ")
-        expected = "python -m mta_pipeline" + (".train --days 365" if role == "training" else "")
-        if not install.startswith("pip install ") or entry.strip() != expected:
+        expected = (
+            {"python -m mta_pipeline.train --days 365", "python -m mta_pipeline.train --days 730"}
+            if role == "training" else {"python -m mta_pipeline"}
+        )
+        if not install.startswith("pip install ") or entry.strip() not in expected:
             raise ValueError(f"Unexpected command for {role}")
         # Explicit allowlist. Do not copy the CronJob database, S3 environment or secret references.
         env = dict(PGHOST="/socket", PGUSER="postgres", PGDATABASE="mta_ci_check",
