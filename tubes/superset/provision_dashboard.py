@@ -393,6 +393,8 @@ DASHBOARD_CSS = """
     letter-spacing: -0.025em;
     line-height: 1.15;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .mta-side-elt-val { color: #0F766E; }
 .mta-side-alert-val { color: #C81E1E; }
@@ -2267,13 +2269,13 @@ def ml_datasets(op_db, queries):
             ("rank_pad", "Peringkat Teks",
              "lpad((ROW_NUMBER() OVER (ORDER BY AVG(predicted_ridership) DESC))::text, 2, '0')", ""),
             ("daily_delta_fmt", "Selisih Harian",
-             "to_char(COALESCE(100.0 * (SUM(predicted_ridership) - SUM(baseline_ridership)) / NULLIF(SUM(baseline_ridership), 0), 0), 'FMSG990.0') || '% dibanding hari biasa'", ""),
+             "to_char(COALESCE(100.0 * (SUM(predicted_ridership) - SUM(baseline_ridership)) / NULLIF(SUM(baseline_ridership), 0), 0), 'FMSG999,990.0') || '% dibanding hari biasa'", ""),
             ("hourly_delta_fmt", "Selisih Jam",
-             "to_char(COALESCE(100.0 * (SUM(predicted_ridership) - SUM(baseline_ridership)) / NULLIF(SUM(baseline_ridership), 0), 0), 'FMSG990.0') || '% dibanding jam biasa'", ""),
+             "to_char(COALESCE(100.0 * (SUM(predicted_ridership) - SUM(baseline_ridership)) / NULLIF(SUM(baseline_ridership), 0), 0), 'FMSG999,990.0') || '% dibanding jam biasa'", ""),
             ("peak_ctx_fmt", "Konteks Padat",
              "CASE WHEN COALESCE(AVG(CASE WHEN is_peak THEN 1.0 ELSE 0.0 END), 0) = 0 "
              "THEN 'Lengang, seluruh stasiun normal' "
-             "WHEN COUNT(DISTINCT hour_of_day) = 1 "
+             "WHEN COUNT(DISTINCT hour_of_day) = 1 AND COUNT(DISTINCT forecast_day) = 1 "
              "THEN to_char(COUNT(DISTINCT station_complex_id) FILTER (WHERE is_peak), 'FM990') || ' dari ' || to_char(COUNT(DISTINCT station_complex_id), 'FM990') || ' stasiun padat' "
              "ELSE 'Proporsi jam melewati batas ramai' END", ""),
             ("rel_bar_pct", "Porsi Bar Relatif",
@@ -2365,8 +2367,8 @@ def ml_datasets(op_db, queries):
             ("active_r2_fmt", "R² Teks", "to_char(COALESCE(MAX(r2) FILTER (WHERE is_current), 0), 'FM0.0000')", ""),
             ("active_r2_pct_fmt", "Akurasi Persen",
              "to_char(100.0 * COALESCE(MAX(r2) FILTER (WHERE is_current), 0), 'FM990.0') || '%'", ""),
-            ("active_r2_ctx_fmt", "Konteks Akurasi",
-             "'Teruji 28 hari (R² ' || to_char(COALESCE(MAX(r2) FILTER (WHERE is_current), 0), 'FM0.0000') || ')'", ""),
+            ("active_r2_ctx_fmt", "Konteks Kecocokan",
+             "'Variansi terjelaskan · uji 28 hari (R² ' || to_char(COALESCE(MAX(r2) FILTER (WHERE is_current), 0), 'FM0.0000') || ')'", ""),
             ("avg_mae", "MAE", "AVG(mae)", ",.2f"),
             ("avg_r2", "R²", "AVG(r2)", ".4f"),
             ("trained_epoch", "Urutan Waktu", "MAX(EXTRACT(EPOCH FROM trained_at))", ",.0f"),
@@ -2515,7 +2517,7 @@ def shared_ml_charts(forecast_ds, clusters_ds, metrics_ds):
         ("ml_r2", "Akurasi (R²)", "handlebars", {
             "query_mode": "aggregate", "groupby": [], "metrics": ["active_r2_pct_fmt", "active_r2_ctx_fmt"], "row_limit": 1,
             "handlebarsTemplate": mta_kpi_template(
-                "mta-ico-target", "Akurasi Prediksi", "active_r2_pct_fmt", "{{active_r2_ctx_fmt}}",
+                "mta-ico-target", "Kecocokan Model (R²)", "active_r2_pct_fmt", "{{active_r2_ctx_fmt}}",
             ),
         }),
         ("ml_metrics_table", "Riwayat Performa Model Prediksi", "handlebars", {
@@ -2949,13 +2951,21 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
                 "timeseries_limit_metric": "avg_delay_min", "order_desc": True,
                 "x_axis_sort": "avg_delay_min", "x_axis_sort_asc": True, "x_axis_label_interval": 0,
                 "color_scheme": "supersetColors", "show_legend": False, "rich_tooltip": True,
+                "adhoc_filters": [{
+                    "clause": "WHERE", "expressionType": "SIMPLE",
+                    "subject": "delay_observations", "operator": ">", "comparator": 0,
+                }],
             }),
             (f"{pipe}_gtfs_table", "Stasiun Paling Terlambat", "handlebars", {
                 "query_mode": "aggregate",
                 "groupby": ["route_id", "route_color", "station_short", "borough"],
-                "metrics": ["avg_delay_min", "obs_fmt", "delay_fmt", "delay_bar_pct"],
+                "metrics": ["avg_delay_min", "obs_fmt", "delay_fmt"],
                 "timeseries_limit_metric": "avg_delay_min", "order_desc": True,
                 "row_limit": 8,
+                "adhoc_filters": [{
+                    "clause": "WHERE", "expressionType": "SIMPLE",
+                    "subject": "delay_observations", "operator": ">", "comparator": 0,
+                }],
                 "handlebarsTemplate": delay_list_tpl,
             }),
         ],

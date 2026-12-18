@@ -389,6 +389,16 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                     if slc.slice_name == "Riwayat Performa Model Prediksi":
                         self.assertIn("trained_at", params["groupby"])
                         self.assertEqual(params["timeseries_limit_metric"], "trained_epoch")
+                    if slc.slice_name in ("Top 12 Jalur Subway Terlambat (Menit)", "Stasiun Paling Terlambat"):
+                        self.assertTrue(
+                            any(
+                                f.get("subject") == "delay_observations" and f.get("operator") == ">" and f.get("comparator") == 0
+                                for f in params.get("adhoc_filters", [])
+                            ),
+                            f"Missing delay_observations > 0 filter in {slc.slice_name}",
+                        )
+                    if slc.slice_name == "Stasiun Paling Terlambat":
+                        self.assertNotIn("delay_bar_pct", params.get("metrics", []))
                     ds = tables_by_id[slc.datasource_id]
                     col_names = {c.column_name for c in ds.columns}
                     metric_names = {m.metric_name for m in ds.metrics}
@@ -420,10 +430,22 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
         self.assertEqual(op_db_obj.sqlalchemy_uri, "postgresql+psycopg2://mta_grafana:existing-secret@pg:5432/mta")
 
 
-        # Production Superset CSP must allow 'unsafe-eval' for Superset's built-in handlebars viz plugin.
+        # Forecast delta formatting must not overflow to +###.#% on extreme station-hour ratios,
+        # and peak station counts must only display when filtered to a single day + single hour.
+        forecast_ds = next(t for t in session.store[_FakeSqlaTable] if t.table_name == "superset_ml_forecast")
+        fc_metrics = {m.metric_name: m.expression for m in forecast_ds.metrics}
+        for key in ("daily_delta_fmt", "hourly_delta_fmt"):
+            self.assertIn("FMSG999,990.0", fc_metrics[key])
+            self.assertNotIn("FMSG990.0", fc_metrics[key])
+        self.assertIn("COUNT(DISTINCT forecast_day) = 1", fc_metrics["peak_ctx_fmt"])
+
+        # Production Superset CSP must allow 'unsafe-eval' for Superset's built-in handlebars viz plugin
+        # and ignore anonymous PUT /api/v1/dashboard/<id>/colors to prevent 401 -> /login/ redirects.
         k8s_cfg = (Path(provision.__file__).parent / "k8s" / "superset_config.py").read_text(encoding="utf-8")
         self.assertIn("'unsafe-eval'", k8s_cfg)
         self.assertIn("https://server.arcgisonline.com", k8s_cfg)
+        self.assertIn("_DASHBOARD_COLORS_RE", k8s_cfg)
+        self.assertIn("/colors", k8s_cfg)
 
 
 if __name__ == "__main__":

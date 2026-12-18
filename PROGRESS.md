@@ -3,7 +3,7 @@
 Dokumen hidup (*single source of truth*) yang merangkum seluruh progress pengerjaan, proses optimasi model ML, keputusan arsitektur/infrastruktur, dan bahan laporan/presentasi Tubes.
 
 > **Terakhir diperbarui:** 18 Desember 2026  
-> **Branch aktif:** `fix/superset-csp-and-executive-ui` (PR #15 OPEN — berbasis `origin/main` commit `d3acfac`, setelah PR #13 & PR #14 di-merge)  
+> **Branch aktif:** `fix/superset-csp-and-executive-ui` (PR #15 OPEN — sudah sinkron dengan `origin/main` commit `b61add9`, setelah PR #13, PR #14 & PR #16 di-merge)  
 > **URL Produksi:** `https://superset.ismilelab-telu.com/superset/dashboard/mta-nyc-elt/` · `https://mta.ismilelab-telu.com/`  
 > **Preview Lokal:** `http://127.0.0.1:8088/superset/dashboard/mta-nyc-elt/` (container Docker `mta-superset-preview`)
 
@@ -35,21 +35,19 @@ Dokumen hidup (*single source of truth*) yang merangkum seluruh progress pengerj
   - Memisahkan portal Superset menjadi **4 dashboard tertaut** di satu portal (`tubes/superset/provision_dashboard.py`): `mta-nyc-elt` (Analisis Harian ELT, 701+ hari), `mta-nyc-etl` (Batch ETL, 701+ hari), `mta-nyc-live-gtfs` (Live Kereta ETL vs ELT, auto-refresh 30 detik), dan `mta-nyc-ridership` (Arsip Cuaca ERA5 Jan–Feb 2026).
   - Menyederhanakan alur filter Tab Prediksi 30 Hari ala Streamlit (**Stasiun + Pilih Tanggal + Jam 00–23**, tanpa konflik `horizon_bucket`) dengan rumus agregasi *network-aware* (`SUM / COUNT(DISTINCT ...)`), sehingga total 428 stasiun maupun 1 stasiun spesifik 100% sinkron dengan kurva 24 jam.
   - Memperbaiki *Top 6 Stasiun Tersibuk* (6 stasiun unik per jam, bukan duplikat Times Sq), kartu *Riwayat Performa Model*, peta polos fokus NYC (`Esri World Light Gray Base`), dan panel filter kiri vertikal.
-- [x] **Fase 5B — Hotfix CSP Produksi, Zero-Stutter Motion & Redesign Monochromatic MTA Cobalt (`PR #15 OPEN`, branch `fix/superset-csp-and-executive-ui`, Bil):**
-  - **Hotfix CSP Produksi (`tubes/superset/k8s/superset_config.py`):** menambahkan `'unsafe-eval'` pada `script-src` agar seluruh chart `handlebars` Superset berjalan mulus di `superset.ismilelab-telu.com` (sebelumnya diblokir CSP).
+- [x] **Fase 5B — Hotfix Produksi (`PR #16 MERGED`) & Redesign Monochromatic MTA Cobalt (`PR #15 OPEN`, branch `fix/superset-csp-and-executive-ui`, Bil & Firdaus):**
+  - **Hotfix Produksi (`tubes/superset/k8s/superset_config.py`, `b61add9`, PR #16 MERGED & live):** menambahkan `'unsafe-eval'` pada `script-src` untuk chart `handlebars` dan guard no-op `HTTP 200` di `FLASK_APP_MUTATOR` untuk `PUT /api/v1/dashboard/<id>/colors` anonim agar perpindahan dashboard lewat portal bar tidak redirect ke `/login/`.
   - **Redesign UI Eksekutif — Versi B (`Monochromatic MTA Cobalt`, `DESIGN.md` v4.0):**
     - Font **Plus Jakarta Sans** di atas kanvas biru pucat lembut (`#EDF2FA`) + kartu putih bersih (`#FFFFFF`), **nol gradasi**, **nol strip** atas/kiri, **nol pill hiasan ALL-CAPS**, dan **nol jargon infrastruktur** (`DuckDB`, `MinIO`, `Skema public`, `holdout kronologis`, `telemetri`, `CHAMPION`, `PostgreSQL` dijaga unit test).
     - Header putih dengan segel bulat `MTA` Cobalt + Portal Switcher terang (tombol solid Cobalt aktif vs tombol terang berikon `↗`).
-    - Seluruh kartu KPI memakai **ikon vektor SVG kiri** (`data:image/svg+xml` via CSS, aman dari `HTML_SANITIZATION=True` & CSP `img-src: data:`) + **konteks dinamis langsung dari SQL** (`428 stasiun dalam 701 hari`, `5.2% dari seluruh perjalanan`, `Nirsentuh (MetroCard 10.0%)`, `8,321 penumpang / stasiun`, `-4.5% dibanding hari biasa`, `97.1%` / `Teruji 28 hari (R² 0.9706)`, `93.4% tetap tepat waktu`).
+    - Seluruh kartu KPI memakai **ikon vektor SVG kiri** (`data:image/svg+xml` via CSS, aman dari `HTML_SANITIZATION=True` & CSP `img-src: data:`) + **konteks dinamis langsung dari SQL** (`428 stasiun dalam 701 hari`, `5.2% dari seluruh perjalanan`, `Nirsentuh (MetroCard 10.0%)`, `8,321 penumpang / stasiun`, `Variansi terjelaskan · uji 28 hari (R² 0.9690)`, `94.1% tetap tepat waktu`), dengan proteksi format delta `FMSG999,990.0`, guard `COUNT(DISTINCT forecast_day) = 1` pada `peak_ctx_fmt`, dan filter `delay_observations > 0` pada ranking keterlambatan GTFS-RT.
     - Penambahan kartu **`Ringkasan Eksekutif`** dinamis di Tab Ringkasan yang ikut berubah otomatis sesuai filter Borough, Stasiun, dan Periode.
     - Pembersihan stutter animasi di atas WebGL/ECharts (menghapus animasi `box-shadow`/`translateY`/`clip-path` & konflik `rc-motion`), sambil mempertahankan micro-interaction GPU mulus (`:active scale(0.97)`, garis bawah tab bergeser `180ms`, rotasi chevron `180deg`, hover ikon `↗`, hover tint kotak ikon `140ms`, `mtaFadeOnly 120ms`, sonar pulse `Live Kereta`, serta `prefers-reduced-motion`).
-  - Terverifikasi penuh di lokal (`7/7` unit test, `ci/releases.py check`, `151 KB / 256 KB`, seluruh query live Handlebars `QueryContext` OK).
 
 ### Pending (Sesi Berikutnya — Siap New Session)
-- [ ] **Merge & Verifikasi Produksi PR #15 (`fix/superset-csp-and-executive-ui`):**
-  - Review & merge PR #15 ke `origin/main` bersama `@fxrdhan`, lalu pastikan deploy Superset (`provision_dashboard.py`) **dan** rollout `tubes/superset/k8s/superset_config.py` (`'unsafe-eval'`) aktif di klaster K8s.
-  - Verifikasi langsung di `https://superset.ismilelab-telu.com/` bahwa ke-4 dashboard (`mta-nyc-elt`, `mta-nyc-etl`, `mta-nyc-live-gtfs`, `mta-nyc-ridership`) terbuka mulus untuk role `Public` tanpa redirect login, seluruh kartu Handlebars + ikon SVG tampil bersih, dan data harian terbaru masuk sesuai jadwal server.
-  - Pastikan juga deploy Fase 4 (`Streamlit` + `Training` + patch `--days 730` di `cronjob/mta-train`) sudah aktif sinkron di server lab jika belum dijalankan.
+- [ ] **Merge & Deploy PR #15 (`fix/superset-csp-and-executive-ui`):**
+  - Merge PR #15 ke `origin/main` setelah Woodpecker CI hijau, lalu jalankan deploy target Superset (`provision_dashboard.py`) — `superset_config.py` dan Fase 4 (`Streamlit` + `Training` `--days 730` dengan `R² 0.9690`) sudah aktif di produksi.
+  - Verifikasi langsung di `https://superset.ismilelab-telu.com/` bahwa ke-4 dashboard (`mta-nyc-elt`, `mta-nyc-etl`, `mta-nyc-live-gtfs`, `mta-nyc-ridership`) tampil rapi dengan desain *Monochromatic MTA Cobalt*, ikon SVG, kartu `Ringkasan Eksekutif`, dan ranking keterlambatan tanpa baris `NULL`/`+0.00 mnt`.
 - [ ] **Fase 6 — Update & Lengkapi Laporan Tubes (`src/tubes_report.py`):**
   - Sinkronkan bagian Superset di laporan agar mencerminkan **4 dashboard portal** (`Analisis Harian ELT`, `Batch ETL`, `Live Kereta`, `Arsip Cuaca ERA5`) beserta tangkapan layar tampilan baru *Monochromatic MTA Cobalt*.
   - Tambahkan Bab/Sub-bab Machine Learning lengkap (proses optimasi iteratif `V0 → Final Locked`, tabel benchmark lintas model, bukti `PCA(2)+K-Means`, Batch Prediction 30 hari, Champion–Challenger Gate), serta perbandingan parity & latensi streaming ETL vs ELT.
