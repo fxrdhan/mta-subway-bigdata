@@ -1,9 +1,11 @@
 """Read-only Superset behind the project Access application."""
 
 import os
+import re
 from pathlib import Path
 
-from flask import redirect, request
+from flask import jsonify, redirect, request
+from flask_login import current_user
 
 SECRET_KEY = Path("/state/superset/secret-key").read_text().strip()
 SQLALCHEMY_DATABASE_URI = "postgresql+psycopg2://superset_meta@127.0.0.1:5432/superset_meta"
@@ -61,8 +63,6 @@ TALISMAN_CONFIG = {
             "https://use.typekit.net",
             "https://use.typekit.com",
         ],
-        # Superset's built-in handlebars viz compiles templates in-browser via new Function();
-        # HTML_SANITIZATION=True, read-only Public role, and Cloudflare Access stay enforced.
         "script-src": ["'self'", "'strict-dynamic'", "'unsafe-eval'"],
         "font-src": [
             "'self'",
@@ -86,8 +86,17 @@ APP_NAME = "Superset · MTA Tubes"
 HOME_SLUG = os.environ.get("SUPERSET_HOME_SLUG", "mta-nyc-elt").strip() or "mta-nyc-elt"
 
 
+_DASHBOARD_COLORS_RE = re.compile(r"^/api/v1/dashboard/[^/]+/colors$")
+
+
 def FLASK_APP_MUTATOR(app):
     @app.before_request
     def dashboard_home():
         if request.path == "/":
             return redirect(f"/superset/dashboard/{HOME_SLUG}/")
+        if (
+            request.method == "PUT"
+            and _DASHBOARD_COLORS_RE.match(request.path)
+            and not getattr(current_user, "is_authenticated", False)
+        ):
+            return jsonify({"result": []}), 200
