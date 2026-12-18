@@ -6,8 +6,8 @@ Portal Apache Superset kini memublikasikan **4 dashboard tertaut** yang memisahk
 
 | Dashboard | Slug | Sumber Data | Auto-Refresh | Cakupan Utama |
 | --- | --- | --- | ---: | --- |
-| **Dashboard ELT (Utama)** | `mta-nyc-elt` | DB `mta` (`public` + `elt.gtfs_*` + `mart_ml_*`) | `0` (batch harian) | Data penuh 701+ hari (DuckDB + MinIO Parquet), distribusi harian, pola jam & tarif, **Prediksi ML 30 hari** (filter kumulatif `1/3/7/14/30` hari, P80, klaster K-Means, riwayat metrik), keterlambatan GTFS-RT |
-| **Dashboard ETL** | `mta-nyc-etl` | DB `mta` (`etl` + `etl.gtfs_*` + `mart_ml_*`) | `0` (snapshot ETL) | Struktur setara membaca snapshot jalur ETL (`etl`, jadwal pembaruan terpisah dari `public`) + **Tab Prediksi ML 30 hari** bersama |
+| **ELT · Harian** | `mta-nyc-elt` | DB `mta` (`public` + `elt.gtfs_*` + `mart_ml_*`) | `0` (batch harian) | Data penuh 701+ hari (CronJob DuckDB + MinIO Parquet), distribusi harian, pola jam & tarif, **Prediksi ML 30 hari** (filter simpel `Stasiun + Pilih Tanggal + Jam`, P80, klaster K-Means, riwayat metrik), keterlambatan GTFS-RT |
+| **ETL · Batch** | `mta-nyc-etl` | DB `mta` (`etl` + `etl.gtfs_*` + `mart_ml_*`) | `0` (batch ETL) | Struktur setara membaca batch jalur ETL (`etl`, jadwal pembaruan terpisah dari CronJob harian) + **Tab Prediksi ML 30 hari** bersama |
 | **Live GTFS-RT** | `mta-nyc-live-gtfs` | DB `mta` (`etl.gtfs_*` & `elt.gtfs_*`) | `30` detik | Perbandingan streaming Spark ETL vs ELT (KPI terpisah berdampingan), keterlambatan per menit (`row_limit` 5.000), rute paling sering telat (>5 mnt), dan latensi micro-batch |
 | **Snapshot ERA5** | `mta-nyc-ridership` | Sidecar `mta_tubes` (`tubes_elt_mart`) | `0` (snapshot tetap) | Analisis Jan–Feb 2026 bersama cuaca ERA5 dan pasangan keterlambatan arsip GTFS-RT |
 

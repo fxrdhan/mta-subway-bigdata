@@ -302,6 +302,8 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                 self.assertEqual(layout[grid_children[0]]["children"], nav_rows)
                 nav_html = layout[nav_rows[0]]["meta"]["code"]
                 self.assertEqual(nav_html.count("mta-nav-ext"), 3)
+                self.assertIn("ELT · Harian", nav_html)
+                self.assertIn("ETL · Batch", nav_html)
                 if slug != "mta-nyc-live-gtfs":
                     self.assertEqual(layout[grid_children[1]]["type"], "TABS")
                 chart_nodes = [n for n in layout.values() if isinstance(n, dict) and n.get("type") == "CHART"]
@@ -323,7 +325,7 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                         filters_by_id[f"NATIVE_FILTER-{pipe}-station"]["cascadeParentIds"],
                         [f"NATIVE_FILTER-{pipe}-borough"],
                     )
-                    # ML tab uses 1-click dropdowns (filter_select), never a time modal.
+                    # ML tab uses Streamlit-like simple dropdowns (Pilih Tanggal + Jam), no conflicting horizon bucket.
                     ml_tab_filters = [
                         flt for flt in meta["native_filter_configuration"]
                         if "TAB-ml" in flt.get("scope", {}).get("rootPath", [])
@@ -331,10 +333,15 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                     self.assertTrue(ml_tab_filters)
                     for flt in ml_tab_filters:
                         self.assertNotEqual(flt["filterType"], "filter_time")
-                    bucket_flt = filters_by_id[f"NATIVE_FILTER-{pipe}-ml-bucket"]
-                    self.assertFalse(bucket_flt["controlValues"]["multiSelect"])
-                    self.assertTrue(bucket_flt["controlValues"]["enableEmptyFilter"])
-                    self.assertEqual(bucket_flt["defaultDataMask"]["filterState"]["value"], ["30 Hari"])
+                    self.assertNotIn(f"NATIVE_FILTER-{pipe}-ml-bucket", filters_by_id)
+                    charts_by_name = {s.slice_name: s.id for s in dash.slices}
+                    date_flt = filters_by_id[f"NATIVE_FILTER-{pipe}-ml-date"]
+                    hour_flt = filters_by_id[f"NATIVE_FILTER-{pipe}-ml-hour"]
+                    # Selecting 1 date keeps 30-day trend intact; selecting 1 hour keeps 24h curve & daily total intact.
+                    self.assertIn(charts_by_name["Prediksi Harian (30 Hari)"], date_flt["scope"]["excluded"])
+                    self.assertIn(charts_by_name["Prediksi 24 Jam vs Baseline & P80"], hour_flt["scope"]["excluded"])
+                    self.assertIn(charts_by_name["Total Prediksi"], hour_flt["scope"]["excluded"])
+                    self.assertIn(charts_by_name["Puncak / Jam"], hour_flt["chartsInScope"])
                 for flt in meta["native_filter_configuration"]:
                     for target in flt["targets"]:
                         if not target:

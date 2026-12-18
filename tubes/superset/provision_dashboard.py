@@ -1078,14 +1078,14 @@ DASHBOARD_CSS = """
 def portal_nav_markdown(active_slug):
     """Bar navigasi portal obsidian Level 1 di atas sub-tab (tanda ↗ untuk pindah URL dashboard)."""
     items = [
-        (ELT_SLUG, "ELT · Utama", False),
-        (ETL_SLUG, "ETL · Snapshot", False),
+        (ELT_SLUG, "ELT · Harian", False),
+        (ETL_SLUG, "ETL · Batch", False),
         (LIVE_SLUG, "Live GTFS-RT · 30 dtk", True),
         (SLUG, "Arsip Cuaca ERA5", False),
     ]
     hints = {
-        ELT_SLUG: "Batch Harian · public + ML",
-        ETL_SLUG: "Snapshot ETL · etl + ML",
+        ELT_SLUG: "Batch Harian (CronJob) · public + ML",
+        ETL_SLUG: "Batch ETL · etl (jadwal terpisah) + ML",
         LIVE_SLUG: "Streaming 30 dtk · ETL vs ELT",
         SLUG: "Arsip Hujan ERA5 · Jan–Feb '26",
     }
@@ -1283,14 +1283,13 @@ LEFT JOIN {r_schema}.dim_station AS s ON s.station_complex_id = gs.station_compl
     queries["superset_ml_forecast"] = """
 SELECT
     f.forecast_date::timestamp AS forecast_day,
-    to_char(f.forecast_date, 'DD Mon') || ' (' ||
+    to_char(f.forecast_date, 'YYYY-MM-DD') || ' (' ||
         CASE f.day_of_week
             WHEN 1 THEN 'Sen' WHEN 2 THEN 'Sel' WHEN 3 THEN 'Rab'
             WHEN 4 THEN 'Kam' WHEN 5 THEN 'Jum' WHEN 6 THEN 'Sab'
             ELSE 'Min'
         END || CASE WHEN f.is_holiday THEN ' · Libur' ELSE '' END || ')' AS forecast_label,
     f.horizon_day,
-    b.horizon_bucket,
     f.hour_of_day,
     lpad(f.hour_of_day::text, 2, '0') || ':00' AS hour_label,
     CASE f.day_of_week
@@ -1325,14 +1324,6 @@ SELECT
     f.peak_threshold,
     f.trained_at
 FROM public.mart_ml_forecast AS f
-JOIN (
-    VALUES
-        ('1 Hari', 1),
-        ('3 Hari', 3),
-        ('7 Hari', 7),
-        ('14 Hari', 14),
-        ('30 Hari', 30)
-) AS b(horizon_bucket, max_h) ON f.horizon_day <= b.max_h
 """.strip()
 
     queries["superset_ml_clusters"] = """
@@ -1709,6 +1700,7 @@ def native_filter(
     tabs_in_scope,
     *,
     root_path=None,
+    excluded_charts=None,
     cascade_parent_ids=None,
     multi_select=True,
     default_time_range=None,
@@ -1733,7 +1725,10 @@ def native_filter(
         "filterType": kind,
         "type": "NATIVE_FILTER",
         "targets": targets,
-        "scope": {"rootPath": root_path or ["ROOT_ID"], "excluded": []},
+        "scope": {
+            "rootPath": root_path or ["ROOT_ID"],
+            "excluded": [item.id for item in (excluded_charts or [])],
+        },
         "chartsInScope": [item.id for item in charts_in_scope],
         "tabsInScope": list(tabs_in_scope),
         "cascadeParentIds": list(cascade_parent_ids or []),
@@ -2084,7 +2079,6 @@ def ml_datasets(op_db, queries):
             ("forecast_day", "Tanggal", "TIMESTAMP"),
             ("forecast_label", "Pilih Tanggal", "TEXT"),
             ("horizon_day", "Horizon", "SMALLINT"),
-            ("horizon_bucket", "Rentang Hari", "TEXT"),
             ("hour_of_day", "Jam (0–23)", "SMALLINT"),
             ("hour_label", "Jam", "TEXT"),
             ("day_name", "Hari", "TEXT"),
@@ -2106,7 +2100,7 @@ def ml_datasets(op_db, queries):
             ("trained_at", "Dilatih", "TIMESTAMPTZ"),
         ],
         (
-            "forecast_day", "forecast_label", "horizon_day", "horizon_bucket", "hour_of_day", "hour_label",
+            "forecast_day", "forecast_label", "horizon_day", "hour_of_day", "hour_label",
             "day_name", "station_complex_id", "station_complex", "station_short", "borough", "cluster_label",
             "peak_status", "peak_tone", "holiday_status",
         ),
@@ -2309,15 +2303,15 @@ def shared_ml_charts(forecast_ds, clusters_ds, metrics_ds):
         ("ml_total", "Total Prediksi", "handlebars", {
             "query_mode": "aggregate", "groupby": [], "metrics": ["total_pred_fmt"], "row_limit": 1,
             "handlebarsTemplate": mta_kpi_template(
-                "primary", "TOTAL PREDIKSI", "total_pred_fmt", "30 HARI",
-                "Akumulasi 428 stasiun × 24 jam", tag_cls="mta-kpi-tag-primary",
+                "primary", "TOTAL PREDIKSI", "total_pred_fmt", "FILTER AKTIF",
+                "Total periode & stasiun terpilih", tag_cls="mta-kpi-tag-primary",
             ),
         }),
         ("ml_peak", "Puncak / Jam", "handlebars", {
             "query_mode": "aggregate", "groupby": [], "metrics": ["max_pred_fmt"], "row_limit": 1,
             "handlebarsTemplate": mta_kpi_template(
-                "neutral", "PUNCAK / JAM", "max_pred_fmt", "MAKS",
-                "Beban tertinggi 1 stasiun × 1 jam",
+                "neutral", "BEBAN JAM / PUNCAK", "max_pred_fmt", "PER JAM",
+                "Jam terpilih atau puncak tertinggi",
             ),
         }),
         ("ml_peak_share", "Jam Padat (≥P80)", "handlebars", {
@@ -2581,7 +2575,7 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
     source_sub = (
         "Skema public · update harian otomatis (DuckDB + MinIO)"
         if pipe == "elt"
-        else "Skema etl · snapshot jalur ETL (jadwal terpisah)"
+        else "Skema etl · batch jalur ETL (jadwal terpisah)"
     )
     daily_charts = save_charts(
         daily_ds,
@@ -2839,10 +2833,9 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
     # Tab 3: Cockpit Prediksi ML 30 Hari (KPI Editorial, Peta Bersih, Soft-Bar, Benchmark Cards)
     markdown(
         f"{pipe}-ml-note", t_ml,
-        '<div class="mta-context"><strong>Model ML Bersama (Layer Silver):</strong> Prediksi 30 hari '
-        '(<code>mart_ml_forecast</code>), klaster K-Means, dan riwayat metrik berasal dari 1 model terlatih '
-        'bersama yang ditampilkan pada dashboard ELT dan ETL. Pilih <strong>Rentang Prediksi</strong> '
-        '(1 / 3 / 7 / 14 / 30 Hari kumulatif) di panel filter kiri.</div>',
+        '<div class="mta-context"><strong>Model ML Bersama (Layer Silver):</strong> Pilih <strong>Stasiun</strong>, '
+        '<strong>Pilih Tanggal</strong> (30 hari ke depan), dan <strong>Jam (00–23)</strong> di panel filter kiri. '
+        'Kurva 24 jam dan tren 30 hari tetap tampil penuh sebagai konteks saat kamu memfilter jam tertentu.</div>',
         height=6,
     )
     row(f"{pipe}-ml-kpis", t_ml, all_charts, [
@@ -2867,9 +2860,13 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
     ], 40)
     row(f"{pipe}-gtfs-list", t_gtfs, all_charts, [(f"{pipe}_gtfs_table", 12)], 52)
 
-    # --- Native Filters (UX 1-klik: tanpa filter_time popup di Tab ML, Borough -> Stasiun cascading) ---
+    # --- Native Filters (Alur simpel ala Streamlit: Stasiun + Pilih Tanggal + Jam tanpa bentrok) ---
     hist_charts = list(daily_charts.values()) + list(hourly_charts.values()) + list(fare_charts.values()) + list(gtfs_charts.values())
     ml_fc_charts = [ml_map[k] for k in ("ml_total", "ml_peak", "ml_peak_share", "ml_peak_gauge", "ml_curve_24h", "ml_daily_30d", "ml_peak_table")]
+    ml_date_charts = [ml_map[k] for k in ("ml_total", "ml_peak", "ml_peak_share", "ml_peak_gauge", "ml_curve_24h", "ml_peak_table")]
+    ml_date_excluded = [ml_map[k] for k in ("ml_daily_30d", "ml_map", "ml_clusters", "ml_metrics_table", "ml_r2")]
+    ml_hour_charts = [ml_map[k] for k in ("ml_peak", "ml_peak_table")]
+    ml_hour_excluded = [ml_map[k] for k in ("ml_total", "ml_peak_share", "ml_peak_gauge", "ml_curve_24h", "ml_daily_30d", "ml_map", "ml_clusters", "ml_metrics_table", "ml_r2")]
     ml_cluster_charts = [ml_map["ml_map"], ml_map["ml_clusters"]]
     borough_filter_id = f"NATIVE_FILTER-{pipe}-borough"
 
@@ -2903,20 +2900,16 @@ def publish_pipeline_dashboard(op_db, pipe, slug, title, queries, ml_ds_tuple, m
             root_path=["TAB-overview", "TAB-hourly", "TAB-delay"],
         ),
         native_filter(
-            f"{pipe}-ml-bucket", "Rentang Prediksi", "filter_select",
-            [{"datasetId": forecast_ds.id, "column": {"name": "horizon_bucket"}}],
-            ml_fc_charts, ["TAB-ml"], root_path=["TAB-ml"],
-            multi_select=False, default_values=["30 Hari"], enable_empty_filter=True,
-        ),
-        native_filter(
             f"{pipe}-ml-date", "Pilih Tanggal", "filter_select",
             [{"datasetId": forecast_ds.id, "column": {"name": "forecast_label"}}],
-            ml_fc_charts, ["TAB-ml"], root_path=["TAB-ml"],
+            ml_date_charts, ["TAB-ml"], root_path=["TAB-ml"],
+            excluded_charts=ml_date_excluded,
         ),
         native_filter(
             f"{pipe}-ml-hour", "Jam (00–23)", "filter_select",
             [{"datasetId": forecast_ds.id, "column": {"name": "hour_label"}}],
-            ml_fc_charts, ["TAB-ml"], root_path=["TAB-ml"],
+            ml_hour_charts, ["TAB-ml"], root_path=["TAB-ml"],
+            excluded_charts=ml_hour_excluded,
         ),
         native_filter(
             f"{pipe}-ml-cluster", "Tipe Kawasan", "filter_select",
