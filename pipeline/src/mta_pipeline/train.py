@@ -1,7 +1,8 @@
 """Trains the hourly ridership model from silver and stores it in MinIO and PostgreSQL.
 
 Upgraded ML pipeline (v2):
-- Leak-free chronological out-of-fold target encoding for station_mean, profile_mean, and dow_profile_mean.
+- Blocked out-of-fold (leave-one-block-out, 5 chronological blocks) target encoding for station_mean,
+  profile_mean, and dow_profile_mean inside train_df, keeping the 28-day holdout test set strictly unseen.
 - Future-date-safe features: cyclical seasonality (month_sin/cos), US federal holidays, bridge & post-holiday
   flags, borough, K-Means station cluster_id (k=3, fit on train only during holdout), and trailing 28-day
   station trend ratio.
@@ -201,7 +202,7 @@ def lookups(frame: pd.DataFrame) -> tuple[pd.Series, pd.Series, pd.Series, pd.Se
 
 
 def oof_lookups(frame: pd.DataFrame, n_blocks: int = 5) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Leak-free chronological out-of-fold target encodings and strictly past trailing 28-day trend ratio."""
+    """Blocked out-of-fold (leave-one-block-out) target encodings and strictly past 28-day trend ratio."""
     n_days = max(1, int((frame["ts"].max() - frame["ts"].min()).total_seconds() // 86400) + 1)
     eff_blocks = min(n_blocks, max(2, n_days // 5)) if n_days >= 4 else 1
 
@@ -265,8 +266,8 @@ def build_feature_matrix(
     borough_map: dict[str, int],
     cluster_id_map: dict[str, int],
 ) -> pd.DataFrame:
-    borough_codes = frame["borough"].astype(str).map(borough_map).fillna(0).to_numpy(dtype=np.int8)
-    cluster_codes = frame["station"].astype(str).map(cluster_id_map).fillna(1).to_numpy(dtype=np.int8)
+    borough_codes = frame["borough"].astype(str).map(borough_map).to_numpy(dtype=np.float32)
+    cluster_codes = frame["station"].astype(str).map(cluster_id_map).to_numpy(dtype=np.float32)
     return pd.DataFrame({
         "station_mean": np.asarray(sm_vals, dtype=np.float32),
         "profile_mean": np.asarray(prof_vals, dtype=np.float32),
@@ -543,6 +544,18 @@ def build_batch_forecast(
     })
 
 
+def _finite_or_none(value):
+    """Replace non-finite floats (NaN/Inf) with None so PostgreSQL jsonb serialization never fails."""
+    if isinstance(value, (float, np.floating)):
+        v = float(value)
+        return v if math.isfinite(v) else None
+    if isinstance(value, dict):
+        return {k: _finite_or_none(val) for k, val in value.items()}
+    if isinstance(value, list):
+        return [_finite_or_none(val) for val in value]
+    return value
+
+
 def save(
     settings: Settings,
     pg,
@@ -576,6 +589,7 @@ def save(
 
     model_id = uuid.uuid4()
     m = artifact["metrics"]
+    clean_metrics_json = json.dumps(_finite_or_none(m), allow_nan=False)
     with pg.transaction():
         if promoted:
             pg.execute("UPDATE ml_model SET is_current = false WHERE name = %s", (NAME,))
@@ -588,7 +602,7 @@ def save(
                 artifact["trained_at"],
                 artifact["data_start"],
                 artifact["data_end"],
-                json.dumps(m),
+                clean_metrics_json,
                 blob,
                 promoted,
             ),
@@ -630,10 +644,10 @@ def save(
                 float(m["peak_precision"]),
                 float(m["peak_recall"]),
                 float(m["peak_f1"]),
-                m.get("silhouette_k2"),
-                m.get("silhouette_k3"),
-                m.get("silhouette_k4"),
-                m.get("silhouette_k5"),
+                _finite_or_none(m.get("silhouette_k2")),
+                _finite_or_none(m.get("silhouette_k3")),
+                _finite_or_none(m.get("silhouette_k4")),
+                _finite_or_none(m.get("silhouette_k5")),
             ),
         )
         # Keep the five newest models of this name, always preserving the active champion.

@@ -1,4 +1,4 @@
-# Progress & Catatan Arsitektur — MTA Subway Big Data (Kelompok Smile · TK47G06)
+# Progress & Catatan Arsitektur — MTA Subway Big Data (Kelompok 5 · TK47G06)
 
 Dokumen hidup (*single source of truth*) yang merangkum seluruh progress pengerjaan, proses optimasi model ML, keputusan arsitektur/infrastruktur, dan bahan laporan/presentasi Tubes.
 
@@ -23,7 +23,7 @@ Dokumen hidup (*single source of truth*) yang merangkum seluruh progress pengerj
   - Woodpecker CI (`ci/`), `.github/CODEOWNERS` (`* @fxrdhan @MonyetttRindam`), `ci/release-files.json`, rilis terverifikasi via GitHub Actions → Woodpecker, Superset awal (`tubes/superset/`), dan laporan Tubes 30 halaman (`src/tubes_report.py`).
 - [x] **Fase 4 — Optimasi ML Pipeline, PCA+K-Means, Champion–Challenger Gate & Batch Prediction 30 Hari (`feat/ml-upgrade-batch-forecast`, Bil):**
   - Sinkronisasi data penuh **701 hari** (`46.881.412` baris silver, `428` stasiun, `2025-01-01` s.d. `2026-12-02`) dari MinIO server lab untuk eksperimen & validasi lokal yang identik dengan produksi.
-  - Penghilangan *target leakage* lewat *chronological out-of-fold target encoding*, pematian random `early_stopping`, dan downcast memori (`float32`/`category`, DataFrame 7,2 juta baris hanya ~108 MB).
+  - Penghilangan *in-sample target leakage* lewat *blocked out-of-fold (leave-one-block-out, 5 blok kronologis)* target encoding di dalam `train_df`, pematian random `early_stopping`, dan downcast memori (`float32`/`category`, DataFrame 7,2 juta baris hanya ~108 MB).
   - Investigasi tuntas 6 stasiun anomali K-Means + eksperimen 11 representasi fitur → mengunci **`PCA(2)` dari 48D (83,39% variansi) + K-Means (`k=3`)** (Silhouette naik **`0,3330 → 0,4561`**, 6/6 landmark NYC 100% akurat).
   - Hyperparameter tuning sistematis pakai split kronologis terpisah **`Train → Val → Test`** (8 kandidat) + penambahan fitur **`holiday_tier`** (0–3) & **`is_post_peak_holiday`** + benchmark pembanding lintas keluarga model (`PoissonRegressor` GLM, `Ridge`, `MLPRegressor` vs `HistGradientBoosting`).
   - Penambahan **Champion–Challenger Gate** di `train.py` + tabel Gold baru `mart_ml_forecast` (**Batch Prediction 30 hari = 308.160 baris**, mendukung filter horizon **1 / 3 / 7 / 14 / 30 hari**) dan `mart_ml_metrics`.
@@ -31,7 +31,7 @@ Dokumen hidup (*single source of truth*) yang merangkum seluruh progress pengerj
   - Update `pipeline/k8s/train.yaml` (`--days 730`), `ci/verify-jobs.py` (kompatibel `--days 365` & `--days 730`), dan `ci/test-jobs.py`.
 
 ### Pending (Sesi Berikutnya)
-- [ ] **PR & Deploy Fase 4 (ML Upgrade):** jalankan `ci/test-jobs.sh` (via Docker / Woodpecker CI), buka PR ke `origin/main` → review `@fxrdhan` → deploy target `Training` & `Streamlit` lewat GitHub Actions → Woodpecker.
+- [ ] **PR & Deploy Fase 4 (ML Upgrade):** jalankan `ci/test-jobs.sh` (via Docker / Woodpecker mode `verify`), buka PR ke `origin/main` → review `@fxrdhan` → deploy target **`Streamlit` lebih dulu, baru `Training`** (supaya Streamlit siap membaca artefak v2 15 fitur tanpa `KeyError`), diikuti patch manual `--days 730` di `cronjob/mta-train`.
 - [ ] **Fase 5 — Pemisahan Dashboard Superset (`tubes/superset/`):**
   - Konfirmasi koneksi database read-only dari pod `mta-superset` ke Postgres operasional (`postgres.db.svc.cluster.local`, DB `mta`).
   - Pisah menjadi 3 dashboard tertaut di 1 portal Superset: `mta-nyc-etl` (refresh `0`), `mta-nyc-elt` (refresh `0`) — keduanya dilengkapi **Tab Prediksi ML** (filter stasiun, borough, horizon 1/3/7/14/30 hari, jam `00–23`, status P80, klaster K-Means) — serta `mta-nyc-live-gtfs` (auto-refresh `30`/`60` detik).
@@ -50,9 +50,9 @@ Seluruh evaluasi akhir menggunakan **data produksi penuh 701 hari** (`2025-01-01
   2. `early_stopping="auto"` memotong validasi secara acak (*random split* pada deret waktu).
   3. Jendela 365 hari (`2025-12-03` s.d. `2026-12-02`) tidak pernah memuat bulan November tahun sebelumnya, sehingga Thanksgiving & Veterans Day asing bagi model.
   4. Tidak membedakan hari spesifik (di NYC era *hybrid work*, Senin & Jumat jauh lebih sepi daripada Selasa–Kamis).
-- **Bukti empiris:** Di holdout 28 hari, `V0` hanya mendapat `MAE = 69,61` (hampir sama dengan tebakan polos `profile_mean = 69,88` dan kalah dari `dow_profile_mean = 63,12`).
+- **Bukti empiris:** Di holdout 28 hari (window latih 365 hari), `V0` hanya mendapat `MAE = 69,61` (hampir sama dengan tebakan polos `profile_mean = 69,88` dan kalah dari `dow_profile_mean = 63,12`; sebagai perbandingan, pada window latih penuh 701 hari di tabel Langkah 4 di bawah, baseline `profile_mean` bernilai `71,41` dan `dow_profile_mean` bernilai `64,95` karena cakupan musim & pola tren 2 tahun).
 - **Solusi:**
-  - Terapkan *chronological 5-block out-of-fold target encoding* (`oof_lookups`) untuk `station_mean`, `profile_mean`, dan `dow_profile_mean`, plus `recent_28d_ratio` yang strictly *past-only* (`rolling().shift(1)`).
+  - Terapkan *blocked out-of-fold (leave-one-block-out, 5 blok kronologis)* target encoding (`oof_lookups`) di dalam `train_df` untuk `station_mean`, `profile_mean`, dan `dow_profile_mean` (holdout `test_df` 28 hari tetap 100% terpisah), plus `recent_28d_ratio` yang strictly *past-only* (`rolling().shift(1)`).
   - Matikan `early_stopping=False` untuk pelatihan deterministik bebas *leakage*.
   - Perluas jendela latih ke **701 hari (`--days 730`, dibatasi `greatest(min(ts), ...)` agar nol hari kosong buatan)** dengan downcast `float32`/`category` (~108 MB DataFrame).
 
@@ -159,3 +159,25 @@ Pembagian 3-tahap bebas *test leakage*:
   `HistGradientBoosting` secara arsitektur setara LightGBM (histogram GBDT + `loss="poisson"`) namun *native* di `scikit-learn` tanpa menambah risiko dependency/rebuild di pod training & Streamlit K8s, serta mengalahkan telak `Ridge`, `PoissonRegressor` GLM, dan `MLPRegressor`. Untuk clustering, *e-means* (`arXiv:2611.09501`) dirancang untuk jutaan vektor & ribuan klaster, sedangkan pada `N = 428, k = 3`, `KMeans(n_init=30)` sudah mencapai konvergensi optimal dalam 0,05 detik.
 - **Apa pengaman kalau hasil retraining hari Senin lebih buruk dari minggu lalu?**  
   **Champion–Challenger Gate** otomatis menolak promosi (`is_current = false`) jika `MAE >= baseline_profile_mae`, `MAE > 1,15× champion`, atau `Peak F1` turun >`0,08`, menjaga model produksi dan tabel `mart_ml_forecast` tetap aman, sambil mencatat seluruh riwayat di `mart_ml_metrics` & Tab `Status Sistem`.
+
+---
+
+## 5. Ringkasan 6 Tab Dashboard Streamlit (Bahan Demo Presentasi)
+
+1. **Ringkasan:** Cockpit 3 kolom — KPI utama & Donut Tap OMNY, Peta Siluet khusus 5 borough NYC (toggle Kepadatan / Tipe Kawasan + filter borough pill), kurva spline harian, dan daftar **12 Stasiun Tersibuk (Vercel Soft-Bar)** dengan sorot stasiun di peta.
+2. **Kawasan & Stasiun:** 3 kartu hybrid (**Mini Sparkline + 24h Equalizer**), kurva perbandingan ritme hari kerja 3 kawasan, dan inspektor 1 stasiun (*Hari Kerja vs Akhir Pekan* + *Tren Harian Stasiun*).
+3. **Pola Jam:** 2 kartu split (*Jam Tersibuk* vs *Jam Terlengang*), kurva *Hari Kerja vs Akhir Pekan*, *Porsi 4 Zona Waktu*, *Beda Hari Kerja vs Akhir Pekan*, dan matriks Hari × Jam.
+4. **Keterlambatan:** Filter pill rentang waktu & jalur, Ring *Tepat Waktu*, kurva tren arah Utara vs Selatan (satuan menit + batas 5 mnt), ranking jalur & 10 stasiun paling terlambat, serta **Scatter Skala Log** (*Apakah Stasiun Ramai Lebih Sering Telat?*).
+5. **Prediksi:** Popover cari stasiun & tanggal + slider jam → **Speedometer Gauge** (*Jam Padat* vs *Normal*), ringkasan rentang jam padat hari itu, dan kurva perkiraan 24 jam dengan *Zona Padat* terarsir.
+6. **Status Sistem:** Status run terakhir, waktu update, kualitas data, riwayat `pipeline_run`, temuan `quality_month`, serta tabel **Riwayat Model ML (5 Training Terakhir)** dari `mart_ml_metrics`.
+
+---
+
+## 6. Catatan Awal Pembangunan Infrastruktur & ETL/ELT *(Diisi oleh Arif)*
+
+Bagian ini disiapkan untuk merangkum riwayat pembangunan infrastruktur awal (Minggu 9–11) sebagai bahan presentasi PPT dan dokumentasi tim:
+
+- **Setup Klaster & Jaringan i-SMILE:** *(node, namespace `db`/`s3`/`mta-pipeline`, Cloudflare Tunnel & Access, alasan pemilihan arsitektur)*
+- **Setup Storage & Warehouse:** *(MinIO bucket `mta`, PostgreSQL + skema `public`/`etl`/`elt`, role `mta` & `mta_grafana`)*
+- **Perjalanan ETL Minggu 10 → ELT Minggu 11 → Batch Harian:** *(kendala awal, alasan pindah ke DuckDB & incremental fingerprint, serta setup Kafka + Spark Streaming GTFS-RT)*
+- **Monitoring & Operasi Server:** *(setup Prometheus/Grafana, cara cek log/job, dan rencana akses tim / CI-CD)*

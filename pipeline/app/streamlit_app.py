@@ -2129,9 +2129,9 @@ def prediction(s: str, all_tables: dict[str, set[str]]) -> None:
     borough_cats = art.get("borough_categories") or []
     borough_map = {b: i for i, b in enumerate(borough_cats)}
     st_borough = art.get("station_borough", {}).get(sid, "Unknown")
-    borough_code = borough_map.get(st_borough, 0)
+    borough_code = float(borough_map[st_borough]) if st_borough in borough_map else np.nan
     cl_id_map = art.get("station_cluster_id") or {}
-    cluster_code = int(cl_id_map.get(sid, 1))
+    cluster_code = float(cl_id_map[sid]) if sid in cl_id_map else np.nan
     rec_map = art.get("recent_28d_ratio")
     rec_val = float(rec_map.get(sid, 1.0)) if rec_map is not None else 1.0
 
