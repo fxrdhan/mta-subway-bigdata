@@ -2,8 +2,10 @@
 
 Dokumen hidup (*single source of truth*) yang merangkum seluruh progress pengerjaan, proses optimasi model ML, keputusan arsitektur/infrastruktur, dan bahan laporan/presentasi Tubes.
 
-> **Terakhir diperbarui:** 15 Desember 2026  
-> **Branch aktif:** `feat/ml-upgrade-batch-forecast` (berbasis `origin/main` commit `4b15140`, termasuk akses Code Owner `@MonyetttRindam`)
+> **Terakhir diperbarui:** 18 Desember 2026  
+> **Branch aktif:** `fix/superset-csp-and-executive-ui` (PR #15 OPEN — berbasis `origin/main` commit `d3acfac`, setelah PR #13 & PR #14 di-merge)  
+> **URL Produksi:** `https://superset.ismilelab-telu.com/superset/dashboard/mta-nyc-elt/` · `https://mta.ismilelab-telu.com/`  
+> **Preview Lokal:** `http://127.0.0.1:8088/superset/dashboard/mta-nyc-elt/` (container Docker `mta-superset-preview`)
 
 ---
 
@@ -21,22 +23,40 @@ Dokumen hidup (*single source of truth*) yang merangkum seluruh progress pengerj
   - Jembatan GTFS `public.dim_gtfs_stop` (496 `stop_id` dari NY Open Data `5f5g-n3cz`), klastering K-Means, ambang P80, dan redesign total UI Streamlit (tema putih bersih, peta siluet 5 borough NYC, Vercel Soft-Bar, Popover, kartu kawasan hybrid, grafik SVG spline interaktif, dan scatter skala log).
 - [x] **Infrastruktur CI/CD, Superset Awal & Laporan Tubes (`PR #7–#12`, Firdaus Arif R):**
   - Woodpecker CI (`ci/`), `.github/CODEOWNERS` (`* @fxrdhan @MonyetttRindam`), `ci/release-files.json`, rilis terverifikasi via GitHub Actions → Woodpecker, Superset awal (`tubes/superset/`), dan laporan Tubes 30 halaman (`src/tubes_report.py`).
-- [x] **Fase 4 — Optimasi ML Pipeline, PCA+K-Means, Champion–Challenger Gate & Batch Prediction 30 Hari (`feat/ml-upgrade-batch-forecast`, Bil):**
+- [x] **Fase 4 — Optimasi ML Pipeline, PCA+K-Means, Champion–Challenger Gate & Batch Prediction 30 Hari (`8d40c17`, PR #13 MERGED, Bil):**
   - Sinkronisasi data penuh **701 hari** (`46.881.412` baris silver, `428` stasiun, `2025-01-01` s.d. `2026-12-02`) dari MinIO server lab untuk eksperimen & validasi lokal yang identik dengan produksi.
   - Penghilangan *in-sample target leakage* lewat *blocked out-of-fold (leave-one-block-out, 5 blok kronologis)* target encoding di dalam `train_df`, pematian random `early_stopping`, dan downcast memori (`float32`/`category`, DataFrame 7,2 juta baris hanya ~108 MB).
   - Investigasi tuntas 6 stasiun anomali K-Means + eksperimen 11 representasi fitur → mengunci **`PCA(2)` dari 48D (83,39% variansi) + K-Means (`k=3`)** (Silhouette naik **`0,3330 → 0,4561`**, 6/6 landmark NYC 100% akurat).
   - Hyperparameter tuning sistematis pakai split kronologis terpisah **`Train → Val → Test`** (8 kandidat) + penambahan fitur **`holiday_tier`** (0–3) & **`is_post_peak_holiday`** + benchmark pembanding lintas keluarga model (`PoissonRegressor` GLM, `Ridge`, `MLPRegressor` vs `HistGradientBoosting`).
-  - Penambahan **Champion–Challenger Gate** di `train.py` + tabel Gold baru `mart_ml_forecast` (**Batch Prediction 30 hari = 308.160 baris**, mendukung filter horizon **1 / 3 / 7 / 14 / 30 hari**) dan `mart_ml_metrics`.
+  - Penambahan **Champion–Challenger Gate** di `train.py` + tabel Gold baru `mart_ml_forecast` (**Batch Prediction 30 hari = 308.160 baris**) dan `mart_ml_metrics`.
   - Sinkronisasi inferensi v2 (15 fitur, *backward-compatible* v1), penambahan Silhouette `k=2..5` & metrik lengkap di expander teknis, serta tabel **Riwayat Model ML (5 Training Terakhir)** di Tab `Status Sistem` Streamlit.
   - Update `pipeline/k8s/train.yaml` (`--days 730`), `ci/verify-jobs.py` (kompatibel `--days 365` & `--days 730`), dan `ci/test-jobs.py`.
+- [x] **Fase 5A — Pemisahan 4 Dashboard Portal Superset & Logika Prediksi Eksekutif (`d3acfac`, PR #14 MERGED, Bil):**
+  - Memisahkan portal Superset menjadi **4 dashboard tertaut** di satu portal (`tubes/superset/provision_dashboard.py`): `mta-nyc-elt` (Analisis Harian ELT, 701+ hari), `mta-nyc-etl` (Batch ETL, 701+ hari), `mta-nyc-live-gtfs` (Live Kereta ETL vs ELT, auto-refresh 30 detik), dan `mta-nyc-ridership` (Arsip Cuaca ERA5 Jan–Feb 2026).
+  - Menyederhanakan alur filter Tab Prediksi 30 Hari ala Streamlit (**Stasiun + Pilih Tanggal + Jam 00–23**, tanpa konflik `horizon_bucket`) dengan rumus agregasi *network-aware* (`SUM / COUNT(DISTINCT ...)`), sehingga total 428 stasiun maupun 1 stasiun spesifik 100% sinkron dengan kurva 24 jam.
+  - Memperbaiki *Top 6 Stasiun Tersibuk* (6 stasiun unik per jam, bukan duplikat Times Sq), kartu *Riwayat Performa Model*, peta polos fokus NYC (`Esri World Light Gray Base`), dan panel filter kiri vertikal.
+- [x] **Fase 5B — Hotfix CSP Produksi, Zero-Stutter Motion & Redesign Monochromatic MTA Cobalt (`PR #15 OPEN`, branch `fix/superset-csp-and-executive-ui`, Bil):**
+  - **Hotfix CSP Produksi (`tubes/superset/k8s/superset_config.py`):** menambahkan `'unsafe-eval'` pada `script-src` agar seluruh chart `handlebars` Superset berjalan mulus di `superset.ismilelab-telu.com` (sebelumnya diblokir CSP).
+  - **Redesign UI Eksekutif — Versi B (`Monochromatic MTA Cobalt`, `DESIGN.md` v4.0):**
+    - Font **Plus Jakarta Sans** di atas kanvas biru pucat lembut (`#EDF2FA`) + kartu putih bersih (`#FFFFFF`), **nol gradasi**, **nol strip** atas/kiri, **nol pill hiasan ALL-CAPS**, dan **nol jargon infrastruktur** (`DuckDB`, `MinIO`, `Skema public`, `holdout kronologis`, `telemetri`, `CHAMPION`, `PostgreSQL` dijaga unit test).
+    - Header putih dengan segel bulat `MTA` Cobalt + Portal Switcher terang (tombol solid Cobalt aktif vs tombol terang berikon `↗`).
+    - Seluruh kartu KPI memakai **ikon vektor SVG kiri** (`data:image/svg+xml` via CSS, aman dari `HTML_SANITIZATION=True` & CSP `img-src: data:`) + **konteks dinamis langsung dari SQL** (`428 stasiun dalam 701 hari`, `5.2% dari seluruh perjalanan`, `Nirsentuh (MetroCard 10.0%)`, `8,321 penumpang / stasiun`, `-4.5% dibanding hari biasa`, `97.1%` / `Teruji 28 hari (R² 0.9706)`, `93.4% tetap tepat waktu`).
+    - Penambahan kartu **`Ringkasan Eksekutif`** dinamis di Tab Ringkasan yang ikut berubah otomatis sesuai filter Borough, Stasiun, dan Periode.
+    - Pembersihan stutter animasi di atas WebGL/ECharts (menghapus animasi `box-shadow`/`translateY`/`clip-path` & konflik `rc-motion`), sambil mempertahankan micro-interaction GPU mulus (`:active scale(0.97)`, garis bawah tab bergeser `180ms`, rotasi chevron `180deg`, hover ikon `↗`, hover tint kotak ikon `140ms`, `mtaFadeOnly 120ms`, sonar pulse `Live Kereta`, serta `prefers-reduced-motion`).
+  - Terverifikasi penuh di lokal (`7/7` unit test, `ci/releases.py check`, `151 KB / 256 KB`, seluruh query live Handlebars `QueryContext` OK).
 
-### Pending (Sesi Berikutnya)
-- [ ] **PR & Deploy Fase 4 (ML Upgrade):** jalankan `ci/test-jobs.sh` (via Docker / Woodpecker mode `verify`), buka PR ke `origin/main` → review `@fxrdhan` → deploy target **`Streamlit` lebih dulu, baru `Training`** (supaya Streamlit siap membaca artefak v2 15 fitur tanpa `KeyError`), diikuti patch manual `--days 730` di `cronjob/mta-train`.
-- [ ] **Fase 5 — Pemisahan Dashboard Superset (`tubes/superset/`):**
-  - Konfirmasi koneksi database read-only dari pod `mta-superset` ke Postgres operasional (`postgres.db.svc.cluster.local`, DB `mta`).
-  - Pisah menjadi 3 dashboard tertaut di 1 portal Superset: `mta-nyc-etl` (refresh `0`), `mta-nyc-elt` (refresh `0`) — keduanya dilengkapi **Tab Prediksi ML** (filter stasiun, borough, horizon 1/3/7/14/30 hari, jam `00–23`, status P80, klaster K-Means) — serta `mta-nyc-live-gtfs` (auto-refresh `30`/`60` detik).
-- [ ] **Fase 6 — Lengkapi Laporan Tubes (`src/tubes_report.py`):**
-  - Tambah Bab/Sub-bab Machine Learning (proses optimasi iteratif, tabel benchmark lintas model, bukti K-Means `PCA(2)`, Batch Prediction 30 hari, MLOps Gate), parity ML & latensi streaming ETL vs ELT, serta dokumentasi arsitektur 3 dashboard.
+### Pending (Sesi Berikutnya — Siap New Session)
+- [ ] **Merge & Verifikasi Produksi PR #15 (`fix/superset-csp-and-executive-ui`):**
+  - Review & merge PR #15 ke `origin/main` bersama `@fxrdhan`, lalu pastikan deploy Superset (`provision_dashboard.py`) **dan** rollout `tubes/superset/k8s/superset_config.py` (`'unsafe-eval'`) aktif di klaster K8s.
+  - Verifikasi langsung di `https://superset.ismilelab-telu.com/` bahwa ke-4 dashboard (`mta-nyc-elt`, `mta-nyc-etl`, `mta-nyc-live-gtfs`, `mta-nyc-ridership`) terbuka mulus untuk role `Public` tanpa redirect login, seluruh kartu Handlebars + ikon SVG tampil bersih, dan data harian terbaru masuk sesuai jadwal server.
+  - Pastikan juga deploy Fase 4 (`Streamlit` + `Training` + patch `--days 730` di `cronjob/mta-train`) sudah aktif sinkron di server lab jika belum dijalankan.
+- [ ] **Fase 6 — Update & Lengkapi Laporan Tubes (`src/tubes_report.py`):**
+  - Sinkronkan bagian Superset di laporan agar mencerminkan **4 dashboard portal** (`Analisis Harian ELT`, `Batch ETL`, `Live Kereta`, `Arsip Cuaca ERA5`) beserta tangkapan layar tampilan baru *Monochromatic MTA Cobalt*.
+  - Tambahkan Bab/Sub-bab Machine Learning lengkap (proses optimasi iteratif `V0 → Final Locked`, tabel benchmark lintas model, bukti `PCA(2)+K-Means`, Batch Prediction 30 hari, Champion–Challenger Gate), serta perbandingan parity & latensi streaming ETL vs ELT.
+
+> **Catatan Alur Kerja Sesi Berikutnya:**
+> - Untuk setiap iterasi tampilan Superset, **selalu uji & re-provision di Docker lokal (`http://127.0.0.1:8088`) terlebih dahulu** sebelum commit/push ke GitHub.
+> - Jangan commit file catatan lokal `pipeline/EXECUTION_PLAN_ML_SUPERSET.md` dan `pipeline/ML_UPGRADE_CONTEXT.md`.
 
 ---
 
@@ -139,7 +159,7 @@ Pembagian 3-tahap bebas *test leakage*:
 | Workload | File Manifest | Jadwal | Limit Resource | Fungsi |
 |---|---|---|---|---|
 | **Web Dashboard (`mta-app`)** | `pipeline/k8s/app.yaml` | Deployment (aktif) | 1 CPU · **1 GiB RAM** | Streamlit (read-only PostgreSQL), Cloudflare Tunnel + Access |
-| **Portal BI (`mta-superset`)** | `tubes/superset/k8s/server.yaml` | Deployment (aktif) | 2 CPU · sidecar PG | Apache Superset Tubes (target Fase 5: 3 dashboard ETL/ELT/Live) |
+| **Portal BI (`mta-superset`)** | `tubes/superset/k8s/server.yaml` | Deployment (aktif) | 2 CPU · sidecar PG | Apache Superset Tubes (4 dashboard: ELT, ETL, Live Kereta, Arsip Cuaca) |
 | **Batch ELT (`mta-batch-elt`)** | `pipeline/k8s/batch-elt.yaml` | Harian `01:00 UTC` | 2 CPU · **2,5 GiB RAM** | Ingest inkremental + transformasi DuckDB + load PostgreSQL |
 | **ML Training (`mta-train`)** | `pipeline/k8s/train.yaml` | Mingguan `Senin 03:00 UTC` | 4 CPU · **6 GiB RAM** | Training 730d (`PCA(2)+K-Means` + `HGB C3`) + Batch Forecast 30d + MLOps Gate |
 

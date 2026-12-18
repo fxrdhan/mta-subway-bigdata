@@ -302,24 +302,27 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                 self.assertEqual(layout[grid_children[0]]["children"], nav_rows)
                 nav_html = layout[nav_rows[0]]["meta"]["code"]
                 self.assertEqual(nav_html.count("mta-nav-ext"), 3)
-                self.assertIn("ELT · Harian", nav_html)
-                self.assertIn("ETL · Batch", nav_html)
+                self.assertIn("Analisis Harian (ELT)", nav_html)
+                self.assertIn("Batch (ETL)", nav_html)
                 if slug != "mta-nyc-live-gtfs":
                     self.assertEqual(layout[grid_children[1]]["type"], "TABS")
                 chart_nodes = [n for n in layout.values() if isinstance(n, dict) and n.get("type") == "CHART"]
                 self.assertEqual({n["meta"]["chartId"] for n in chart_nodes}, slice_ids)
                 meta = json.loads(dash.json_metadata)
-                self.assertIn("#F2F4F8", meta["css"])
+                self.assertIn("#EDF2FA", meta["css"])
+                self.assertIn("Plus Jakarta Sans", meta["css"])
+                self.assertIn("mta-ico-train", meta["css"])
                 self.assertNotIn("gradient(", meta["css"])
-                self.assertIn("IBM Plex Mono", meta["css"])
                 self.assertIn("--ease-out", meta["css"])
                 self.assertIn("prefers-reduced-motion", meta["css"])
                 self.assertIn('data-test="dashboard-filters-panel"', meta["css"])
                 self.assertIn('data-test="filter-bar__apply-button"', meta["css"])
                 self.assertIn(".editable-title::before", meta["css"])
-                self.assertIn("mtaPopoverIn", meta["css"])
-                self.assertIn("mtaTabEnter", meta["css"])
-                self.assertIn("mtaChipIn", meta["css"])
+                # Guard against main-thread stutter / rc-motion conflicts on WebGL & ECharts tabs.
+                self.assertNotIn("mtaTabEnter", meta["css"])
+                self.assertNotIn("mtaPopoverIn", meta["css"])
+                self.assertNotIn("mtaChipIn", meta["css"])
+                self.assertNotIn("clip-path:", meta["css"])
                 self.assertEqual(meta["label_colors"]["ETL"], "#0039A6")
                 self.assertEqual(meta["label_colors"]["ELT"], "#0F766E")
                 self.assertEqual(meta["map_label_colors"]["Manhattan"], "#0039A6")
@@ -373,13 +376,17 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                         self.assertLessEqual(params["header_font_size"], 0.35)
                         self.assertLessEqual(params["subheader_font_size"], 0.14)
                     if slc.viz_type == "handlebars":
-                        self.assertTrue(params.get("handlebarsTemplate", "").strip())
+                        tpl = params.get("handlebarsTemplate", "")
+                        self.assertTrue(tpl.strip())
+                        # Guard against internal infrastructure jargon leaking into Bos-facing cards.
+                        for forbidden in ("DuckDB", "MinIO", "Skema public", "Skema etl", "holdout kronologis", "telemetri", "CHAMPION", "PostgreSQL", "DEV. JADWAL"):
+                            self.assertNotIn(forbidden, tpl, f"Forbidden jargon '{forbidden}' in {slc.slice_name}")
                     if slc.viz_type == "deck_scatter":
                         self.assertIn("World_Light_Gray_Base", params.get("mapbox_style", ""))
                         self.assertFalse(params.get("autozoom", True))
-                    if slc.slice_name == "Keterlambatan · ETL vs ELT":
+                    if slc.slice_name == "Keterlambatan Kereta (ETL vs ELT)":
                         self.assertGreaterEqual(params["row_limit"], 3000)
-                    if slc.slice_name == "Evaluasi Model & Champion–Challenger Gate":
+                    if slc.slice_name == "Riwayat Performa Model Prediksi":
                         self.assertIn("trained_at", params["groupby"])
                         self.assertEqual(params["timeseries_limit_metric"], "trained_epoch")
                     ds = tables_by_id[slc.datasource_id]
@@ -400,6 +407,7 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                     self.assertNotIn("heatmap_v2", viz_set)
                     self.assertNotIn("Jam Padat (%)", {s.slice_name for s in dash.slices})
                     self.assertIn("Distribusi Penumpang Harian per Stasiun", {s.slice_name for s in dash.slices})
+                    self.assertIn("Ringkasan Eksekutif", {s.slice_name for s in dash.slices})
                     self.assertFalse(meta["expand_filters"])
                 if slug == "mta-nyc-live-gtfs":
                     self.assertIn("gauge_chart", {s.viz_type for s in dash.slices})
