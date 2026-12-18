@@ -309,12 +309,14 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
                 chart_nodes = [n for n in layout.values() if isinstance(n, dict) and n.get("type") == "CHART"]
                 self.assertEqual({n["meta"]["chartId"] for n in chart_nodes}, slice_ids)
                 meta = json.loads(dash.json_metadata)
-                self.assertIn("#F5F6F8", meta["css"])
+                self.assertIn("#F2F4F8", meta["css"])
+                self.assertNotIn("gradient(", meta["css"])
                 self.assertIn("IBM Plex Mono", meta["css"])
                 self.assertIn("--ease-out", meta["css"])
                 self.assertIn("prefers-reduced-motion", meta["css"])
                 self.assertIn('data-test="dashboard-filters-panel"', meta["css"])
                 self.assertIn('data-test="filter-bar__apply-button"', meta["css"])
+                self.assertIn(".editable-title::before", meta["css"])
                 self.assertEqual(meta["label_colors"]["ETL"], "#0039A6")
                 self.assertEqual(meta["label_colors"]["ELT"], "#0F766E")
                 self.assertEqual(meta["map_label_colors"]["Manhattan"], "#0039A6")
@@ -405,6 +407,12 @@ class ProvisionMultiDashboardTests(unittest.TestCase):
         with patch.multiple(provision, create=True, db=fake_db, Database=_FakeDatabase):
             provision.operational_database_connection(env={"MTA_OP_PGHOST": "pg", "MTA_OP_PGUSER": "mta_grafana"})
         self.assertEqual(op_db_obj.sqlalchemy_uri, "postgresql+psycopg2://mta_grafana:existing-secret@pg:5432/mta")
+
+
+        # Production Superset CSP must allow 'unsafe-eval' for Superset's built-in handlebars viz plugin.
+        k8s_cfg = (Path(provision.__file__).parent / "k8s" / "superset_config.py").read_text(encoding="utf-8")
+        self.assertIn("'unsafe-eval'", k8s_cfg)
+        self.assertIn("https://server.arcgisonline.com", k8s_cfg)
 
 
 if __name__ == "__main__":

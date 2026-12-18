@@ -109,11 +109,18 @@ DASHBOARD_CSS = """
 .dashboard,
 .dashboard-content,
 .grid-container {
-    background-color: #F5F6F8 !important;
+    background-color: #F2F4F8 !important;
     font-family: var(--mta-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+/* Executive Header: elevasi halus, judul tegas 700, batang aksen vertikal Cobalt (tanpa gradasi) */
+.dashboard-header-container,
+[data-test="dashboard-header-container"] {
+    background: #FFFFFF !important;
+    border-bottom: 1px solid #E2E8F0 !important;
+    box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03), 0 4px 14px -6px rgba(15, 23, 42, 0.07) !important;
 }
 /* Bersihkan elemen bawaan Superset yang berisik di header (Published, Not available, bintang) */
 .header-with-actions [data-test="fave-unfave-icon"],
@@ -127,18 +134,40 @@ DASHBOARD_CSS = """
     display: none !important;
 }
 .header-with-actions .header-title,
-.dashboard-header-container [data-test="editable-title"] {
+.dashboard-header-container .editable-title,
+.dashboard-header-container .editable-title > span,
+.dashboard-header-container .editable-title input,
+.dashboard-header-container [data-test="editable-title"],
+.dashboard-header-container [data-test="editable-title-input"] {
     color: #0F172A !important;
     font-weight: 700 !important;
     font-size: 19px !important;
     letter-spacing: -0.03em !important;
+    line-height: 1.25 !important;
+}
+.dashboard-header-container .editable-title {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+}
+.dashboard-header-container .editable-title::before {
+    content: "";
+    display: inline-block;
+    width: 3.5px;
+    height: 20px;
+    border-radius: 999px;
+    background: #0039A6;
+    flex-shrink: 0;
 }
 .dashboard-component-chart-holder {
     background: #FFFFFF !important;
-    border: 1px solid #E5E7EB !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
     border-radius: 14px !important;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035) !important;
-    transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 6px 18px -8px rgba(15, 23, 42, 0.08) !important;
+    transition: transform 180ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
     overflow: hidden !important;
 }
 .dashboard-component-chart-holder [data-test="slice-header"] .header-title,
@@ -205,11 +234,11 @@ DASHBOARD_CSS = """
 }
 .mta-kpi-primary {
     border-top: 3px solid #0039A6;
-    background: linear-gradient(180deg, rgba(0, 57, 166, 0.03) 0%, #FFFFFF 60%);
+    background: #FFFFFF;
 }
 .mta-kpi-alert {
     border-top: 3px solid #DC2626;
-    background: linear-gradient(180deg, rgba(220, 38, 38, 0.03) 0%, #FFFFFF 60%);
+    background: #FFFFFF;
 }
 .mta-kpi-neutral {
     border-top: 3px solid #E5E7EB;
@@ -554,12 +583,12 @@ DASHBOARD_CSS = """
 .mta-mcard-active {
     border-color: #BFDBFE;
     border-left: 3px solid #0039A6;
-    background: linear-gradient(180deg, #F8FAFF 0%, #FFFFFF 100%);
+    background: #F8FAFF;
 }
 .mta-mcard-rejected {
     border-color: #FECACA;
     border-left: 3px solid #DC2626;
-    background: linear-gradient(180deg, #FEF2F2 0%, #FFFFFF 100%);
+    background: #FEF2F2;
 }
 .mta-mcard-date {
     font-family: var(--mta-mono);
@@ -692,12 +721,13 @@ DASHBOARD_CSS = """
     gap: 8px 12px;
     min-height: 44px;
     background: #0F172A !important;
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 12px;
     padding: 7px 14px;
     color: #CBD5E1 !important;
     font-size: 12.5px !important;
     line-height: 1.35 !important;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 6px 18px -8px rgba(15, 23, 42, 0.30);
     overflow: hidden;
 }
 .mta-nav-left {
@@ -751,6 +781,7 @@ DASHBOARD_CSS = """
     font-weight: 700 !important;
     font-size: 12px !important;
     white-space: nowrap;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18);
 }
 .mta-nav a {
     display: inline-flex;
@@ -853,20 +884,21 @@ DASHBOARD_CSS = """
     display: none !important;
 }
 
-/* Panel Filter Kiri (Restyle Vertical Sidebar agar rapi, modern, dan selaras Cobalt/Slate) */
+/* Panel Filter Kiri — Executive Control Rail (putih bersih, padding sejajar 16px, tanpa gradasi) */
 [data-test="dashboard-filters-panel"] {
-    background: #FAFBFC !important;
-    border-right: 1px solid #E5E7EB !important;
+    background: #FFFFFF !important;
+    border-right: 1px solid #E2E8F0 !important;
+    box-shadow: 1px 0 16px -8px rgba(15, 23, 42, 0.10) !important;
     font-family: var(--mta-sans);
 }
 [data-test="dashboard-filters-panel"] [data-test="filter-bar"] > div.open:not([data-test="filter-bar__collapsable"]) {
-    background: #FAFBFC !important;
-    border-right: 1px solid #E5E7EB !important;
+    background: #FFFFFF !important;
+    border-right: 1px solid #E2E8F0 !important;
     border-bottom: none !important;
 }
 [data-test="filter-bar__collapsable"] {
     background: #FFFFFF !important;
-    border-right: 1px solid #E5E7EB !important;
+    border-right: 1px solid #E2E8F0 !important;
     transition: background-color 150ms var(--ease-out);
 }
 [data-test="filter-bar__expand-button"],
@@ -878,15 +910,27 @@ DASHBOARD_CSS = """
     color: #64748B !important;
 }
 [data-test="filter-bar"] > div.open:not([data-test="filter-bar__collapsable"]) > div:first-child {
-    padding: 10px 14px 8px 14px !important;
+    padding: 12px 16px 10px 16px !important;
     border-bottom: 1px solid #EEF2F6;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
+}
+[data-test="filter-bar"] > div.open:not([data-test="filter-bar__collapsable"]) > div:nth-child(2) {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+    box-sizing: border-box !important;
+}
+[data-test="filter-bar"] > div.open:not([data-test="filter-bar__collapsable"]) > div:nth-child(2) > div {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
 }
 [data-test="filter-bar"] > div.open:not([data-test="filter-bar__collapsable"]) > div:first-child span {
     font-size: 13px !important;
     font-weight: 700 !important;
     color: #0F172A !important;
     letter-spacing: -0.015em;
+}
+[data-test="filter-bar"] .ant-divider {
+    display: none !important;
 }
 [data-test="filter-bar"] [data-test="filterbar-orientation-icon"],
 [data-test="filter-bar__collapse-button"] {
@@ -898,10 +942,10 @@ DASHBOARD_CSS = """
     transform: scale(0.95);
 }
 [data-test="filter-bar"] .ant-form-item {
-    margin-bottom: 8px !important;
+    margin-bottom: 9px !important;
 }
 [data-test="filter-bar"] .ant-form-item-label {
-    padding-bottom: 3px !important;
+    padding-bottom: 4px !important;
 }
 [data-test="filter-bar"] .ant-form-item-label > label,
 [data-test="filter-bar"] h4 {
@@ -915,16 +959,17 @@ DASHBOARD_CSS = """
 [data-test="filter-bar"] .ant-picker,
 [data-test="filter-bar"] .ant-input,
 [data-test="filter-bar"] [data-test="time-range-trigger"] {
-    background: #FFFFFF !important;
-    border: 1px solid #DCE2EA !important;
+    background: #F8FAFC !important;
+    border: 1px solid #E2E8F0 !important;
     border-radius: 9px !important;
-    min-height: 34px !important;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
-    transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out) !important;
+    min-height: 35px !important;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out) !important;
 }
 [data-test="filter-bar"] .ant-select-open .ant-select-selector,
 [data-test="filter-bar"] .ant-picker-focused,
 [data-test="filter-bar"] .ant-input:focus-visible {
+    background: #FFFFFF !important;
     border-color: #0039A6 !important;
     box-shadow: 0 0 0 3px rgba(0, 57, 166, 0.12) !important;
 }
@@ -946,10 +991,10 @@ DASHBOARD_CSS = """
     color: #0F172A !important;
 }
 [data-test="filter-bar"] .ant-collapse {
-    background: #F1F5F9 !important;
+    background: #F8FAFC !important;
     border: 1px solid #E2E8F0 !important;
     border-radius: 9px !important;
-    margin-top: 8px !important;
+    margin-top: 10px !important;
     overflow: hidden;
 }
 [data-test="filter-bar"] .ant-collapse > .ant-collapse-item {
@@ -963,11 +1008,11 @@ DASHBOARD_CSS = """
 }
 [data-test="filter-bar"] .ant-collapse-content-box {
     padding: 6px 11px 10px 11px !important;
-    background: #F8FAFC !important;
+    background: #FFFFFF !important;
 }
 [data-test="filterbar-action-buttons"] {
-    background: #FAFBFC !important;
-    border-top: 1px solid #E5E7EB !important;
+    background: #FFFFFF !important;
+    border-top: 1px solid #E2E8F0 !important;
     padding: 12px 16px 14px 16px !important;
     gap: 6px !important;
 }
@@ -979,10 +1024,13 @@ DASHBOARD_CSS = """
     font-size: 13px !important;
     margin-bottom: 2px !important;
     background: #0039A6 !important;
-    border-color: #0039A6 !important;
+    border-color: #002F8A !important;
     color: #FFFFFF !important;
-    box-shadow: 0 1px 2px rgba(0, 57, 166, 0.22) !important;
-    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 120ms var(--ease-out) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.18),
+        0 1px 2px rgba(0, 57, 166, 0.25),
+        0 6px 14px -4px rgba(0, 57, 166, 0.24) !important;
+    transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), box-shadow 160ms var(--ease-out), transform 120ms var(--ease-out) !important;
 }
 [data-test="filter-bar__apply-button"]:active:not([disabled]) {
     transform: scale(0.97);
@@ -1012,8 +1060,12 @@ DASHBOARD_CSS = """
 /* Hover gated untuk perangkat pointer presisi (mencegah hover nyangkut di layar sentuh) */
 @media (hover: hover) and (pointer: fine) {
     .dashboard-component-chart-holder:hover {
-        border-color: #CBD5E1 !important;
-        box-shadow: 0 8px 20px -12px rgba(15, 23, 42, 0.14) !important;
+        transform: translateY(-1px);
+        border-color: rgba(15, 23, 42, 0.14) !important;
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.95),
+            0 2px 4px rgba(15, 23, 42, 0.05),
+            0 12px 24px -10px rgba(15, 23, 42, 0.14) !important;
     }
     .mta-nav a:hover {
         color: #FFFFFF !important;
@@ -1041,6 +1093,7 @@ DASHBOARD_CSS = """
     [data-test="filter-bar"] .ant-picker:hover,
     [data-test="filter-bar"] .ant-input:hover,
     [data-test="filter-bar"] [data-test="time-range-trigger"]:hover {
+        background: #FFFFFF !important;
         border-color: #94A3B8 !important;
     }
     [data-test="filter-bar__apply-button"]:hover:not([disabled]) {
@@ -1093,6 +1146,7 @@ DASHBOARD_CSS = """
     .mta-rail-fill, .mta-share-bar, .mta-bar-fill, .mta-dot-live::after {
         animation: none !important;
     }
+    .dashboard-component-chart-holder:hover,
     .mta-nav a:active,
     .mta-nav a:hover .mta-nav-ext,
     .dashboard-component-tabs .ant-tabs-tab:active,

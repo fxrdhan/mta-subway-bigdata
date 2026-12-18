@@ -1,5 +1,5 @@
 ---
-version: 3.2
+version: 3.3
 name: NYC Transit Editorial (One System)
 product: MTA Subway NYC Big Data Portal (Apache Superset + Streamlit)
 mode: light-only
@@ -14,8 +14,8 @@ description: >
   for live/champion status. Zero rainbow soup, zero violet/yellow/orange noise,
   zero overlapping donut numbers, zero stock-Superset header clutter.
 colors:
-  # 90% Neutral Surfaces & Hairlines (Light Mode Only)
-  surface: "#F5F6F8"
+  # 90% Neutral Surfaces & Hairlines (Light Mode Only, Flat Solid Surfaces — Zero Gradients)
+  surface: "#F2F4F8"
   surface-card: "#FFFFFF"
   surface-tray: "#E9EDF3"
   surface-sub: "#F8FAFC"
@@ -71,7 +71,10 @@ rounded:
   - **Hierarki Navigasi 2 Tingkat yang Tegas:**
     - **Level 1 (Atas — Portal Switcher Obsidian `#0F172A`):** diletakkan di baris paling atas (`GRID_ID[0]`, satu kali per dashboard, persis di atas sub-tab) dengan label `MTA · PORTAL`, pill aktif putih bersih, ikon **`↗`** pada 3 link dashboard lain (penanda pindah URL dashboard), dan 1 titik hijau kecil khusus `Live GTFS-RT`.
     - **Level 2 (Bawah — Editorial Underline Sub-Tabs):** tab sub-halaman instan dalam 1 dashboard memakai garis bawah Cobalt `2.5px` (`#0039A6`) tanpa pill abu-abu, sehingga langsung terbedakan secara visual dari bar portal di atasnya.
-  - **Panel Filter Kiri Ter-restyle (`#FAFBFC`):** tetap di sisi kiri (vertical sidebar) dengan header ringkas, label uppercase `11px`, input rounded `9px` ber-focus halo Cobalt, section `Filters out of scope` terbungkus rapi, serta tombol `Apply filters` Cobalt solid dengan press feedback `:active scale(0.97)`.
+  - **Executive Header & Surface Elevation (Arah A — Stripe / Linear, Zero Gradients):**
+    - Judul dashboard tebal `700` dengan batang aksen vertikal Cobalt `#0039A6` di kiri di atas header putih ber-elevasi halus.
+    - Semua permukaan memakai warna solid bersih (tanpa `linear-gradient`/`radial-gradient`), kartu `#FFFFFF` mengangkat di atas canvas `#F2F4F8` lewat *layered shadow* 2 lapis + *micro-lift* `translateY(-1px)` saat hover di pointer presisi.
+  - **Panel Filter Kiri — Executive Control Rail (`#FFFFFF`):** tetap di sisi kiri (vertical sidebar) dengan padding konsisten `16px` sejajar header, *right elevation shadow*, tanpa garis divider melayang, label uppercase `10.5px`, input recessed `#F8FAFC` → `#FFFFFF` ber-focus halo Cobalt, serta tombol `Apply filters` Cobalt solid dengan top hairline highlight & `:active scale(0.97)`.
   - Kartu KPI editorial seragam dengan **micro-progress rail** pada metrik rasio/akurasi (`OMNY`, `Jam Padat`, `R²`, `Telat >5 mnt`) serta proteksi `white-space: nowrap` + ellipsis agar tidak pernah wrap/terpotong saat sidebar filter 260px dibuka.
 - **Zero Angka Keluar Jalur / Terpotong:**
   - `Porsi per Borough` & `Klaster K-Means` memakai **Handlebars Proportional Share Cards** (bar proporsional Cobalt/Slate + angka & `%` rata kanan), menggantikan donut sempit yang angkanya keluar jalur.

@@ -61,7 +61,9 @@ TALISMAN_CONFIG = {
             "https://use.typekit.net",
             "https://use.typekit.com",
         ],
-        "script-src": ["'self'", "'strict-dynamic'"],
+        # Superset's built-in handlebars viz compiles templates in-browser via new Function();
+        # HTML_SANITIZATION=True, read-only Public role, and Cloudflare Access stay enforced.
+        "script-src": ["'self'", "'strict-dynamic'", "'unsafe-eval'"],
         "font-src": [
             "'self'",
             "https://fonts.googleapis.com",
